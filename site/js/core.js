@@ -6,7 +6,7 @@ import { ICONS, BRANDS } from "./icons.js";
 export const SITE = ((typeof process !== "undefined" && process.env && process.env.SITE_URL) || "https://almuhaymid.emah84.workers.dev").replace(/\/$/, "");
 export const NAME = "الشيخ د. إبراهيم بن صالح المحيميد";
 export const NAME_FULL = `${NAME} حفظه الله`;
-export const OFFICIAL_PRE = "موقع فضيلة الشيخ الدكتور";   // «الموقع الرسمي …» once the Sheikh approves the site
+export const OFFICIAL_PRE = "الموقع الرسمي لفضيلة الشيخ الدكتور";   // the owner, 2026-12-04
 export const FULL_NAME = "إبراهيم بن صالح المحيميد";
 export const ROLE = "";   // the team's wording for his posts, when supplied
 export const OFFICIAL_NAME = `${OFFICIAL_PRE} ${FULL_NAME}`;

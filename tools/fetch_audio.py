@@ -136,7 +136,7 @@ class FileSource:
         return os.path.getsize(dst)
 
 
-CHANNEL_IDS = {"jabiri": "1003885025", "jabrih": "1241666669", "aljabri013": "1106476361"}   # @name -> the numeric id Telegram Desktop writes in result.json
+CHANNEL_IDS = {"mohaymid": "1654315540", "alnfjeizpzofcj": "1959206378", "Ibrahim_elmohaymid_cours": "3742339124"}   # @name -> the numeric id Telegram Desktop writes in result.json
 
 
 class TelegramSource:

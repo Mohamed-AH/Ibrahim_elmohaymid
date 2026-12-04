@@ -31,7 +31,7 @@ h1{position:absolute;top:244px;right:96px;margin:0;font:700 104px/1.3 Ruqaa}
 </style>
 <div class="art art2"></div><div class="art"></div><div class="art art3">${STAR}<span>مختصر صحيح البخاري</span></div>
 <div class="mark">${STAR}</div>
-<div class="pre">موقع فضيلة الشيخ الدكتور</div>
+<div class="pre">الموقع الرسمي لفضيلة الشيخ الدكتور</div>
 <h1>إبراهيم بن صالح المحيميد</h1><div class="dua">حفظه الله ورعاه</div>
 <div class="sub"><b>دروس</b> · محاضرات · كلمات · للاستماع والتحميل</div>`;
 const tmp = path.join(os.tmpdir(), "og-default.html");

@@ -9,7 +9,7 @@ Run it on your own computer whenever you have bandwidth. It is resumable: stop i
 1. **Software:** Python 3.10+, ffmpeg (`brew install ffmpeg` / `apt install ffmpeg` / ffmpeg.org on Windows), then
    `pip install -r tools/requirements-mirror.txt` (boto3 + telethon). Optional but much faster downloads: `pip install cryptg` (Telethon then decrypts in C instead of Python).
 2. **Telegram API key** (for your own account, free): log in at https://my.telegram.org, open *API development tools*, create an app (any name). Copy `api_id` and `api_hash`.
-3. **R2 bucket:** Cloudflare dashboard, R2, *Create bucket* `yahyaaljabri-media`.
+3. **R2 bucket:** Cloudflare dashboard, R2, *Create bucket* `almuhaymid-media`.
    - Public access: *Settings*, *Custom Domains*, connect e.g. `media.<site domain>` once the domain exists. Until then enable the *r2.dev* public URL and use that.
    - *Manage R2 API tokens*, *Create API token*, permission *Object Read & Write* on that bucket only. Copy the Access Key ID and Secret Access Key (the S3 pair, not a `cfat_`/`cfut_` token).
 4. Put everything in a `.env` file in the repo root (git-ignored, never committed):
@@ -20,7 +20,7 @@ TG_API_HASH=0123456789abcdef0123456789abcdef
 R2_ACCOUNT_ID=<32-character account id>
 R2_ACCESS_KEY_ID=<access key id>
 R2_SECRET_ACCESS_KEY=<secret access key>
-R2_BUCKET=yahyaaljabri-media
+R2_BUCKET=almuhaymid-media
 MEDIA_BASE=https://media.example.com        # or the https://pub-….r2.dev URL
 ```
 
@@ -58,7 +58,7 @@ The build reads `media.json`. The lesson then shows the player and a download bu
 `python tools/fetch_audio.py --redo https://t.me/jabiri/4607 …` converts and uploads those lessons again and deletes the earlier copy in R2. Voice notes (low-bitrate Opus) are encoded at 24–32 kbps instead of 48 so they don't grow; files hosted before 2026-10-05 evening at 48 kbps can be redone this way.
 
 ## Moving the audio to the site's domain
-Connect `media.yaljabri.com` to the bucket (R2, bucket, *Settings*, *Custom Domains*), set `MEDIA_BASE=https://media.yaljabri.com` in `.env`, then run `python tools/fetch_audio.py --relink` and commit `site/data/media.json`. Only the links change; the files stay where they are, and the r2.dev address can be switched off afterwards.
+Connect `media.<domain>` to the bucket (R2, bucket, *Settings*, *Custom Domains*), set `MEDIA_BASE=https://media.<domain>` in `.env`, then run `python tools/fetch_audio.py --relink` and commit `site/data/media.json`. Only the links change; the files stay where they are, and the r2.dev address can be switched off afterwards.
 
 ## Lessons posted as Telegram videos (2026-12-04)
 
