@@ -21,6 +21,9 @@ export const LINKS = [
   { t: "القناة الثانية لتسجيلات الدروس", s: "التسجيلات ٢", k: "telegram", h: TG_CHANNEL_3 },
   { t: "قناة يوتيوب", s: "يوتيوب", k: "youtube", h: YT_CHANNEL },
   { t: "حساب الشيخ على إكس (تويتر)", s: "إكس", k: "x-twitter", h: "https://x.com/njde8" },   // the owner, 2026-12-04
+  { t: "حساب الشيخ على تيك توك", s: "تيك توك", k: "tiktok", h: "https://www.tiktok.com/@njde8388nt3" },   // «هذا حساب الشيخ» (official channel, 2026-10)
+  { t: "حساب الشيخ على إنستغرام", s: "إنستغرام", k: "instagram", h: "https://www.instagram.com/ibrrahimmohaymid" },   // «حساب الشيخ الجديد» (2023-12)
+  { t: "قناة الشيخ على واتساب", s: "واتساب", k: "whatsapp", h: "https://whatsapp.com/channel/0029VbBhjfi3WHTbGhVJGr2j" },   // (2025-11)
 ];
 /* «تواصل معنا»: the form at /contact/ posts to the Worker (worker/contact.js), which mails it to the team. Its answers, by error code. */
 export const CONTACT_MSG = {
