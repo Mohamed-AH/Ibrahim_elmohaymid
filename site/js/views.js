@@ -53,7 +53,7 @@ export function row(l, opts = {}) {
     <span class="tt"><span class="t">${esc(mainTitle(l, !opts.noSection))}</span><span class="s">${sub}${pg?.done ? `<span class="mk">${ic("circle-check", 14)} تم الاستماع</span>` : ""}</span></span>
     ${l.duration ? `<span class="d">${dur(l.duration)}</span>` : ""}${pg && !pg.done && pg.p > 0 ? `<span class="pgb" style="--p:${Math.round(Math.min(1, pg.p) * 100)}%" title="استمعت إلى جزء منه"></span>` : ""}</a>`;
 }
-const chip = (s, n) => `<a class="chip" href="${href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
+const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
 const tile = (s, n) => `<a class="tile" href="${href.section(s)}"><span class="tile-ic">${ic(s.icon, 24)}</span>
     <span class="tile-b"><strong>${s.title}</strong><span>${s.desc}</span></span><span class="tile-n">${fmtNum(n)}</span></a>`;
 /* announcement posters: a strip on the home page, a grid on /announcements/ */
@@ -73,7 +73,7 @@ function crumbs(items) {
 }
 /* a page = an optional full-width dark band (o.band) + the content in the page column (o.html) */
 const mkPage = o => ({ status: 200, noindex: false, jsonld: [], image: OG_DEFAULT, ogType: "website", nav: "", wire: { t: "none" }, ...o,
-  html: `${o.band ? `<div class="band">${o.band}</div>` : ""}<div class="wrap page">${o.html}</div>` });
+  html: `${o.band ? `<div class="band${o.bandCls ? " " + o.bandCls : ""}">${o.band}</div>` : ""}<div class="wrap page">${o.html}</div>` });
 const band = (inner, cls = "") => `<div class="wrap band-in${cls ? " " + cls : ""}">${inner}</div>`;
 const SITE_SUFFIX = ` | الموقع الرسمي للشيخ ${NAME.replace(/^الشيخ /, "")}`;
 const withSite = t => t + SITE_SUFFIX;
@@ -97,7 +97,7 @@ function home() {
       <ul class="stats"><li><b>${fmtNum(DB.lessons.length)}</b>مادة صوتية</li><li><b>${fmtNum(DB.series.length)}</b>سلسلة علمية</li>${hours_ ? `<li><b>${fmtNum(hours_)}</b>ساعة وأكثر</li>` : ""}${DB.books.length ? `<li><b>${fmtNum(DB.books.length)}</b>كتابًا</li>` : ""}</ul></div>
     ${feat}`, "hero");
   const html = `
-    <nav class="chips" aria-label="أقسام المكتبة">${vis.map(s => chip(s, sectionCount(s.id))).join("")}</nav>
+    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}</nav>
     ${SCHEDULE.items.length ? `${head2("جدول الدروس الأسبوعي", more(href.schedule(), "الجدول وإعلانه"))}${scheduleTable()}` : ""}
     ${state.ann.length ? `${head2("إعلانات الدروس", more(href.announcements(), "كل الإعلانات"))}<div class="posters strip">${state.ann.slice(0, 6).map((a, i) => poster(a, i)).join("")}</div>` : ""}
     ${hasDocs() ? `${head2("التزكيات والوصايا", more(href.documents(), "عرض الكل"))}<div class="posters strip">${docsHome()}</div>` : ""}
@@ -105,7 +105,7 @@ function home() {
     ${head2("السلاسل", more(href.library(), "كل الأقسام"))}${tiles(top)}
     ${head2("أحدث الدروس", more(href.search(), "الكل"))}${eps(latest)}`;
   return mkPage({
-    nav: "home", path: "/", band: bandHtml, html, wire: { t: "home" },
+    nav: "home", path: "/", band: bandHtml, bandCls: "band-hero", html, wire: { t: "home" },
     title: `${OFFICIAL_NAME} حفظه الله — دروس ومحاضرات وخطب`,
     description: `${OFFICIAL_NAME} حفظه الله: مجالسه في التفسير الموضوعي، والتعليق على مختصر صحيح البخاري ومسند الإمام أحمد وعمدة الأحكام ورسائل الإمام محمد بن عبد الوهاب، ومحاضراته وكلماته، للاستماع والتحميل.`,
     jsonld: [
@@ -544,6 +544,6 @@ export function headHtml(p) {
 <meta id="og-url" property="og:url" content="${esc(url)}"><meta id="og-img" property="og:image" content="${esc(p.image)}">${p.image === OG_DEFAULT ? `
 <meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(OFFICIAL_NAME)} حفظه الله ورعاه">` : ""}
 <meta name="twitter:card" content="summary_large_image"><meta id="tw-title" name="twitter:title" content="${esc(ogTitle(p))}"><meta id="tw-desc" name="twitter:description" content="${esc(p.description)}"><meta id="tw-img" name="twitter:image" content="${esc(p.image)}">
-<meta name="theme-color" content="#0d3324">
+<meta name="theme-color" content="#16224a">
 ${p.jsonld.length ? `<script id="ld" type="application/ld+json">${jsonLd(p.jsonld)}</script>` : '<script id="ld" type="application/ld+json">[]</script>'}`;
 }

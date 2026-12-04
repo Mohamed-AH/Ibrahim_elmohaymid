@@ -20,8 +20,12 @@ Arabic audio archive for the lessons and lectures of **الشيخ د. إبراه
 - A دورة's lessons stay together in `dawrat`; numbered books get `n` (`NUMBERED` in `import_telegram.py`; `ordinal()` reads «السابع والثمانون», «الخامس بعد المائة»).
 - One-off clips and talks with no book go to «فوائد وتوجيهات» (`misc`).
 
-## Design
-"Majlis" engine look, recoloured for Madinah and Africa: deep Madinah green `#0d3324`, warm sand `#e2a75f`, terracotta links `#8a4a1e`, sand background `#f7f3ec`; dark bands end in a row of small triangles (`--edge`, after West African cloth borders). Eight-pointed star kept as the mark. Fonts: Tajawal; Amiri 700 for the Sheikh's name only.
+## Design: "Riwaq" (the arcade), 2026-12-04 — the owner asked for a look of its own, not the al-Jabri site's
+- Arches of the Madinah arcades as the recurring shape: the mark (`STAR` in `core.js`, an arch with a star at its keystone), series covers (`.art`, arched doorways), the home hero's tall arch framing the latest lesson, and the dark bands' lower edge (`--edge`, a row of arcade openings).
+- Palette: parchment `#f3ead9` light, Saharan indigo `#16224a` for bands and header, terracotta `#a63f17` / `#ec8a52` as the one sharp accent, Madinah palm green `#1f6b4a` only for «حفظه الله» and one cover colour. Lattice of interlocking circles as the pattern.
+- Fonts (Fontsource, OFL, in `site/fonts/`): Reem Kufi (headings, titles, buttons), Noto Naskh Arabic (reading text), Aref Ruqaa (the Sheikh's name only).
+- Motion: the hero arch rises (clip-path), hero lines and section chips stagger in, the band lattice drifts slowly; all off under `prefers-reduced-motion`.
+- The overrides live in the "Riwaq layer" at the end of `styles.css`; the home band has the class `band-hero` (light, unlike other bands).
 
 ## Conventions (from the engine, keep)
 - Arabic, RTL; Arabic text never gets `letter-spacing`; Hijri dates only; digits in titles Arabic-Indic.

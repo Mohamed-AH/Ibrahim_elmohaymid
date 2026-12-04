@@ -46,7 +46,7 @@ export const SECTIONS = [
 const UNIT = {};   // numbered-lesson label per series
 /* Series covers: a fixed colour per series (COVER) or one from the palette by position. All pass AA with white text. */
 export const COVER = {};
-export const COVER_PALETTE = ["#13432f", "#7a3a1c", "#1f4c5c", "#5c3d17", "#2e4a20", "#6b2b2b", "#24405e", "#4d3a12", "#1d5245"];   // Madinah greens and African earth
+export const COVER_PALETTE = ["#1e2d5c", "#a63f17", "#1f6b4a", "#7a4a12", "#3b2a63", "#8c2f39", "#0f4c5c", "#5a3d1e", "#2d4a7a"];   // indigo, terracotta, palm green, ochre
 export const PAGE = 60;
 
 /* ───────── Data (filled by init) ─────────  lookup tables have no prototype: "__proto__" is not an id */
@@ -149,8 +149,8 @@ export const secOfLesson = l => secOfSeries(seriesById[l.series]);
 export const seriesOrder = (a, b) => (a.n ?? 1e9) - (b.n ?? 1e9) || (a.o - b.o);
 export const lang = () => "";
 export const thumb = id => `https://i.ytimg.com/vi/${safeYt(id)}/mqdefault.jpg`;
-/* the eight-pointed star (two squares): the site's mark */
-export const STAR = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="22" height="22"/><rect x="9" y="9" width="22" height="22" transform="rotate(45 20 20)"/></g></svg>`;
+/* the mark: an arch of the arcade (riwaq) with a smaller arch inside and a star at its keystone. Kept under its old name. */
+export const STAR = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 37V18a13 13 0 0 1 26 0v19"/><path d="M13 37V20a7 7 0 0 1 14 0v17"/><path d="M4 37h32"/></g><path d="M20 3l1.6 3.4L25 8l-3.4 1.6L20 13l-1.6-3.4L15 8l3.4-1.6z" fill="currentColor"/></svg>`;
 
 export function match(l, q) {
   if (!q) return true;

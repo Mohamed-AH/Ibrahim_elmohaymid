@@ -12,22 +12,22 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fonts = pathToFileURL(path.join(ROOT, "site", "fonts")).href;
 const pattern = (c, o) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23${c}' stroke-opacity='${o}' stroke-width='1'%3E%3Crect x='17' y='17' width='22' height='22'/%3E%3Crect x='17' y='17' width='22' height='22' transform='rotate(45 28 28)'/%3E%3Cpath d='M0 28h6M50 28h6M28 0v6M28 50v6'/%3E%3C/g%3E%3C/svg%3E")`;
 const html = `<!doctype html><meta charset="utf-8"><style>
-@font-face{font-family:Tajawal;font-weight:400;src:url(${fonts}/tajawal-arabic-400-normal.woff2)}
-@font-face{font-family:Tajawal;font-weight:700;src:url(${fonts}/tajawal-arabic-700-normal.woff2)}
-@font-face{font-family:Amiri;font-weight:700;src:url(${fonts}/amiri-arabic-700-subset.woff2)}
-*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;direction:rtl;position:relative;overflow:hidden;color:#eef3ef;font-family:Tajawal;
- background:${pattern("e2a75f", .1)},#0d3324;background-size:84px}
-.mark{position:absolute;top:84px;right:96px;width:84px;height:84px;color:#e2a75f}
-.pre{position:absolute;top:196px;right:96px;font:700 36px Tajawal;color:#e2a75f}
-h1{position:absolute;top:244px;right:96px;margin:0;font:700 96px/1.3 Amiri}
-.dua{position:absolute;top:404px;right:96px;font:400 40px Tajawal;color:#a9bdb4}
-.sub{position:absolute;bottom:70px;right:96px;font:400 30px Tajawal;color:#eef3ef}
-.sub b{color:#e2a75f;font-weight:700}
-.art{position:absolute;left:70px;top:160px;width:300px;height:300px;border-radius:36px;background:${pattern("ffffff", .12)},#7a3a1c;background-size:84px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);transform:rotate(-4deg)}
-.art2{left:120px;top:140px;background-color:#1f4c5c;transform:rotate(5deg)}
-.art3{left:95px;top:165px;background-color:#13432f;transform:none}
-.art svg{position:absolute;top:28px;right:28px;width:56px;height:56px;color:#e2a75f}
-.art span{position:absolute;bottom:34px;right:34px;left:34px;font:700 38px/1.35 Tajawal;color:#fff}
+@font-face{font-family:Naskh;font-weight:400;src:url(${fonts}/noto-naskh-arabic-arabic-400-normal.woff2)}
+@font-face{font-family:Kufi;font-weight:700;src:url(${fonts}/reem-kufi-arabic-700-normal.woff2)}
+@font-face{font-family:Ruqaa;font-weight:700;src:url(${fonts}/aref-ruqaa-arabic-700-normal.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;direction:rtl;position:relative;overflow:hidden;color:#f5eddf;font-family:Naskh;
+ background:${pattern("ec8a52", .1)},#16224a;background-size:84px}
+.mark{position:absolute;top:84px;right:96px;width:84px;height:84px;color:#ec8a52}
+.pre{position:absolute;top:196px;right:96px;font:700 36px Kufi;color:#ec8a52}
+h1{position:absolute;top:244px;right:96px;margin:0;font:700 104px/1.3 Ruqaa}
+.dua{position:absolute;top:404px;right:96px;font:700 40px Kufi;color:#7fd3a6}
+.sub{position:absolute;bottom:70px;right:96px;font:400 30px Naskh;color:#f5eddf}
+.sub b{color:#ec8a52;font-weight:700}
+.art{position:absolute;left:70px;top:160px;width:270px;height:340px;border-radius:999px 999px 28px 28px;background:${pattern("ffffff", .12)},#a63f17;background-size:84px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6);transform:rotate(-4deg)}
+.art2{left:120px;top:140px;background-color:#7a4a12;transform:rotate(5deg)}
+.art3{left:95px;top:165px;background-color:#1f6b4a;transform:none}
+.art svg{position:absolute;top:30px;right:107px;width:56px;height:56px;color:#ec8a52}
+.art span{position:absolute;bottom:34px;right:34px;left:34px;font:700 36px/1.45 Kufi;text-align:center;color:#fff}
 </style>
 <div class="art art2"></div><div class="art"></div><div class="art art3">${STAR}<span>مختصر صحيح البخاري</span></div>
 <div class="mark">${STAR}</div>
