@@ -20,7 +20,7 @@ export const LINKS = [
   { t: "قناة تسجيلات الدروس", s: "التسجيلات", k: "telegram", h: TG_CHANNEL_2 },
   { t: "القناة الثانية لتسجيلات الدروس", s: "التسجيلات ٢", k: "telegram", h: TG_CHANNEL_3 },
   { t: "قناة يوتيوب", s: "يوتيوب", k: "youtube", h: YT_CHANNEL },
-  { t: "حساب إكس (تويتر)", s: "إكس", k: "x-twitter", h: "https://twitter.com/AlqnatAldktwr" },
+  { t: "حساب الشيخ على إكس (تويتر)", s: "إكس", k: "x-twitter", h: "https://x.com/njde8" },   // the owner, 2026-12-04
 ];
 /* «تواصل معنا»: the form at /contact/ posts to the Worker (worker/contact.js), which mails it to the team. Its answers, by error code. */
 export const CONTACT_MSG = {
