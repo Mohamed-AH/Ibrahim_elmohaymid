@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "site" / "data" / "library.json"
 MEDIA = ROOT / "site" / "data" / "media.json"
 LESSONS = ROOT / "data" / "telegram" / "lessons.json"
-SITE = "https://yaljabri.com"
+SITE = "https://mohaymid.com"
 
 
 def load(p, default=None):

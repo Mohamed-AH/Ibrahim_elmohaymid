@@ -3,7 +3,7 @@
    visitor, so answering is a plain reply. Setup: docs/contact-form.md.
    Spam: a hidden field (website) and a minimum fill time (t, set by app.js) are silently "accepted"; the rate-limit binding
    CONTACT_RL (when present) allows a few messages a minute per IP. No third-party scripts. */
-export const FROM = "form@yaljabri.com";   // any address on the Email Routing domain; it needs no mailbox
+export const FROM = "form@mohaymid.com";   // any address on the Email Routing domain; it needs no mailbox
 export const LIMITS = { name: 80, email: 200, subject: 150, message: 5000, minMessage: 10, minMs: 3000 };
 const CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f‎‏‪-‮⁦-⁩]/g;
 export const EMAIL = /^[^\s@<>()",;:\\[\]]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$/i;
@@ -25,9 +25,9 @@ const b64 = s => { const u = new TextEncoder().encode(s); let bin = ""; for (con
 const word = s => `=?UTF-8?B?${b64(s)}?=`;   // RFC 2047 encoded word (Arabic names and subjects)
 export function mime({ v, to, from = FROM, id = crypto.randomUUID(), date = new Date(), ip = "" }) {
   const subject = "رسالة من الموقع: " + (v.subject || v.name);
-  const body = `${v.message}\n\n——\nالاسم: ${v.name}\nالبريد: ${v.email}\n${v.subject ? `الموضوع: ${v.subject}\n` : ""}أُرسلت من نموذج التواصل في yaljabri.com${ip ? ` (IP ${ip})` : ""}\nللرد: أجب على هذه الرسالة مباشرة.\n`;
+  const body = `${v.message}\n\n——\nالاسم: ${v.name}\nالبريد: ${v.email}\n${v.subject ? `الموضوع: ${v.subject}\n` : ""}أُرسلت من نموذج التواصل في mohaymid.com${ip ? ` (IP ${ip})` : ""}\nللرد: أجب على هذه الرسالة مباشرة.\n`;
   return [`From: ${word("نموذج التواصل، الموقع الرسمي")} <${from}>`, `To: <${to}>`, `Reply-To: ${word(v.name)} <${v.email}>`, `Subject: ${word(subject)}`,
-    `Message-ID: <${id}@yaljabri.com>`, `Date: ${date.toUTCString()}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8",
+    `Message-ID: <${id}@mohaymid.com>`, `Date: ${date.toUTCString()}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8",
     "Content-Transfer-Encoding: base64", "", b64(body).replace(/.{76}/g, "$&\r\n"), ""].join("\r\n");
 }
 

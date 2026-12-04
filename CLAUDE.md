@@ -3,7 +3,7 @@
 Arabic audio archive for the lessons and lectures of **الشيخ د. إبراهيم بن صالح المحيميد حفظه الله** (أبو عبد الرحمن), from Madinah, who teaches a great deal in Africa. Fork of Mohamed-AH/yahyaaljabri (same engine, pipeline and tests); read `README.md` for the pipeline. That repo's CLAUDE.md explains the engine's conventions in full; the ones that matter here are repeated below.
 
 ## State (2026-12-04)
-- **Preview stage**: built to show the Sheikh and get his opinion. Until he approves: the site says «الموقع الرسمي لفضيلة الشيخ الدكتور» (owner 2026-12-04; `OFFICIAL_PRE` in `core.js`); `robots.txt` disallows everything (`PUBLIC=1` opens it); no domain yet (`SITE` = https://almuhaymid.emah84.workers.dev, `SITE_URL` overrides).
+- **Preview stage**: built to show the Sheikh and get his opinion. Until he approves: the site says «الموقع الرسمي لفضيلة الشيخ الدكتور» (owner 2026-12-04; `OFFICIAL_PRE` in `core.js`); `robots.txt` disallows everything (`PUBLIC=1` opens it); domain **mohaymid.com** (owner 2026-12-04; `SITE` in `core.js`, `SITE_URL` overrides; the workers.dev address still works). Audio bucket can go on `media.mohaymid.com` (`fetch_audio.py --relink`); Email Routing on the domain would allow the contact form.
 - Sources (Telegram Desktop JSON exports, metadata only, converted to `data/telegram/<channel>.jsonl`):
   - `mohaymid` — the official channel: announcements, live streams (not saved in it), ~95 recordings and short clips.
   - `alnfjeizpzofcj` — «تسجيلات الدروس الخاصة بالشيخ» (first recordings channel, a public supergroup), ~1,000 recordings since 2023-07.

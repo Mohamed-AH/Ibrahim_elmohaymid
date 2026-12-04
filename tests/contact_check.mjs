@@ -5,13 +5,13 @@ let bad = 0; const t = (n, c) => { if (!c) bad++; console.log(c ? "ok  " : "FAIL
 const sent = [];
 class Message { constructor(from, to, raw) { Object.assign(this, { from, to, raw }); } }
 const env = { CONTACT_TO: "owner@example.org", CONTACT: { send: async m => sent.push(m) }, ASSETS: { fetch: r => new Response("asset " + new URL(r.url).pathname) } };
-const form = (o, h = {}) => new Request("https://yaljabri.com/contact", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://yaljabri.com", ...h }, body: new URLSearchParams(o) });
+const form = (o, h = {}) => new Request("https://mohaymid.com/contact", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://mohaymid.com", ...h }, body: new URLSearchParams(o) });
 const good = { name: "عبد الله", email: "Visitor@Example.com", subject: "سؤال", message: "السلام عليكم، عندي سؤال عن درس الأمس.", t: String(Date.now() - 10000) };
 const json = { accept: "application/json" };
 
 let r = await contact(form(good, json), env, { Message }); t("valid -> 200 ok", r.status === 200 && (await r.json()).ok === true && sent.length === 1);
 const m = sent[0], raw = m.raw;
-t("from / to", m.from === "form@yaljabri.com" && m.to === "owner@example.org" && raw.includes("To: <owner@example.org>"));
+t("from / to", m.from === "form@mohaymid.com" && m.to === "owner@example.org" && raw.includes("To: <owner@example.org>"));
 t("reply-to the visitor (lower-cased)", /Reply-To: =\?UTF-8\?B\?[^?]+\?= <visitor@example.com>/.test(raw));
 const body = new TextDecoder().decode(Uint8Array.from(atob(raw.split("\r\n\r\n")[1].replace(/\r\n/g, "")), c => c.charCodeAt(0)));
 t("utf-8 body keeps the message", body.startsWith(good.message) && body.includes("الاسم: عبد الله"));
@@ -29,8 +29,8 @@ r = await contact(form(good, { ...json, origin: "https://evil.example" }), env, 
 r = await contact(form(good, json), { ...env, CONTACT_TO: "" }, { Message }); t("not set up -> fail, nothing sent", r.status === 400 && (await r.json()).error === "off");
 r = await contact(form(good, json), { ...env, CONTACT_RL: { limit: async () => ({ success: false }) } }, { Message }); t("rate limited -> 429 busy", r.status === 429 && (await r.json()).error === "busy");
 r = await contact(form(good, json), { ...env, CONTACT: { send: async () => { throw new Error("x"); } } }, { Message }); t("send error -> fail", (await r.json()).error === "send");
-r = await contact(new Request("https://yaljabri.com/contact"), env); t("GET -> 405", r.status === 405);
-r = await w.fetch(new Request("https://yaljabri.com/contact"), env); t("GET via index -> assets", (await r.text()) === "asset /contact");
+r = await contact(new Request("https://mohaymid.com/contact"), env); t("GET -> 405", r.status === 405);
+r = await w.fetch(new Request("https://mohaymid.com/contact"), env); t("GET via index -> assets", (await r.text()) === "asset /contact");
 const v = validate({ name: "أ‮ب\r\nس", email: "a@b.co", message: "x".repeat(6000) }).v;
 t("cleans name, caps message", v.name === "أب س" && v.message.length === 5000);
 t("long lines wrapped", mime({ v, to: "o@e.org" }).split("\r\n").every(l => l.length <= 998));

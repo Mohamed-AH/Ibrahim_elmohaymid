@@ -3,7 +3,7 @@ import { ICONS, BRANDS } from "./icons.js";
 
 /* Absolute base for link previews (og:image/og:url), canonical links and the sitemap: the site's domain (bought 2026-10-05).
    SITE_URL in the build environment overrides it. */
-export const SITE = ((typeof process !== "undefined" && process.env && process.env.SITE_URL) || "https://almuhaymid.emah84.workers.dev").replace(/\/$/, "");
+export const SITE = ((typeof process !== "undefined" && process.env && process.env.SITE_URL) || "https://mohaymid.com").replace(/\/$/, "");
 export const NAME = "الشيخ د. إبراهيم بن صالح المحيميد";
 export const NAME_FULL = `${NAME} حفظه الله`;
 export const OFFICIAL_PRE = "الموقع الرسمي لفضيلة الشيخ الدكتور";   // the owner, 2026-12-04
