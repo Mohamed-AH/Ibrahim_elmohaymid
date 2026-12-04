@@ -26,7 +26,7 @@ SERIES = [
     # lessons of a دورة (several days, several books) stay together, whatever book they read
     ('dawrat',      'الدورات العلمية',                     'lectures', r'الدورة\s*العلمية|اليوم\s*العلمي|ل?دورة\s*ال[إا]مام|مجالس\s*اليوم\s*\S+\s*(?:من|ل)'),
     # courses given with a translation (the posts' own titles are in the other language); to confirm with the team
-    ('bulugh-es',   'شرح بلوغ المرام (دروس بالإسبانية)',   'hadith',  r'Bulug|[Cc]lase\b'),
+    ('bulugh-es',   'مجالس كتاب النكاح من بلوغ المرام (مترجمة إلى الإسبانية)',   'hadith',  r'Bulug|[Cc]lase\b'),
     ('fr',          'دروس بالفرنسية',                      'africa',  r'Cours\b|Sourate|Nos obligations|[ÉE]tude de l'),
     ('bulugh',      'التعليق على بلوغ المرام',             'hadith',  r'بلوغ\s*المرام'),
     ('fadail-sahaba','التعليق على كتاب فضائل أصحاب النبي ﷺ من مختصر صحيح البخاري', 'hadith', r'فضائل\s*[أا]صحاب\s*النبي'),
