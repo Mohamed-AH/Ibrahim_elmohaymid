@@ -91,8 +91,9 @@ h1,h2,h3{font-weight:700;line-height:1.45}
 .role{color:var(--on-night-2);margin-top:4px}
 .hero-p{color:var(--on-night-2);margin:16px 0 22px;max-width:32em}
 .search{position:relative;max-width:520px}
-.search input{width:100%;padding:13px 52px 13px 20px;border:1px solid var(--line);border-radius:99px;background:#fff;background:var(--card);color:var(--ink);font-size:16px;outline:none;transition:border-color .2s,box-shadow .2s}
+.search input{-webkit-appearance:none;appearance:none;width:100%;padding:13px 52px 13px 20px;border:1px solid var(--line);border-radius:99px;background:#fff;background:var(--card);color:var(--ink);font-size:16px;outline:none;transition:border-color .2s,box-shadow .2s}
 .band .search input{border-color:transparent;background:#fff;color:#121a17}
+.search input::-webkit-search-decoration,.search input::-webkit-search-results-decoration{-webkit-appearance:none;display:none}
 .search input::placeholder{color:#76817c;opacity:1}
 .search input:focus{border-color:var(--focus);box-shadow:0 0 0 3px rgba(236,138,82,.35)}
 .search .ic{position:absolute;right:18px;top:50%;margin-top:-10px;color:#16224a;pointer-events:none}
@@ -596,7 +597,8 @@ body{line-height:1.85}
   background-size:auto,auto,56px;background-position:0 0;background-repeat:no-repeat,no-repeat,repeat;animation:none;border-bottom:1px solid var(--line)}
 .band-hero .hero{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:56px;padding-top:56px;padding-bottom:64px}
 .band-hero .hero-h .pre{color:var(--link);font-family:var(--kufi);font-size:18px}
-.band-hero .hero-h .nm{font-size:clamp(46px,7vw,92px);line-height:1.25;color:var(--night);margin:6px 0 2px}
+/* Aref Ruqaa's tall letters (ا ل ط) rise far above the line: room above the name so they never touch the line over it */
+.band-hero .hero-h .nm{font-size:clamp(46px,7vw,92px);line-height:1.25;color:var(--night);margin:.42em 0 2px}
 :root[data-theme=dark] .band-hero .hero-h .nm{color:var(--on-night)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .band-hero .hero-h .nm{color:var(--on-night)}}
 .band-hero .hero-h .hf{color:var(--palm);font-family:var(--kufi);font-size:20px}
