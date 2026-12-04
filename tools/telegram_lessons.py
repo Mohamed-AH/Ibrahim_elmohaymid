@@ -25,8 +25,17 @@ SERIES = [
     ('madagascar',  'دروس مركز المهاجرين والأنصار بمدغشقر', 'africa',  r'مدغشقر'),
     # lessons of a دورة (several days, several books) stay together, whatever book they read
     ('dawrat',      'الدورات العلمية',                     'lectures', r'الدورة\s*العلمية|اليوم\s*العلمي|ل?دورة\s*ال[إا]مام|مجالس\s*اليوم\s*\S+\s*(?:من|ل)'),
+    # courses given with a translation (the posts' own titles are in the other language); to confirm with the team
+    ('bulugh-es',   'شرح بلوغ المرام (دروس بالإسبانية)',   'hadith',  r'Bulug|[Cc]lase\b'),
+    ('fr',          'دروس بالفرنسية',                      'africa',  r'Cours\b|Sourate|Nos obligations|[ÉE]tude de l'),
+    ('bulugh',      'التعليق على بلوغ المرام',             'hadith',  r'بلوغ\s*المرام'),
+    ('fadail-sahaba','التعليق على كتاب فضائل أصحاب النبي ﷺ من مختصر صحيح البخاري', 'hadith', r'فضائل\s*[أا]صحاب\s*النبي'),
+    ('kitab-ilm',   'التعليق على كتاب العلم من صحيح البخاري', 'hadith', r'كتاب\s*العلم\s*من\s*صحيح'),
+    ('ahkam-bukhari','التعليقات الحسان على كتاب الأحكام من صحيح البخاري', 'hadith', r'التعليقات\s*الحسان|كتاب\s*الأحكام\s*من\s*صحيح'),
+    ('radiyya',     'التعليقات الرضية على مائتي حديث من السنة النبوية', 'hadith', r'التعليقات\s*الرضية'),
+    ('umarayn',     'التعليق على أحاديث العمرين من مسند الإمام أحمد', 'hadith', r'العمرين'),
     ('bukhari',     'التعليق على مختصر صحيح البخاري',      'hadith',  r'مختصر\s*صحيح\s*البخاري|مختصر\s*البخاري'),
-    ('musnad',      'التعليق على مسند العشرة المبشرين بالجنة', 'hadith', r'مسند\s*العشرة|العمرين|المبشرين\s*بالجنة|المسند|مسند\s*ال[إا]مام'),
+    ('musnad',      'التعليق على مسند العشرة المبشرين بالجنة', 'hadith', r'مسند\s*العشرة|المبشرين\s*بالجنة|المسند|مسند\s*ال[إا]مام'),
     ('lulu',        'شرح اللؤلؤ والمرجان فيما اتفق عليه الشيخان', 'hadith', r'اللؤلؤ\s*والمرجان'),
     ('umdah',       'التعليق على عمدة الأحكام',            'hadith',  r'عمدة\s*الأحكام|عمدة\s*الاحكام|عمدة\s*الحكام'),
     ('riyad',       'التعليق على رياض الصالحين',           'hadith',  r'رياض\s*الصالحين'),
@@ -38,7 +47,9 @@ SERIES = [
     ('usul-thalatha','التعليق على الأصول الثلاثة',         'aqeedah', r'الأصول\s*الثلاث|الاصول\s*الثلاث'),
     ('qawaid',      'التعليق على القواعد الأربع',          'aqeedah', r'القواعد\s*الأرب|القواعد\s*الارب|قواعد\s*الأربع'),
     ('fadl-islam',  'التعليق على فضل الإسلام',             'aqeedah', r'فضل\s*الإسلام|فضل\s*الاسلام'),
-    ('rasail',      'التعليق على رسائل الإمام محمد بن عبد الوهاب', 'aqeedah', r'الأصول\s*الستة|الاصول\s*الستة|رسائل\s*الإمام\s*(?:المجدد|محمد)|توحيد\s*العبادة|الجامع\s*لعبادة'),
+    ('rasail',      'التعليق على رسائل الإمام محمد بن عبد الوهاب', 'aqeedah', r'الأصول\s*الستة|الاصول\s*الستة|رسائل\s*الإمام\s*(?:المجدد|محمد)|توحيد\s*العبادة'),
+    ('jami',        'التعليق على رسالة الجامع لعبادة الله وحده', 'aqeedah', r'الجامع\s*لعبادة'),
+    ('aqida-sahiha','التعليق على العقيدة الصحيحة وما يضادها لابن باز', 'aqeedah', r'العقيدة\s*الصحيحة\s*وما\s*يضاد'),
     ('qawl-sadid',  'التعليق على القول السديد',            'aqeedah', r'القول\s*السديد'),
     ('muataqad',    'التعليق على المعتقد الصحيح لابن برجس', 'aqeedah', r'المعتقد\s*الصحيح'),
     ('humaydi',     'شرح أصول السنة للحميدي',              'aqeedah', r'الحميدي'),
@@ -46,7 +57,10 @@ SERIES = [
     ('huquq',       'التعليق على رسالة حقوق دعت إليها الفطرة', 'aqeedah', r'حقوق\s*دعت'),
     ('tarajim',     'وقفات مع تراجم شيخ الإسلام محمد بن عبد الوهاب', 'aqeedah', r'تراجم\s*شيخ\s*الإسلام'),
     ('saadi',       'التعليق على رسائل السعدي ومنظوماته',  'aqeedah', r'منهج\s*ال?حق|السير\s*إلى\s*الله|سؤال\s*وجواب\s*في\s*أهم\s*المهمات'),
-    ('ibn-rajab',   'رسائل ابن رجب',                       'aqeedah', r'لطائف\s*المعارف|وظائف\s*شهر|فضل\s*علم\s*السلف|نور\s*ال[إا]قتباس'),
+    ('lataif',      'التعليق على وظائف شهر ذي الحجة من لطائف المعارف لابن رجب', 'fiqh', r'لطائف\s*المعارف|وظائف\s*شهر'),
+    ('fadl-ilm',    'التعليق على فضل علم السلف على علم الخلف لابن رجب', 'aqeedah', r'فضل\s*علم\s*السلف'),
+    ('nur-iqtibas', 'التعليق على نور الاقتباس في مشكاة وصية النبي ﷺ لابن عباس', 'hadith', r'نور[_\s]*ال[إا]قتباس'),
+    ('ramadan',     'التعليق على مجالس شهر رمضان',          'fiqh',    r'مجالس\s*(?:شهر\s*)?رمضان'),
     ('durar-bahiyya','التعليق على الدرر البهية',           'fiqh',    r'الدرر\s*البهية'),
     ('khawarij',    'الرد على الخوارج وشبهاتهم',           'aqeedah', r'خوارج|الخوارج|التكفير\s*والتفجير|الإنكار\s*العلني|الانكار\s*العلني|ولاة\s*الأمو?ر|ولي\s*الأمر|الحكام|الإرهاب'),
     ('sira',        'السيرة النبوية',                      'sira',    r'السيرة\s*النبوية|مختصر\s*سيرة|الهجرة\s*إلى\s*الحبشة|مهد\s*الإسلام'),
@@ -170,9 +184,9 @@ def ordinal(words):
     """«السابع والثمانون», «الحادي عشر», «الخامس بعد المائة», «العاشر» -> 87, 11, 105, 10 (None if the words are no number)."""
     w = [x.lstrip('و') if x.startswith('وال') else x for x in words[:6]]
     n, i, seen = 0, 0, False
-    if i < len(w) and w[i] in ('العاشر',):
-        return 10
-    if i < len(w) and w[i] in UNITS:
+    if i < len(w) and w[i] == 'العاشر':
+        n, i, seen = 10, i + 1, True
+    elif i < len(w) and w[i] in UNITS:
         n, i, seen = UNITS[w[i]], i + 1, True
         if i < len(w) and w[i] == 'عشر':
             n, i = n + 10, i + 1
@@ -192,7 +206,7 @@ def lesson_no(s):
         k = ordinal(m.group(1).split())
         if k:
             return k
-    m = re.search(r'(?:الدرس|درس|المجلس|الحلقة|الشريط)\s*(?:رقم)?\s*\(?(\d{1,3})\)?', s2)
+    m = re.search(r'(?:ال|ل)?(?:درس|مجلس|حلقة|شريط)\s*(?:رقم)?\s*\(?(\d{1,3})\)?', s2)
     return int(m.group(1)) if m else None
 
 
@@ -386,6 +400,100 @@ def merge_video_copies(lessons):
     return kept
 
 
+def apply_indexes(lessons):
+    """The channels' own index posts (tools/channel_indexes.py) decide the series and the number of every recording they list;
+    the lectures index also gives the lecture's title. A flag for another speaker stays: an index does not vouch for that."""
+    from channel_indexes import index_map
+    im, meta = index_map(CHANNELS), {sid: (t, sec) for sid, t, sec, _ in SERIES}
+    for l in lessons:
+        hit = next((im[p] for p in l['posts'] if p in im), None)
+        if not hit or hit[0] not in meta:
+            continue
+        sid, pos, label = hit
+        l['index'] = {'series': sid, 'number': pos, 'label': label}
+        if l['series'] != sid:
+            l['series_before_index'] = l['series']
+        l['series'], (l['series_title'], l['section']) = sid, meta[sid]
+        l['lesson_number'] = pos
+        if sid == 'lectures':
+            t = clean(re.sub(r'^\s*\d{1,3}\s*-\s*', '', label)).strip(' .')
+            if len(re.findall(r'[\u0621-\u064A]{2,}', t)) >= 2:
+                l['title'], l['title_source'] = t, 'index'
+        l['flags'] = [f for f in l['flags'] if f not in ('no title', 'no series', 'short', 'description length mismatch')]
+
+
+# series whose lessons are numbered (a book read lesson by lesson); a course (dawrat), the lectures index and Madagascar are not
+UNNUMBERED = {'lectures', 'misc', 'dawrat', 'madagascar', 'khawarij', 'fatawa', 'khutab', 'sira', 'fr', ''}
+
+
+def merge_copies(lessons):
+    """Re-posted copies of one lesson (the second recordings channel re-uploads the first channel's files, the official channel
+    posts the same session as a voice note, «مرئي …» is the video of an audio): same series, same number, same length (±5 %,
+    or one length unknown) -> one lesson, the earliest post first. Different lengths are a new teaching of the book: kept."""
+    groups, out = collections.defaultdict(list), []
+    for l in sorted(lessons, key=lambda l: l['date']):
+        n = l.get('lesson_number')
+        if not n or l['series'] in UNNUMBERED or l['flags']:
+            out.append(l); continue
+        twin = None
+        for o in groups[(l['series'], n)]:
+            a, b = o.get('duration_min'), l.get('duration_min')
+            if not a or not b or abs(a - b) <= 0.05 * max(a, b) or re.match(r'\s*مرئي', l['title']):
+                twin = o; break
+        if twin:
+            twin['posts'] += [p for p in l['posts'] if p not in twin['posts']]
+            twin.setdefault('copies', []).append(l['id'])
+            if not twin.get('duration_min') and l.get('duration_min'):
+                twin['duration_min'], twin['duration_exact'] = l['duration_min'], l['duration_exact']
+            if l.get('index') and not twin.get('index'):
+                twin['index'] = l['index']
+            continue
+        groups[(l['series'], n)].append(l); out.append(l)
+    return out
+
+
+def hijri_year(iso):
+    """Approximate Hijri year of a Gregorian date (tabular calendar; only used to label a teaching of a book)."""
+    d = datetime.fromisoformat(iso[:10])
+    jd = d.toordinal() + 1721424.5 - 1948439.5
+    return int((30 * jd + 10646) // 10631)
+
+
+AR_IND = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
+
+
+def split_cycles(lessons):
+    """A book taught more than once (القواعد الأربع in 1444, 1446 and 1447 …): when a number repeats in a series, its lessons are
+    split into one series per teaching, in date order; a teaching starts at a lesson numbered 1 or 2 whose number the current
+    teaching already has. The first teaching keeps the series id (and its links), the next ones get <id>-2, <id>-3 …; every
+    teaching's title ends with the Hijri year it began."""
+    by = collections.defaultdict(list)
+    for l in lessons:
+        # a lesson an index places keeps its series: the index's numbering is the book's (re-posts share it)
+        if not l['flags'] and l['series'] not in UNNUMBERED and not l.get('index'):
+            by[l['series']].append(l)
+    for sid, ls in by.items():
+        ls.sort(key=lambda l: (l['date'], l.get('lesson_number') or 0))
+        cycles, seen, last = [[]], set(), None
+        for l in ls:
+            n = l.get('lesson_number')
+            # a new teaching: lesson 1 or 2 again, or after half a year without a lesson of the book
+            gap = last and (datetime.fromisoformat(l['date'][:10]) - datetime.fromisoformat(last[:10])).days > 180
+            if n and n <= 2 and seen and (n in seen or gap):
+                cycles.append([]); seen = set()
+            cycles[-1].append(l)
+            if n: seen.add(n)
+            last = l['date']
+        if len(cycles) < 2:
+            continue
+        base = next(t for s2, t, sec, _ in SERIES if s2 == sid)
+        for k, c in enumerate(cycles):
+            year = hijri_year(next((l for l in c if l.get('lesson_number')), c[0])['date'])
+            for l in c:
+                l['series'] = sid if k == 0 else f'{sid}-{k + 1}'
+                l['series_title'] = f"{base} ({str(year).translate(AR_IND)}هـ)"
+
+
 def link_post(x, ch):
     """A text post whose answer/recording is a link to an audio file elsewhere: a lesson whose own post is the description."""
     t = text_of(x)
@@ -552,6 +660,9 @@ def main():
             'caption': caps[0][:300] if caps else (good_ann[1][:300] if good_ann else ''),
         })
     lessons = merge_video_copies(merge_same_title(lessons))
+    apply_indexes(lessons)
+    lessons = merge_copies(lessons)
+    split_cycles(lessons)
     lessons.sort(key=lambda l: l['date'])
     json.dump(lessons, open(f'{ROOT}/lessons.json', 'w'), ensure_ascii=False, indent=1)
     return posts, lessons

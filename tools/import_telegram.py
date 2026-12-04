@@ -7,7 +7,7 @@ spelling-only title fixes in data/title_spelling.json: {"<lesson id>": "<title>"
 import json, os, sys, collections
 
 sys.path.insert(0, os.path.dirname(__file__))
-from telegram_lessons import SERIES  # noqa: E402
+from telegram_lessons import SERIES, UNNUMBERED  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get('TELEGRAM_EXPORTS') or os.path.join(ROOT, 'data', 'telegram'), 'lessons.json')
@@ -19,7 +19,6 @@ spelling = json.load(open(sp_path, encoding='utf-8')) if os.path.exists(sp_path)
 meta = {sid: (title, sec) for sid, title, sec, _ in SERIES}
 meta['misc'] = ('فوائد وتوجيهات', 'lectures')   # short talks and clips with no book or series
 MERGE = {}
-NUMBERED = {'bukhari', 'musnad', 'lulu', 'umdah', 'riyad', 'arbain', 'sunan', 'tafsir-mawdui', 'usul-thalatha', 'qawaid', 'fadl-islam', 'durar-bahiyya', 'muataqad', 'humaydi'}
 
 out_lessons, skipped = [], collections.Counter()
 for l in lessons:
@@ -28,6 +27,10 @@ for l in lessons:
     if o.get('title'): l['title'], l['flags'] = o['title'], [f for f in l['flags'] if f not in ('no title', 'no series')]
     if o.get('series'): l['series'], l['flags'] = o['series'], [f for f in l['flags'] if f != 'no series']
     publish = o.get('publish', not l['flags'])
+    if l['series'] not in meta and l.get('series_title'):   # a later teaching of a book (split_cycles): <id>-2 …
+        meta[l['series']] = (l['series_title'], meta.get(l['series'].rsplit('-', 1)[0], ('', 'lectures'))[1])
+    if l['series'] in meta and l.get('series_title') and l['series_title'] != meta[l['series']][0] and '(' in l['series_title']:
+        meta[l['series']] = (l['series_title'], meta[l['series']][1])
     if not publish or l['series'] not in meta:
         skipped['flagged' if l['flags'] else 'excluded'] += 1
         continue
@@ -37,7 +40,7 @@ for l in lessons:
         'id': l['id'], 'title': l['title'], 'series': l['series'], 'kind': 'audio',
         'src': '',                                   # filled by tools/mirror_media.py once the audio is in R2
         'tg': l['posts'][0], 'hd': hd, 'date': l['date'],
-        'n': l.get('lesson_number') if l['series'] in NUMBERED else None,   # numbered book series: the series page can sort by it
+        'n': l.get('lesson_number') if l['series'] not in UNNUMBERED else None,   # numbered book series: the series page sorts by it   # numbered book series: the series page can sort by it
         'duration': int(round(l['duration_min'] * 60)) if l.get('duration_min') and l.get('duration_exact') else 0,
     }.items() if v not in ('', None) or k == 'src'})
 
