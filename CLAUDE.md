@@ -19,7 +19,8 @@ Arabic audio archive for the lessons and lectures of **الشيخ د. إبراه
 - **Channel indexes decide first** (`tools/channel_indexes.py`, audit 2026-12-04): the «فهرس/فهرسة» posts give series + number (the label's number or ordinal; the place in the list when the index does not number) and, for «فهرس محاضرات», the title. `python tools/channel_indexes.py` lists them. Links to the private channel t.me/c/2096489988 (part of اللؤلؤ والمرجان, the Spanish بلوغ المرام) are not exported.
 - Re-posted copies (same series + number, same length or one unknown) merge (`merge_copies`). Length alone is NOT a copy test (tried: many unrelated recordings share a length within 2 s).
 - A book taught again (`split_cycles`): lesson 1/2 again, or after 180 days without a lesson → `<id>-2`, `<id>-3` with the Hijri year in the title; indexed lessons never split.
-- Review sheet with open questions (Bukhari Friday sessions, رياض الصالحين joint sessions, missing مسند numbers …): `/mnt/project-files/almuhaymid-preview/series-audit.xlsx`.
+- Review sheet with open questions (رياض الصالحين joint sessions, missing مسند numbers …): `/mnt/project-files/almuhaymid-preview/series-audit.xlsx`.
+- مختصر صحيح البخاري: the Friday sessions in Jeddah and the ones streamed on Telegram are one series (owner 2026-12-04): numbered 1–127 by the second channel's index and titles, then the unnumbered sessions of the recordings channel by date.
 - The title decides, the post around it is the fallback. Titles come from the caption's lines up to the speaker line (`caption_title`), without «جديد …» banners, hashtags and emoji; «محاضرة بعنوان: X» → «محاضرة: X».
 - Madagascar lessons (مركز المهاجرين والأنصار، with Malagasy translation) are one series `madagascar` in section «دروس أفريقيا» (`africa`), whatever the book.
 - A دورة's lessons stay together in `dawrat`; numbered books get `n` (`NUMBERED` in `import_telegram.py`; `ordinal()` reads «السابع والثمانون», «الخامس بعد المائة»).
