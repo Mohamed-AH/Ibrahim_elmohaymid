@@ -70,7 +70,7 @@ h1,h2,h3{font-weight:700;line-height:1.45}
 .band{background:var(--night) var(--pattern);background-size:56px;color:var(--on-night)}
 /* the bands' lower edge: a row of small triangles in sand, after the woven and painted borders of West African cloth */
 .band{background-image:var(--edge),var(--pattern);background-size:28px 10px,56px;background-position:bottom center,0 0;background-repeat:repeat-x,repeat}
-.band-in{padding-top:36px;padding-bottom:40px}
+.band-in{padding-top:36px;padding-bottom:48px}
 .band a{color:inherit}
 .crumb{font-size:14px;color:var(--on-night-2);margin-bottom:6px}
 .crumb a{color:var(--brass)}
