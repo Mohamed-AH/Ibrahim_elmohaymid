@@ -1,0 +1,64 @@
+"""lessons.json (from tools/telegram_lessons.py) -> site/data/library.json.
+
+Lessons that still carry a review flag (no title, another speaker, ...) are left out until a person fixes them;
+corrections go in data/telegram_overrides.json: {"<lesson id>": {"title": "...", "series": "<id>", "publish": true|false}};
+spelling-only title fixes in data/title_spelling.json: {"<lesson id>": "<title>"} (an override title wins).
+"""
+import json, os, sys, collections
+
+sys.path.insert(0, os.path.dirname(__file__))
+from telegram_lessons import SERIES  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.environ.get('TELEGRAM_EXPORTS') or os.path.join(ROOT, 'data', 'telegram'), 'lessons.json')
+lessons = json.load(open(src, encoding='utf-8'))
+ov_path = os.path.join(ROOT, 'data', 'telegram_overrides.json')
+overrides = json.load(open(ov_path, encoding='utf-8')) if os.path.exists(ov_path) else {}
+sp_path = os.path.join(ROOT, 'data', 'title_spelling.json')   # {"<id>": "<title>"}: spelling-only fixes (2026-10-09 pass); an override title wins
+spelling = json.load(open(sp_path, encoding='utf-8')) if os.path.exists(sp_path) else {}
+meta = {sid: (title, sec) for sid, title, sec, _ in SERIES}
+meta['misc'] = ('فوائد وتوجيهات', 'lectures')   # short talks and clips with no book or series
+MERGE = {}
+NUMBERED = {'bukhari', 'musnad', 'lulu', 'umdah', 'riyad', 'arbain', 'sunan', 'tafsir-mawdui', 'usul-thalatha', 'qawaid', 'fadl-islam', 'durar-bahiyya', 'muataqad', 'humaydi'}
+
+out_lessons, skipped = [], collections.Counter()
+for l in lessons:
+    o = overrides.get(l['id'], {})
+    if not o.get('title') and spelling.get(l['id']): l['title'] = spelling[l['id']]
+    if o.get('title'): l['title'], l['flags'] = o['title'], [f for f in l['flags'] if f not in ('no title', 'no series')]
+    if o.get('series'): l['series'], l['flags'] = o['series'], [f for f in l['flags'] if f != 'no series']
+    publish = o.get('publish', not l['flags'])
+    if not publish or l['series'] not in meta:
+        skipped['flagged' if l['flags'] else 'excluded'] += 1
+        continue
+    l['series'] = MERGE.get(l['series'], l['series'])
+    hd = l.get('hijri') or ''
+    out_lessons.append({k: v for k, v in {
+        'id': l['id'], 'title': l['title'], 'series': l['series'], 'kind': 'audio',
+        'src': '',                                   # filled by tools/mirror_media.py once the audio is in R2
+        'tg': l['posts'][0], 'hd': hd, 'date': l['date'],
+        'n': l.get('lesson_number') if l['series'] in NUMBERED else None,   # numbered book series: the series page can sort by it
+        'duration': int(round(l['duration_min'] * 60)) if l.get('duration_min') and l.get('duration_exact') else 0,
+    }.items() if v not in ('', None) or k == 'src'})
+
+# YouTube videos whose audio is hosted (tools/fetch_video_audio.py, owner 2026-12-03): audio lessons in the matching
+# audio series («محاضرات وكلمات» when there is none), linked to the video; id yt-<video id>
+media_path, cat_path = os.path.join(ROOT, 'site', 'data', 'media.json'), os.path.join(ROOT, 'site', 'catalogue.json')
+media = json.load(open(media_path, encoding='utf-8')) if os.path.exists(media_path) else {}
+catalogue = json.load(open(cat_path, encoding='utf-8')) if os.path.exists(cat_path) else {'lessons': []}
+from_video = 0
+va_path = os.path.join(ROOT, 'data', 'video_audio.json')   # {"skip": {"<video id>": "why"}}: already on Telegram
+va_skip = (json.load(open(va_path, encoding='utf-8')) if os.path.exists(va_path) else {}).get('skip', {})
+for v in catalogue.get('lessons', []):
+    if f"https://www.youtube.com/watch?v={v['id']}" not in media or v['id'] in va_skip: continue
+    vs = str(v.get('series') or '')
+    sid = MERGE.get(vs[2:], vs[2:]) if vs.startswith('v-') and vs[2:] in meta else 'lectures'
+    out_lessons.append({'id': 'yt-' + v['id'], 'title': v['title'], 'series': sid, 'kind': 'audio', 'src': '', 'yt': v['id'],
+                        'date': str(v.get('date') or ''), 'duration': v.get('duration') or 0})
+    from_video += 1
+
+used = collections.Counter(l['series'] for l in out_lessons)
+series = [{'id': sid, 'title': meta[sid][0], 'sec': meta[sid][1]} for sid in meta if used[sid]]
+lib = {'series': series, 'lessons': out_lessons, 'books': []}
+json.dump(lib, open(os.path.join(ROOT, 'site', 'data', 'library.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print(f"{len(out_lessons)} lessons ({from_video} from YouTube videos) in {len(series)} series -> site/data/library.json; left out: {dict(skipped)}")

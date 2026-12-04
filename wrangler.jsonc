@@ -1,0 +1,23 @@
+{
+  // Cloudflare Workers static-assets deploy. `node scripts/build.mjs` pre-renders site/ into dist/ (one real HTML file per page,
+  // sitemap.xml, robots.txt, _redirects, 404.html) and wrangler publishes dist/. No npm dependencies are needed for the build.
+  // Preview stage (2026-12-04): no R2 bucket, contact form, bot or timers yet; add them back from the al-Jabri site's wrangler.jsonc
+  // (r2_buckets MEDIA, send_email CONTACT, ratelimits CONTACT_RL, triggers.crons) once the Sheikh approves and the bucket exists.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "almuhaymid",
+  "compatibility_date": "2026-10-01",
+  "main": "worker/index.js",
+  "build": {
+    "command": "node scripts/build.mjs"
+  },
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    "run_worker_first": ["/dl/*", "/health"]
+  },
+  "observability": { "enabled": true },
+  "keep_vars": true,
+  "previews": {}
+}
