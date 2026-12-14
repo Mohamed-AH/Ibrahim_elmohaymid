@@ -27,7 +27,7 @@ export async function dispatch(workflow, env, fetcher = fetch) {
 
 /* /health for an uptime monitor: 200 when the home page, the lesson data and the audio (R2 bucket, and one file through the public
    media domain) all answer, else 503. The body says which part failed; nothing secret in it. */
-export const MEDIA_HOST = "https://media.example.invalid";   // set to the R2 bucket's public address once it exists (docs/audio-hosting.md)
+export const MEDIA_HOST = "https://media.mohaymid.com";   // the R2 bucket's public address (docs/audio-hosting.md)
 export async function health(env, fetcher = fetch) {
   const t = () => AbortSignal.timeout(8000);
   const check = async f => { try { return await f() ? "ok" : "fail"; } catch (e) { return "fail"; } };
