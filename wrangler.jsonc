@@ -1,8 +1,8 @@
 {
   // Cloudflare Workers static-assets deploy. `node scripts/build.mjs` pre-renders site/ into dist/ (one real HTML file per page,
   // sitemap.xml, robots.txt, _redirects, 404.html) and wrangler publishes dist/. No npm dependencies are needed for the build.
-  // Preview stage (2026-12-04): no R2 bucket, contact form, bot or timers yet; add them back from the al-Jabri site's wrangler.jsonc
-  // (r2_buckets MEDIA, send_email CONTACT, ratelimits CONTACT_RL, triggers.crons) once the Sheikh approves and the bucket exists.
+  // Preview stage (2026-12-04): no contact form, bot or timers yet; add them back from the al-Jabri site's wrangler.jsonc
+  // (send_email CONTACT, ratelimits CONTACT_RL, triggers.crons) once the Sheikh approves. The R2 bucket exists since 2026-12-14.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "almuhaymid",
   "compatibility_date": "2026-10-01",
@@ -21,5 +21,7 @@
   "preview_urls": true,
   "observability": { "enabled": true },
   "keep_vars": true,
+  // The audio bucket (tools/fetch_audio.py uploads to it; public at media.mohaymid.com). /dl/<hash> reads it to save a lesson under its title.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "almuhaymid-media" }],
   "previews": {}
 }
