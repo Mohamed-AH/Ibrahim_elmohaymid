@@ -3895,6 +3895,838 @@
   "duration": 6162,
   "src_size": 246475443
  },
+ "https://t.me/alnfjeizpzofcj/767": {
+  "url": "https://media.mohaymid.com/audio/eb3d59d87a649bb5.m4a",
+  "key": "audio/eb3d59d87a649bb5.m4a",
+  "sha256": "eb3d59d87a649bb56388da6e29e6633b894d8a61619bf1f8cec27eac37a2ce41",
+  "size": 39849543,
+  "duration": 6594,
+  "src_size": 608193225
+ },
+ "https://t.me/alnfjeizpzofcj/770": {
+  "url": "https://media.mohaymid.com/audio/d43cbec498807147.m4a",
+  "key": "audio/d43cbec498807147.m4a",
+  "sha256": "d43cbec498807147cf667c61a2290512e9eaa303237aada6a36536018ceaefba",
+  "size": 9009953,
+  "duration": 1490,
+  "src_size": 23918176
+ },
+ "https://t.me/alnfjeizpzofcj/771": {
+  "url": "https://media.mohaymid.com/audio/c59070e42d7c8377.m4a",
+  "key": "audio/c59070e42d7c8377.m4a",
+  "sha256": "c59070e42d7c837776b7b2ef7fb2958f08847f257731ba71f612daa57ba7c3e8",
+  "size": 10231262,
+  "duration": 2530,
+  "src_size": 13811713
+ },
+ "https://t.me/alnfjeizpzofcj/772": {
+  "url": "https://media.mohaymid.com/audio/ea5cb45093fa206c.m4a",
+  "key": "audio/ea5cb45093fa206c.m4a",
+  "sha256": "ea5cb45093fa206ce12fa1f073d85a0e56e4837acda14eabbe64258e5bc4f5aa",
+  "size": 7596865,
+  "duration": 1879,
+  "src_size": 9315464
+ },
+ "https://t.me/alnfjeizpzofcj/773": {
+  "url": "https://media.mohaymid.com/audio/e80ed05b540be20c.m4a",
+  "key": "audio/e80ed05b540be20c.m4a",
+  "sha256": "e80ed05b540be20c3079080b386c1d71297c3183985cb103c5d0b1671eda5884",
+  "size": 11444072,
+  "duration": 2830,
+  "src_size": 14880199
+ },
+ "https://t.me/alnfjeizpzofcj/774": {
+  "url": "https://media.mohaymid.com/audio/9ecd5b8692f65405.m4a",
+  "key": "audio/9ecd5b8692f65405.m4a",
+  "sha256": "9ecd5b8692f65405faca4ef1a009a3759a63b22cc7c578cd443086e0255500c5",
+  "size": 10795962,
+  "duration": 2670,
+  "src_size": 13566443
+ },
+ "https://t.me/alnfjeizpzofcj/775": {
+  "url": "https://media.mohaymid.com/audio/425294a9715a719c.m4a",
+  "key": "audio/425294a9715a719c.m4a",
+  "sha256": "425294a9715a719c4899d262cccd40ea07e7b0c9513e75f278ff6739a85f7756",
+  "size": 13755025,
+  "duration": 2276,
+  "src_size": 36417663
+ },
+ "https://t.me/alnfjeizpzofcj/777": {
+  "url": "https://media.mohaymid.com/audio/387ce6401f3b788c.m4a",
+  "key": "audio/387ce6401f3b788c.m4a",
+  "sha256": "387ce6401f3b788c5e9f4830306d8557d4dd6e4b9474c093c900483eb0227062",
+  "size": 10273396,
+  "duration": 1700,
+  "src_size": 299908268
+ },
+ "https://t.me/alnfjeizpzofcj/778": {
+  "url": "https://media.mohaymid.com/audio/6d66bca3693315de.m4a",
+  "key": "audio/6d66bca3693315de.m4a",
+  "sha256": "6d66bca3693315def6eace982d8ad6a6f85d746ad16f0c0a772efc94aa64d782",
+  "size": 8026096,
+  "duration": 1985,
+  "src_size": 9703435
+ },
+ "https://t.me/alnfjeizpzofcj/779": {
+  "url": "https://media.mohaymid.com/audio/fbb8209771c17aeb.m4a",
+  "key": "audio/fbb8209771c17aeb.m4a",
+  "sha256": "fbb8209771c17aeb9498f1b5c247f2426920a556c0cc3fb4df6016d752a8e48b",
+  "size": 14967270,
+  "duration": 3702,
+  "src_size": 21512749
+ },
+ "https://t.me/alnfjeizpzofcj/780": {
+  "url": "https://media.mohaymid.com/audio/926b1f46a467615b.m4a",
+  "key": "audio/926b1f46a467615b.m4a",
+  "sha256": "926b1f46a467615bd23f4281e6f68122a4acfcfa5c9db52ca93b22abff4d275c",
+  "size": 3835648,
+  "duration": 948,
+  "src_size": 5548941
+ },
+ "https://t.me/alnfjeizpzofcj/781": {
+  "url": "https://media.mohaymid.com/audio/93194136446c0899.m4a",
+  "key": "audio/93194136446c0899.m4a",
+  "sha256": "93194136446c0899bb9e6f4665b7c3218581e2872bd05339aaac5b7689512733",
+  "size": 5877730,
+  "duration": 1453,
+  "src_size": 7416218
+ },
+ "https://t.me/alnfjeizpzofcj/782": {
+  "url": "https://media.mohaymid.com/audio/c65788063d0da1cb.m4a",
+  "key": "audio/c65788063d0da1cb.m4a",
+  "sha256": "c65788063d0da1cb13705dfbb20e8940f718fe1bb7606e510b1f1896851c86df",
+  "size": 7285967,
+  "duration": 1802,
+  "src_size": 8767027
+ },
+ "https://t.me/alnfjeizpzofcj/783": {
+  "url": "https://media.mohaymid.com/audio/13878b15488615af.m4a",
+  "key": "audio/13878b15488615af.m4a",
+  "sha256": "13878b15488615af6921c325f89928eef017d60864d43a458966e724624c8fcf",
+  "size": 19164805,
+  "duration": 4740,
+  "src_size": 25758301
+ },
+ "https://t.me/alnfjeizpzofcj/784": {
+  "url": "https://media.mohaymid.com/audio/3d5e34c574760abc.m4a",
+  "key": "audio/3d5e34c574760abc.m4a",
+  "sha256": "3d5e34c574760abc3ec0fd4bc36ad722a3304c29cc68a1899be96ef8bbb3f23c",
+  "size": 25632880,
+  "duration": 4241,
+  "src_size": 68593244
+ },
+ "https://t.me/alnfjeizpzofcj/785": {
+  "url": "https://media.mohaymid.com/audio/592ebe74d1cd0de7.m4a",
+  "key": "audio/592ebe74d1cd0de7.m4a",
+  "sha256": "592ebe74d1cd0de7c52f55406f1a93cee0ec84941c4c0d49ea135cbcee97085c",
+  "size": 10149302,
+  "duration": 2510,
+  "src_size": 12089893
+ },
+ "https://t.me/alnfjeizpzofcj/786": {
+  "url": "https://media.mohaymid.com/audio/b1ee6718d52b7a7d.m4a",
+  "key": "audio/b1ee6718d52b7a7d.m4a",
+  "sha256": "b1ee6718d52b7a7d5c4c089353b3fd8230d1739524d03d38ce5d5fc2724ee606",
+  "size": 10975448,
+  "duration": 2714,
+  "src_size": 13855978
+ },
+ "https://t.me/alnfjeizpzofcj/787": {
+  "url": "https://media.mohaymid.com/audio/f06f29ba91ee8b4c.m4a",
+  "key": "audio/f06f29ba91ee8b4c.m4a",
+  "sha256": "f06f29ba91ee8b4c76999826ce78575ba3dd7fa0c7462c7fa38d39366aece8b5",
+  "size": 9451196,
+  "duration": 2337,
+  "src_size": 12193641
+ },
+ "https://t.me/alnfjeizpzofcj/788": {
+  "url": "https://media.mohaymid.com/audio/6ca395a5be01bce7.m4a",
+  "key": "audio/6ca395a5be01bce7.m4a",
+  "sha256": "6ca395a5be01bce7ed65951d7b9c5a038ab5379da55f149cbf6f1cf661c5f62c",
+  "size": 17426893,
+  "duration": 4310,
+  "src_size": 25797621
+ },
+ "https://t.me/alnfjeizpzofcj/789": {
+  "url": "https://media.mohaymid.com/audio/3aac2356b8ccfc64.m4a",
+  "key": "audio/3aac2356b8ccfc64.m4a",
+  "sha256": "3aac2356b8ccfc64ca10b79df6b9b150fc145f764ac2bac2c5220d907e332d77",
+  "size": 7999059,
+  "duration": 1978,
+  "src_size": 10069003
+ },
+ "https://t.me/alnfjeizpzofcj/790": {
+  "url": "https://media.mohaymid.com/audio/fa0bef85c6207cf4.m4a",
+  "key": "audio/fa0bef85c6207cf4.m4a",
+  "sha256": "fa0bef85c6207cf49a52826643d1361ffab489ecde2c8d89d61257b3c88f6927",
+  "size": 7451176,
+  "duration": 1842,
+  "src_size": 9140167
+ },
+ "https://t.me/alnfjeizpzofcj/791": {
+  "url": "https://media.mohaymid.com/audio/bee3e03aec11745f.m4a",
+  "key": "audio/bee3e03aec11745f.m4a",
+  "sha256": "bee3e03aec11745fbcf4e694d379bb153ded411fe88e40782e3620264f21f8df",
+  "size": 10711083,
+  "duration": 2649,
+  "src_size": 12956474
+ },
+ "https://t.me/alnfjeizpzofcj/792": {
+  "url": "https://media.mohaymid.com/audio/1bac0ec7bc208541.m4a",
+  "key": "audio/1bac0ec7bc208541.m4a",
+  "sha256": "1bac0ec7bc2085418d819d86d634390cc86ed4b6a5e73d74690250343458fb2b",
+  "size": 22907271,
+  "duration": 3790,
+  "src_size": 61950573
+ },
+ "https://t.me/alnfjeizpzofcj/793": {
+  "url": "https://media.mohaymid.com/audio/2df047f124c11fd3.m4a",
+  "key": "audio/2df047f124c11fd3.m4a",
+  "sha256": "2df047f124c11fd307a9ee712519e043272b5aff1f7dff0d43655be94547502d",
+  "size": 18664657,
+  "duration": 4616,
+  "src_size": 24184959
+ },
+ "https://t.me/alnfjeizpzofcj/794": {
+  "url": "https://media.mohaymid.com/audio/d9bd8768ed574684.m4a",
+  "key": "audio/d9bd8768ed574684.m4a",
+  "sha256": "d9bd8768ed5746842801e3643e40df8daa0c5dca354180f8dfa08311faa986fd",
+  "size": 18520034,
+  "duration": 4580,
+  "src_size": 24560920
+ },
+ "https://t.me/alnfjeizpzofcj/795": {
+  "url": "https://media.mohaymid.com/audio/6e6767f2f5e2d4fd.m4a",
+  "key": "audio/6e6767f2f5e2d4fd.m4a",
+  "sha256": "6e6767f2f5e2d4fdbcd7a4e020cb7d3141aafc14ab6854c4ea25a7da48922b05",
+  "size": 14780997,
+  "duration": 3656,
+  "src_size": 19680107
+ },
+ "https://t.me/alnfjeizpzofcj/796": {
+  "url": "https://media.mohaymid.com/audio/49369580db272a20.m4a",
+  "key": "audio/49369580db272a20.m4a",
+  "sha256": "49369580db272a20828bb711563963d91a38003896beb19e168ff72779eeca16",
+  "size": 17113686,
+  "duration": 4232,
+  "src_size": 22477726
+ },
+ "https://t.me/alnfjeizpzofcj/797": {
+  "url": "https://media.mohaymid.com/audio/9a62d0d3a1b6fed8.m4a",
+  "key": "audio/9a62d0d3a1b6fed8.m4a",
+  "sha256": "9a62d0d3a1b6fed82b4bafd5d83747fd37ac604dc208005dc8e0405fe5dc6c9a",
+  "size": 2983967,
+  "duration": 738,
+  "src_size": 4349574
+ },
+ "https://t.me/alnfjeizpzofcj/798": {
+  "url": "https://media.mohaymid.com/audio/16501967e22b79b2.m4a",
+  "key": "audio/16501967e22b79b2.m4a",
+  "sha256": "16501967e22b79b288d4ede921aa3c1e146c6c7e4607876566229494d2469d8a",
+  "size": 17327005,
+  "duration": 4285,
+  "src_size": 23657487
+ },
+ "https://t.me/alnfjeizpzofcj/799": {
+  "url": "https://media.mohaymid.com/audio/cfed49a25f31f5fd.m4a",
+  "key": "audio/cfed49a25f31f5fd.m4a",
+  "sha256": "cfed49a25f31f5fd73261c69a385b36820c2715b9bb65a214dc2aeb6371a12ea",
+  "size": 7463932,
+  "duration": 1846,
+  "src_size": 10635009
+ },
+ "https://t.me/alnfjeizpzofcj/801": {
+  "url": "https://media.mohaymid.com/audio/74d0b97a3783e14b.m4a",
+  "key": "audio/74d0b97a3783e14b.m4a",
+  "sha256": "74d0b97a3783e14bff043e1c9d8025679bc8863d96f741d26a55423c31f2a328",
+  "size": 12822987,
+  "duration": 3171,
+  "src_size": 16463037
+ },
+ "https://t.me/alnfjeizpzofcj/802": {
+  "url": "https://media.mohaymid.com/audio/d93feb7458423e36.m4a",
+  "key": "audio/d93feb7458423e36.m4a",
+  "sha256": "d93feb7458423e361e2cf468363ab7611954ceca8004020ba48927a365f8a976",
+  "size": 17333741,
+  "duration": 4287,
+  "src_size": 25036961
+ },
+ "https://t.me/alnfjeizpzofcj/803": {
+  "url": "https://media.mohaymid.com/audio/5b1da0377614b35a.m4a",
+  "key": "audio/5b1da0377614b35a.m4a",
+  "sha256": "5b1da0377614b35a4f5d37c73ac459a5b8c7ca34923875ee6bca8a3182f59d46",
+  "size": 6567200,
+  "duration": 1624,
+  "src_size": 8711945
+ },
+ "https://t.me/alnfjeizpzofcj/804": {
+  "url": "https://media.mohaymid.com/audio/6fc0f1bf7d6794b1.m4a",
+  "key": "audio/6fc0f1bf7d6794b1.m4a",
+  "sha256": "6fc0f1bf7d6794b177cf0200a8cbf29809633d0c82007c4fcdae6e8e2b848ecf",
+  "size": 9926619,
+  "duration": 2455,
+  "src_size": 12619898
+ },
+ "https://t.me/alnfjeizpzofcj/805": {
+  "url": "https://media.mohaymid.com/audio/794a2f14a2fc56ac.m4a",
+  "key": "audio/794a2f14a2fc56ac.m4a",
+  "sha256": "794a2f14a2fc56ac253e5311c0ad9bd5fb302e28ba66e9e0350455077b38f0af",
+  "size": 14876758,
+  "duration": 3679,
+  "src_size": 19491348
+ },
+ "https://t.me/alnfjeizpzofcj/806": {
+  "url": "https://media.mohaymid.com/audio/a9624f218e2ed2f3.m4a",
+  "key": "audio/a9624f218e2ed2f3.m4a",
+  "sha256": "a9624f218e2ed2f3ab9765671c6f1e10aaef24852fe489ac3454abee72aa0d45",
+  "size": 7685875,
+  "duration": 1901,
+  "src_size": 10684058
+ },
+ "https://t.me/alnfjeizpzofcj/807": {
+  "url": "https://media.mohaymid.com/audio/818caa8b628bccb5.m4a",
+  "key": "audio/818caa8b628bccb5.m4a",
+  "sha256": "818caa8b628bccb5e886a353dbb10dc845e61eaeb1d6d4aaaa5fc2a4791f2d3d",
+  "size": 24628698,
+  "duration": 4075,
+  "src_size": 165690407
+ },
+ "https://t.me/alnfjeizpzofcj/808": {
+  "url": "https://media.mohaymid.com/audio/93de5e06ae549e76.m4a",
+  "key": "audio/93de5e06ae549e76.m4a",
+  "sha256": "93de5e06ae549e76c0e144604b67306706765d83e8ad2d722fe20e5af5bcac05",
+  "size": 3993366,
+  "duration": 987,
+  "src_size": 5327984
+ },
+ "https://t.me/alnfjeizpzofcj/809": {
+  "url": "https://media.mohaymid.com/audio/cff775eac71db0d2.m4a",
+  "key": "audio/cff775eac71db0d2.m4a",
+  "sha256": "cff775eac71db0d2ebe101e91a7f9ea0f690f58ceef825dfd49b4faa1bc1fa53",
+  "size": 8175165,
+  "duration": 2022,
+  "src_size": 10626930
+ },
+ "https://t.me/alnfjeizpzofcj/810": {
+  "url": "https://media.mohaymid.com/audio/0682cfe1e22e0725.m4a",
+  "key": "audio/0682cfe1e22e0725.m4a",
+  "sha256": "0682cfe1e22e07252f87369782d1ac07c671128314659c4e2810f9c93de6ac79",
+  "size": 8940865,
+  "duration": 2211,
+  "src_size": 12672727
+ },
+ "https://t.me/alnfjeizpzofcj/812": {
+  "url": "https://media.mohaymid.com/audio/dac83731673e5ceb.m4a",
+  "key": "audio/dac83731673e5ceb.m4a",
+  "sha256": "dac83731673e5ceba88f5d28fafd1d68a17b04eb49e5d35aaa10c12830352b27",
+  "size": 6259633,
+  "duration": 1548,
+  "src_size": 8846193
+ },
+ "https://t.me/alnfjeizpzofcj/813": {
+  "url": "https://media.mohaymid.com/audio/2b14893d8901fae8.m4a",
+  "key": "audio/2b14893d8901fae8.m4a",
+  "sha256": "2b14893d8901fae85c38699adaee7ff92247acdb078b30b8110967781753e832",
+  "size": 3632492,
+  "duration": 898,
+  "src_size": 5102794
+ },
+ "https://t.me/alnfjeizpzofcj/814": {
+  "url": "https://media.mohaymid.com/audio/ad5f4a464dbdd446.m4a",
+  "key": "audio/ad5f4a464dbdd446.m4a",
+  "sha256": "ad5f4a464dbdd446b0c4d1d04a341f479d1e364fee0afbf68ec88d3699990929",
+  "size": 7411730,
+  "duration": 1833,
+  "src_size": 10234967
+ },
+ "https://t.me/alnfjeizpzofcj/816": {
+  "url": "https://media.mohaymid.com/audio/5333a79bb96cc5c1.m4a",
+  "key": "audio/5333a79bb96cc5c1.m4a",
+  "sha256": "5333a79bb96cc5c15515b13f872ccfe5d1be5f72f3980bb493655569a80862e3",
+  "size": 4200896,
+  "duration": 695,
+  "src_size": 11127789
+ },
+ "https://t.me/alnfjeizpzofcj/817": {
+  "url": "https://media.mohaymid.com/audio/fff3976727ace123.m4a",
+  "key": "audio/fff3976727ace123.m4a",
+  "sha256": "fff3976727ace123c27cd539689c1e01415b8bde73853ac12105dfce7a9c8323",
+  "size": 3444369,
+  "duration": 852,
+  "src_size": 4976996
+ },
+ "https://t.me/alnfjeizpzofcj/818": {
+  "url": "https://media.mohaymid.com/audio/8000d56d048d8a83.m4a",
+  "key": "audio/8000d56d048d8a83.m4a",
+  "sha256": "8000d56d048d8a83bdb29526aad30573d6bca3dd1b373c88a780b17c2f37b8f5",
+  "size": 11167517,
+  "duration": 1848,
+  "src_size": 29574835
+ },
+ "https://t.me/alnfjeizpzofcj/819": {
+  "url": "https://media.mohaymid.com/audio/8c7bc0605f2fb658.m4a",
+  "key": "audio/8c7bc0605f2fb658.m4a",
+  "sha256": "8c7bc0605f2fb658099ea850b1e177c6d32e8dff48d49ce99a8b072f0e189204",
+  "size": 5776975,
+  "duration": 956,
+  "src_size": 15295260
+ },
+ "https://t.me/alnfjeizpzofcj/820": {
+  "url": "https://media.mohaymid.com/audio/1f7940f2fcc47117.m4a",
+  "key": "audio/1f7940f2fcc47117.m4a",
+  "sha256": "1f7940f2fcc471174e7a0a5292952b12d593579730efc7cc61541f2ebfd77bfd",
+  "size": 14862440,
+  "duration": 3676,
+  "src_size": 20165861
+ },
+ "https://t.me/alnfjeizpzofcj/821": {
+  "url": "https://media.mohaymid.com/audio/64e15854e7c5b74f.m4a",
+  "key": "audio/64e15854e7c5b74f.m4a",
+  "sha256": "64e15854e7c5b74f40dc6b8929633e2cd6270d1410b1ae6b02cd192b804426e0",
+  "size": 5761707,
+  "duration": 1425,
+  "src_size": 8226650
+ },
+ "https://t.me/alnfjeizpzofcj/822": {
+  "url": "https://media.mohaymid.com/audio/ba0e900ad45b624f.m4a",
+  "key": "audio/ba0e900ad45b624f.m4a",
+  "sha256": "ba0e900ad45b624f96a54eb393d2af832555d09f5c19913386acde30f4b65a14",
+  "size": 4119916,
+  "duration": 1018,
+  "src_size": 6061783
+ },
+ "https://t.me/alnfjeizpzofcj/823": {
+  "url": "https://media.mohaymid.com/audio/57195731f432e494.m4a",
+  "key": "audio/57195731f432e494.m4a",
+  "sha256": "57195731f432e4947459f1179229d864ac98f3c0d33840d8544b70d1e4932e5e",
+  "size": 5094017,
+  "duration": 1260,
+  "src_size": 7344546
+ },
+ "https://t.me/alnfjeizpzofcj/824": {
+  "url": "https://media.mohaymid.com/audio/cffbc4374925de79.m4a",
+  "key": "audio/cffbc4374925de79.m4a",
+  "sha256": "cffbc4374925de79a99bddc3b9c58f3e1313eda93c3d16e0d1a0b39e12b01c00",
+  "size": 3905507,
+  "duration": 966,
+  "src_size": 5344370
+ },
+ "https://t.me/alnfjeizpzofcj/825": {
+  "url": "https://media.mohaymid.com/audio/fcfd7657d12e61b0.m4a",
+  "key": "audio/fcfd7657d12e61b0.m4a",
+  "sha256": "fcfd7657d12e61b0649ca434cdd78410f88ca9af57e9cbdbdf5726409e5275e9",
+  "size": 16574898,
+  "duration": 2742,
+  "src_size": 43880841
+ },
+ "https://t.me/alnfjeizpzofcj/826": {
+  "url": "https://media.mohaymid.com/audio/867cef74c1fc149f.m4a",
+  "key": "audio/867cef74c1fc149f.m4a",
+  "sha256": "867cef74c1fc149f74002acebb9992be369eaa9c45385933a89e6e1820cb64e4",
+  "size": 3465386,
+  "duration": 857,
+  "src_size": 4861459
+ },
+ "https://t.me/alnfjeizpzofcj/827": {
+  "url": "https://media.mohaymid.com/audio/018dcccb93b36814.m4a",
+  "key": "audio/018dcccb93b36814.m4a",
+  "sha256": "018dcccb93b36814d7779799bf0fc95127c55b58d005d673d1ebfa7efdcfd386",
+  "size": 5803753,
+  "duration": 1435,
+  "src_size": 8277332
+ },
+ "https://t.me/alnfjeizpzofcj/828": {
+  "url": "https://media.mohaymid.com/audio/a405bd69cf78ed77.m4a",
+  "key": "audio/a405bd69cf78ed77.m4a",
+  "sha256": "a405bd69cf78ed77abf24e666b2fda64d4ef5f7edf664a20eab2e44b5a5e833c",
+  "size": 6994904,
+  "duration": 1730,
+  "src_size": 9898707
+ },
+ "https://t.me/alnfjeizpzofcj/831": {
+  "url": "https://media.mohaymid.com/audio/223fea1767f3495a.m4a",
+  "key": "audio/223fea1767f3495a.m4a",
+  "sha256": "223fea1767f3495a3dcd335cbab4e0e3e6d03634be7a5c3cece44acc4bf38746",
+  "size": 15186901,
+  "duration": 3756,
+  "src_size": 19704240
+ },
+ "https://t.me/alnfjeizpzofcj/833": {
+  "url": "https://media.mohaymid.com/audio/d93924062594c06c.m4a",
+  "key": "audio/d93924062594c06c.m4a",
+  "sha256": "d93924062594c06cd3293e2b907192522111935937af967578a36d8e83b1312e",
+  "size": 13073095,
+  "duration": 3233,
+  "src_size": 18487413
+ },
+ "https://t.me/alnfjeizpzofcj/834": {
+  "url": "https://media.mohaymid.com/audio/b8427839e30587b2.m4a",
+  "key": "audio/b8427839e30587b2.m4a",
+  "sha256": "b8427839e30587b20084a1846a481af87e7f2c5be5bb866fc58993b8f2e764a5",
+  "size": 26162654,
+  "duration": 6470,
+  "src_size": 35543507
+ },
+ "https://t.me/alnfjeizpzofcj/835": {
+  "url": "https://media.mohaymid.com/audio/86215c82accefc0c.m4a",
+  "key": "audio/86215c82accefc0c.m4a",
+  "sha256": "86215c82accefc0c25b8eae41302858c7d30fab33bfb45c679e5104078a895b9",
+  "size": 9298056,
+  "duration": 3055,
+  "src_size": 5371767
+ },
+ "https://t.me/alnfjeizpzofcj/836": {
+  "url": "https://media.mohaymid.com/audio/b27ce407c75491c5.m4a",
+  "key": "audio/b27ce407c75491c5.m4a",
+  "sha256": "b27ce407c75491c5f04d8a2aaed261e0526697c9e638a1339c86331c141df6ad",
+  "size": 11951838,
+  "duration": 2956,
+  "src_size": 15240942
+ },
+ "https://t.me/alnfjeizpzofcj/837": {
+  "url": "https://media.mohaymid.com/audio/0d0a7779e6dd7d40.m4a",
+  "key": "audio/0d0a7779e6dd7d40.m4a",
+  "sha256": "0d0a7779e6dd7d40a1f3d54c9218c77e8dd5cdc5d3b21fad65cbb8d4400a29e0",
+  "size": 13657027,
+  "duration": 3377,
+  "src_size": 19148240
+ },
+ "https://t.me/alnfjeizpzofcj/838": {
+  "url": "https://media.mohaymid.com/audio/0b2abd311cad1993.m4a",
+  "key": "audio/0b2abd311cad1993.m4a",
+  "sha256": "0b2abd311cad19934f65b801f74d7e018e1e6099eb28cde0861f53976963936b",
+  "size": 14906037,
+  "duration": 3686,
+  "src_size": 20150811
+ },
+ "https://t.me/alnfjeizpzofcj/839": {
+  "url": "https://media.mohaymid.com/audio/d6345430592eb731.m4a",
+  "key": "audio/d6345430592eb731.m4a",
+  "sha256": "d6345430592eb7311ea38a51d755ade82a229b910600c48a0c6e539007b2e6df",
+  "size": 15318708,
+  "duration": 3788,
+  "src_size": 19873653
+ },
+ "https://t.me/alnfjeizpzofcj/840": {
+  "url": "https://media.mohaymid.com/audio/f543531a201948a3.m4a",
+  "key": "audio/f543531a201948a3.m4a",
+  "sha256": "f543531a201948a3e76b5ee172df0a2e65dddf84e86bcbf4c8c36dea563cb2e1",
+  "size": 16434804,
+  "duration": 4064,
+  "src_size": 19459002
+ },
+ "https://t.me/alnfjeizpzofcj/842": {
+  "url": "https://media.mohaymid.com/audio/84a2afa9e0467351.m4a",
+  "key": "audio/84a2afa9e0467351.m4a",
+  "sha256": "84a2afa9e0467351cb6ab38d720ac2c29fc2de00bf88ced79a897db5b0f75550",
+  "size": 23497574,
+  "duration": 5811,
+  "src_size": 30998826
+ },
+ "https://t.me/alnfjeizpzofcj/843": {
+  "url": "https://media.mohaymid.com/audio/f1328337c8c88a80.m4a",
+  "key": "audio/f1328337c8c88a80.m4a",
+  "sha256": "f1328337c8c88a80cf72cc55db440b6405a3d75d9df459aedb94677afa85beb3",
+  "size": 6514275,
+  "duration": 1611,
+  "src_size": 8495363
+ },
+ "https://t.me/alnfjeizpzofcj/844": {
+  "url": "https://media.mohaymid.com/audio/2d7d554ee08ef9f0.m4a",
+  "key": "audio/2d7d554ee08ef9f0.m4a",
+  "sha256": "2d7d554ee08ef9f0892d4688866a16d188a52033c384f1b96279761e82110013",
+  "size": 7032831,
+  "duration": 1739,
+  "src_size": 8699482
+ },
+ "https://t.me/alnfjeizpzofcj/847": {
+  "url": "https://media.mohaymid.com/audio/16c34a6cd9c922b1.m4a",
+  "key": "audio/16c34a6cd9c922b1.m4a",
+  "sha256": "16c34a6cd9c922b182768c425a1a277fa9365b0426eb8c87b02242643272a26e",
+  "size": 14244767,
+  "duration": 3523,
+  "src_size": 17616322
+ },
+ "https://t.me/alnfjeizpzofcj/850": {
+  "url": "https://media.mohaymid.com/audio/4d395e62a746acc1.m4a",
+  "key": "audio/4d395e62a746acc1.m4a",
+  "sha256": "4d395e62a746acc158cc5c7572f3529d5d5b8b1df5a8378a33f785c58456a15b",
+  "size": 12752414,
+  "duration": 3154,
+  "src_size": 16637434
+ },
+ "https://t.me/alnfjeizpzofcj/851": {
+  "url": "https://media.mohaymid.com/audio/67f1c656f4f407dd.m4a",
+  "key": "audio/67f1c656f4f407dd.m4a",
+  "sha256": "67f1c656f4f407dd351cb9e3aa45b75e026b3fb9bf621a1a27549e7e2bba683f",
+  "size": 8894700,
+  "duration": 2200,
+  "src_size": 12368059
+ },
+ "https://t.me/alnfjeizpzofcj/852": {
+  "url": "https://media.mohaymid.com/audio/8d69d01ad83854d4.m4a",
+  "key": "audio/8d69d01ad83854d4.m4a",
+  "sha256": "8d69d01ad83854d4b625aba46774fd04cdc4f7ae47dc2afc8e6a6b4e7fd7e704",
+  "size": 14878248,
+  "duration": 3680,
+  "src_size": 20916845
+ },
+ "https://t.me/alnfjeizpzofcj/853": {
+  "url": "https://media.mohaymid.com/audio/fe5f1112788d0598.m4a",
+  "key": "audio/fe5f1112788d0598.m4a",
+  "sha256": "fe5f1112788d059852dcb5667c8d1e5019e76f552660df36261503f824952b9e",
+  "size": 10640098,
+  "duration": 2631,
+  "src_size": 14645364
+ },
+ "https://t.me/alnfjeizpzofcj/854": {
+  "url": "https://media.mohaymid.com/audio/94c2cc69a51d9ac8.m4a",
+  "key": "audio/94c2cc69a51d9ac8.m4a",
+  "sha256": "94c2cc69a51d9ac8c1c713dc00fa098fbb9291fe6d6d68150bc817bc817f3d26",
+  "size": 16632315,
+  "duration": 4113,
+  "src_size": 23664101
+ },
+ "https://t.me/alnfjeizpzofcj/855": {
+  "url": "https://media.mohaymid.com/audio/23e438b22034d094.m4a",
+  "key": "audio/23e438b22034d094.m4a",
+  "sha256": "23e438b22034d094f9974adee9e86828c54d59bc07f4d44c8e22411ae8111af1",
+  "size": 13601063,
+  "duration": 3364,
+  "src_size": 18611512
+ },
+ "https://t.me/alnfjeizpzofcj/858": {
+  "url": "https://media.mohaymid.com/audio/be43aad0a6db9210.m4a",
+  "key": "audio/be43aad0a6db9210.m4a",
+  "sha256": "be43aad0a6db921003725e4efcb21c039487c532a48717c2374eacf4da885057",
+  "size": 9218398,
+  "duration": 2280,
+  "src_size": 12253495
+ },
+ "https://t.me/alnfjeizpzofcj/864": {
+  "url": "https://media.mohaymid.com/audio/76519db2fc1af930.m4a",
+  "key": "audio/76519db2fc1af930.m4a",
+  "sha256": "76519db2fc1af9307ab63fd2ff138f2eef2a96b7e96bcd6e36afc1675eae04ac",
+  "size": 23270720,
+  "duration": 5755,
+  "src_size": 31586478
+ },
+ "https://t.me/alnfjeizpzofcj/866": {
+  "url": "https://media.mohaymid.com/audio/2214f9c0e4d4e0cf.m4a",
+  "key": "audio/2214f9c0e4d4e0cf.m4a",
+  "sha256": "2214f9c0e4d4e0cf4ef55b6d6a98e419564ba6810cd8d199e5ed72a891d4b916",
+  "size": 16221085,
+  "duration": 4012,
+  "src_size": 23811570
+ },
+ "https://t.me/alnfjeizpzofcj/867": {
+  "url": "https://media.mohaymid.com/audio/6b6ab4e00ac26112.m4a",
+  "key": "audio/6b6ab4e00ac26112.m4a",
+  "sha256": "6b6ab4e00ac26112128c3ce30a7601c2239f43cfb73125a7ab625d136cbe953f",
+  "size": 17356332,
+  "duration": 4292,
+  "src_size": 24054473
+ },
+ "https://t.me/alnfjeizpzofcj/871": {
+  "url": "https://media.mohaymid.com/audio/74c2156ece792218.m4a",
+  "key": "audio/74c2156ece792218.m4a",
+  "sha256": "74c2156ece792218ff22b41d63420ed9ead7254b6ec499082cf2f23bf1ae2a73",
+  "size": 4427858,
+  "duration": 1095,
+  "src_size": 6225266
+ },
+ "https://t.me/alnfjeizpzofcj/874": {
+  "url": "https://media.mohaymid.com/audio/7475c743b5fd8db5.m4a",
+  "key": "audio/7475c743b5fd8db5.m4a",
+  "sha256": "7475c743b5fd8db5fc8e7cdb032d1b52ab41fa03a716affa5575b71667a712bf",
+  "size": 18515528,
+  "duration": 4579,
+  "src_size": 26375247
+ },
+ "https://t.me/alnfjeizpzofcj/876": {
+  "url": "https://media.mohaymid.com/audio/f194c6c085753b1a.m4a",
+  "key": "audio/f194c6c085753b1a.m4a",
+  "sha256": "f194c6c085753b1a9cc78d724e5437ad4492baef1ca8044098aeedd40fde0072",
+  "size": 19410370,
+  "duration": 4800,
+  "src_size": 26480296
+ },
+ "https://t.me/alnfjeizpzofcj/880": {
+  "url": "https://media.mohaymid.com/audio/dc7e6820db81ef6e.m4a",
+  "key": "audio/dc7e6820db81ef6e.m4a",
+  "sha256": "dc7e6820db81ef6ef47a8a661b13b70d71ccbc732f43e1bcaa7adbc1cace0fb0",
+  "size": 27902138,
+  "duration": 4617,
+  "src_size": 74720462
+ },
+ "https://t.me/alnfjeizpzofcj/882": {
+  "url": "https://media.mohaymid.com/audio/c5433dd1381cb226.m4a",
+  "key": "audio/c5433dd1381cb226.m4a",
+  "sha256": "c5433dd1381cb2260fcf4c7d85feadd2ea15a32b5127ba3e4e9a296b7ff2e93a",
+  "size": 13562772,
+  "duration": 3354,
+  "src_size": 17722676
+ },
+ "https://t.me/alnfjeizpzofcj/883": {
+  "url": "https://media.mohaymid.com/audio/d7a9dec401dcd1d4.m4a",
+  "key": "audio/d7a9dec401dcd1d4.m4a",
+  "sha256": "d7a9dec401dcd1d487e07d6cf9c46a2d789b9f65d107de3c00f8ecfe978a49a9",
+  "size": 6556595,
+  "duration": 1085,
+  "src_size": 17359142
+ },
+ "https://t.me/alnfjeizpzofcj/886": {
+  "url": "https://media.mohaymid.com/audio/8e044840c2ccdbd5.m4a",
+  "key": "audio/8e044840c2ccdbd5.m4a",
+  "sha256": "8e044840c2ccdbd5810514f687eaccaa976d6de8681077bf2489863936cd6415",
+  "size": 17892186,
+  "duration": 4425,
+  "src_size": 23795321
+ },
+ "https://t.me/alnfjeizpzofcj/889": {
+  "url": "https://media.mohaymid.com/audio/cddbafe1fec1786d.m4a",
+  "key": "audio/cddbafe1fec1786d.m4a",
+  "sha256": "cddbafe1fec1786d32142d35bc8044ad79d8c400b7fca6420adef92a4eecebfd",
+  "size": 16306340,
+  "duration": 4033,
+  "src_size": 22138621
+ },
+ "https://t.me/alnfjeizpzofcj/891": {
+  "url": "https://media.mohaymid.com/audio/5b5af8f8b6366688.m4a",
+  "key": "audio/5b5af8f8b6366688.m4a",
+  "sha256": "5b5af8f8b63666882f6673df4e94759fb2e9d68cdb9eb8b493f8dfebbab62b65",
+  "size": 15376564,
+  "duration": 2544,
+  "src_size": 40711804
+ },
+ "https://t.me/alnfjeizpzofcj/892": {
+  "url": "https://media.mohaymid.com/audio/1400ae84df74aaca.m4a",
+  "key": "audio/1400ae84df74aaca.m4a",
+  "sha256": "1400ae84df74aacac3648bde687a21675029b438a54487c19bc200b37667d4d4",
+  "size": 5072004,
+  "duration": 839,
+  "src_size": 12711980
+ },
+ "https://t.me/alnfjeizpzofcj/896": {
+  "url": "https://media.mohaymid.com/audio/95e8e3f8a8693fa8.m4a",
+  "key": "audio/95e8e3f8a8693fa8.m4a",
+  "sha256": "95e8e3f8a8693fa8fdccc94f27ee4959ff5116e43d9ee7a02205babd25500db0",
+  "size": 10449318,
+  "duration": 2584,
+  "src_size": 14398302
+ },
+ "https://t.me/alnfjeizpzofcj/899": {
+  "url": "https://media.mohaymid.com/audio/3ce04f78db0fe1e9.m4a",
+  "key": "audio/3ce04f78db0fe1e9.m4a",
+  "sha256": "3ce04f78db0fe1e9e9265abce776edd3587c935fa9897e82e95b43243853bcc6",
+  "size": 13556752,
+  "duration": 3353,
+  "src_size": 18524458
+ },
+ "https://t.me/alnfjeizpzofcj/901": {
+  "url": "https://media.mohaymid.com/audio/847968f250c7fa75.m4a",
+  "key": "audio/847968f250c7fa75.m4a",
+  "sha256": "847968f250c7fa7517c74267e9f888c57cb4fb80f2e6804f21fd89cff1bd5d65",
+  "size": 13891367,
+  "duration": 3435,
+  "src_size": 17592087
+ },
+ "https://t.me/alnfjeizpzofcj/903": {
+  "url": "https://media.mohaymid.com/audio/ef1aff1981f63fae.m4a",
+  "key": "audio/ef1aff1981f63fae.m4a",
+  "sha256": "ef1aff1981f63faef4fee78c85dcb766f94ab92fc8a13c39b644f6d414da2a20",
+  "size": 12581548,
+  "duration": 3111,
+  "src_size": 17442477
+ },
+ "https://t.me/alnfjeizpzofcj/906": {
+  "url": "https://media.mohaymid.com/audio/6b91e95f2cb592dd.m4a",
+  "key": "audio/6b91e95f2cb592dd.m4a",
+  "sha256": "6b91e95f2cb592dd23d2c9d6787157b1f9495fc2a56ca1cc5dadf349646c09b2",
+  "size": 15828276,
+  "duration": 3914,
+  "src_size": 22288126
+ },
+ "https://t.me/alnfjeizpzofcj/907": {
+  "url": "https://media.mohaymid.com/audio/db54b1e2a54ddffc.m4a",
+  "key": "audio/db54b1e2a54ddffc.m4a",
+  "sha256": "db54b1e2a54ddffc676bcc112f53c6c23e2ce798ddf9a08001b68740c0a57d09",
+  "size": 7718534,
+  "duration": 1909,
+  "src_size": 10076794
+ },
+ "https://t.me/alnfjeizpzofcj/909": {
+  "url": "https://media.mohaymid.com/audio/481412cc28c607d5.m4a",
+  "key": "audio/481412cc28c607d5.m4a",
+  "sha256": "481412cc28c607d550d178b2169dcb89ec327726b80b85cb323dcbf1fae9d8f4",
+  "size": 14649240,
+  "duration": 3623,
+  "src_size": 19619261
+ },
+ "https://t.me/alnfjeizpzofcj/910": {
+  "url": "https://media.mohaymid.com/audio/6307e488bfa8b146.m4a",
+  "key": "audio/6307e488bfa8b146.m4a",
+  "sha256": "6307e488bfa8b1469fbb79a1b9f1dda0413212a3b77aee5a071fe43f68082615",
+  "size": 18406968,
+  "duration": 3046,
+  "src_size": 121962087
+ },
+ "https://t.me/alnfjeizpzofcj/912": {
+  "url": "https://media.mohaymid.com/audio/4786d22eee8b23c4.m4a",
+  "key": "audio/4786d22eee8b23c4.m4a",
+  "sha256": "4786d22eee8b23c492ee219b7b8611af3faecfe4029ff9c633103070cdd03261",
+  "size": 9113979,
+  "duration": 2254,
+  "src_size": 12283177
+ },
+ "https://t.me/alnfjeizpzofcj/914": {
+  "url": "https://media.mohaymid.com/audio/da377ab0ea88f320.m4a",
+  "key": "audio/da377ab0ea88f320.m4a",
+  "sha256": "da377ab0ea88f3207715b1556d643fbea8ab46775c45e725d1e90e8d171881b6",
+  "size": 16954888,
+  "duration": 2805,
+  "src_size": 44949464
+ },
+ "https://t.me/alnfjeizpzofcj/915": {
+  "url": "https://media.mohaymid.com/audio/010b7e6c2fb141b2.m4a",
+  "key": "audio/010b7e6c2fb141b2.m4a",
+  "sha256": "010b7e6c2fb141b253b4ee002fa8dcd4776fab3ec4bb0df316cd500b5b2a5366",
+  "size": 7585248,
+  "duration": 1876,
+  "src_size": 9819365
+ },
+ "https://t.me/alnfjeizpzofcj/918": {
+  "url": "https://media.mohaymid.com/audio/c1dd2d6fe18e8191.m4a",
+  "key": "audio/c1dd2d6fe18e8191.m4a",
+  "sha256": "c1dd2d6fe18e81918484c5dc758db82b8d25f0817f34f8813000a64f2b34bcb6",
+  "size": 10623575,
+  "duration": 2627,
+  "src_size": 13734984
+ },
+ "https://t.me/alnfjeizpzofcj/919": {
+  "url": "https://media.mohaymid.com/audio/dd6f86ac897cdb91.m4a",
+  "key": "audio/dd6f86ac897cdb91.m4a",
+  "sha256": "dd6f86ac897cdb91539f8269cc5df04807c71c2c4b3168776373999f0abbfe9d",
+  "size": 41765192,
+  "duration": 6911,
+  "src_size": 110589536
+ },
+ "https://t.me/alnfjeizpzofcj/921": {
+  "url": "https://media.mohaymid.com/audio/79e17a568dd0eb57.m4a",
+  "key": "audio/79e17a568dd0eb57.m4a",
+  "sha256": "79e17a568dd0eb57eabf396865a1b533f11fe2afead923cee13f56e6f277f7bf",
+  "size": 11165825,
+  "duration": 2761,
+  "src_size": 14693751
+ },
+ "https://t.me/alnfjeizpzofcj/922": {
+  "url": "https://media.mohaymid.com/audio/9f7188720c872c5e.m4a",
+  "key": "audio/9f7188720c872c5e.m4a",
+  "sha256": "9f7188720c872c5efa42dff1a5ce719431f653ebf8a0ed1fa6d2d02cf98df526",
+  "size": 7742203,
+  "duration": 1914,
+  "src_size": 9807792
+ },
  "https://t.me/alnfjeizpzofcj/924": {
   "url": "https://media.mohaymid.com/audio/18e2228200307771.m4a",
   "key": "audio/18e2228200307771.m4a",
@@ -4287,6 +5119,110 @@
   "duration": 2364,
   "src_size": 38029732
  },
+ "https://t.me/mohaymid/10001": {
+  "url": "https://media.mohaymid.com/audio/65f31dff051f2713.m4a",
+  "key": "audio/65f31dff051f2713.m4a",
+  "sha256": "65f31dff051f271329608716a3b4ba85a19531e3b6c4bdf92bb9484081d1bc48",
+  "size": 6684005,
+  "duration": 1106,
+  "src_size": 14472597
+ },
+ "https://t.me/mohaymid/10105": {
+  "url": "https://media.mohaymid.com/audio/34d45153f4754521.m4a",
+  "key": "audio/34d45153f4754521.m4a",
+  "sha256": "34d45153f4754521736a92165e33b96837f04b5a6e57ef795c5d0050892ec057",
+  "size": 3721115,
+  "duration": 920,
+  "src_size": 5228136
+ },
+ "https://t.me/mohaymid/10163": {
+  "url": "https://media.mohaymid.com/audio/0111afdcccc37ddc.m4a",
+  "key": "audio/0111afdcccc37ddc.m4a",
+  "sha256": "0111afdcccc37ddceee61ae491467c33e5ef6bc02e0dd330606f932f95c116e8",
+  "size": 2538945,
+  "duration": 420,
+  "src_size": 24528995
+ },
+ "https://t.me/mohaymid/10317": {
+  "url": "https://media.mohaymid.com/audio/de98d6e992593d55.m4a",
+  "key": "audio/de98d6e992593d55.m4a",
+  "sha256": "de98d6e992593d550ec7fe8f77215ec1e3426bf61a11405810761e1cbab15add",
+  "size": 6321002,
+  "duration": 2077,
+  "src_size": 8310321
+ },
+ "https://t.me/mohaymid/10405": {
+  "url": "https://media.mohaymid.com/audio/a166bb4f451fdfc4.m4a",
+  "key": "audio/a166bb4f451fdfc4.m4a",
+  "sha256": "a166bb4f451fdfc49318ab16c42707a7d7ea495531c67ef6fb8fd1a204463aae",
+  "size": 8170659,
+  "duration": 2020,
+  "src_size": 11148359
+ },
+ "https://t.me/mohaymid/10511": {
+  "url": "https://media.mohaymid.com/audio/90bf38807b94cb05.m4a",
+  "key": "audio/90bf38807b94cb05.m4a",
+  "sha256": "90bf38807b94cb0558ad5c8502d3a7647f5f9bca2a78b8b4fe2d357806f71697",
+  "size": 15682235,
+  "duration": 3878,
+  "src_size": 21909637
+ },
+ "https://t.me/mohaymid/10556": {
+  "url": "https://media.mohaymid.com/audio/017853b471c21f1f.m4a",
+  "key": "audio/017853b471c21f1f.m4a",
+  "sha256": "017853b471c21f1fa8e746d191eb05a7fdae2230f50922b436194eed045752e1",
+  "size": 968862,
+  "duration": 318,
+  "src_size": 729440
+ },
+ "https://t.me/mohaymid/10573": {
+  "url": "https://media.mohaymid.com/audio/c59b866e14b47e46.m4a",
+  "key": "audio/c59b866e14b47e46.m4a",
+  "sha256": "c59b866e14b47e46cf6aab5d002c90f291ad9280845eab88bc27d4ef591af332",
+  "size": 11857547,
+  "duration": 2932,
+  "src_size": 16135032
+ },
+ "https://t.me/mohaymid/10595": {
+  "url": "https://media.mohaymid.com/audio/27f47693858fdd4f.m4a",
+  "key": "audio/27f47693858fdd4f.m4a",
+  "sha256": "27f47693858fdd4fa365584723a1a10da45f07d8c08a53fb0a26e12e3bca6f5b",
+  "size": 5389692,
+  "duration": 892,
+  "src_size": 14414018
+ },
+ "https://t.me/mohaymid/10775": {
+  "url": "https://media.mohaymid.com/audio/e6194a824fa754b4.m4a",
+  "key": "audio/e6194a824fa754b4.m4a",
+  "sha256": "e6194a824fa754b4e5daf508a9e798d964dcf952aba2682a0aa7eed0f6abe730",
+  "size": 13637632,
+  "duration": 3373,
+  "src_size": 17250109
+ },
+ "https://t.me/mohaymid/10859": {
+  "url": "https://media.mohaymid.com/audio/d80c7bd779bf6a94.m4a",
+  "key": "audio/d80c7bd779bf6a94.m4a",
+  "sha256": "d80c7bd779bf6a94fe4cd7634da1524e98bc1a926953f6a228a48a90dca2e4c6",
+  "size": 7335115,
+  "duration": 1213,
+  "src_size": 129053786
+ },
+ "https://t.me/mohaymid/10943": {
+  "url": "https://media.mohaymid.com/audio/3c268cabed4fe3e2.m4a",
+  "key": "audio/3c268cabed4fe3e2.m4a",
+  "sha256": "3c268cabed4fe3e21507c0b05d6e6a3844a7b59720794147570a7bb1e7009734",
+  "size": 12113264,
+  "duration": 2996,
+  "src_size": 16137010
+ },
+ "https://t.me/mohaymid/10951": {
+  "url": "https://media.mohaymid.com/audio/1be3643a95c1c24d.m4a",
+  "key": "audio/1be3643a95c1c24d.m4a",
+  "sha256": "1be3643a95c1c24d4483d2ac8fc900eaddeac45d0edece684ec9a2590ee1e6ad",
+  "size": 5379065,
+  "duration": 1330,
+  "src_size": 7092602
+ },
  "https://t.me/mohaymid/11189": {
   "url": "https://media.mohaymid.com/audio/c75d7df35c2f57e7.m4a",
   "key": "audio/c75d7df35c2f57e7.m4a",
@@ -4510,5 +5446,69 @@
   "size": 9486294,
   "duration": 3117,
   "src_size": 5172960
+ },
+ "https://t.me/mohaymid/8256": {
+  "url": "https://media.mohaymid.com/audio/2912b5c66bd7a49c.m4a",
+  "key": "audio/2912b5c66bd7a49c.m4a",
+  "sha256": "2912b5c66bd7a49c220a512e8145c514da392bc43e93fb7693b063c228906c52",
+  "size": 7221148,
+  "duration": 1195,
+  "src_size": 53787967
+ },
+ "https://t.me/mohaymid/8681": {
+  "url": "https://media.mohaymid.com/audio/9ebd92f116f5b98b.m4a",
+  "key": "audio/9ebd92f116f5b98b.m4a",
+  "sha256": "9ebd92f116f5b98bbb3448c14604367e5cfbd2d5800f4ff2de9314b919997617",
+  "size": 1955771,
+  "duration": 323,
+  "src_size": 51841642
+ },
+ "https://t.me/mohaymid/9588": {
+  "url": "https://media.mohaymid.com/audio/03ca96a11c05b84e.m4a",
+  "key": "audio/03ca96a11c05b84e.m4a",
+  "sha256": "03ca96a11c05b84e20eed14f43bfec2a92357b5476b52e9d2ace7bdfc543dc11",
+  "size": 7429949,
+  "duration": 1229,
+  "src_size": 112538588
+ },
+ "https://t.me/mohaymid/9640": {
+  "url": "https://media.mohaymid.com/audio/449c4c62c38cbda2.m4a",
+  "key": "audio/449c4c62c38cbda2.m4a",
+  "sha256": "449c4c62c38cbda2c6d333469338220010e39d2f144b56f90a90b762d71f54c0",
+  "size": 4762178,
+  "duration": 788,
+  "src_size": 1405578274
+ },
+ "https://t.me/mohaymid/9676": {
+  "url": "https://media.mohaymid.com/audio/91ddb2316bb9993d.m4a",
+  "key": "audio/91ddb2316bb9993d.m4a",
+  "sha256": "91ddb2316bb9993ddd39043b7b034e3ff869ca76fb63e77d46040eb62b303365",
+  "size": 1972609,
+  "duration": 326,
+  "src_size": 128933843
+ },
+ "https://t.me/mohaymid/9749": {
+  "url": "https://media.mohaymid.com/audio/6f5d1c55dd05d6d2.m4a",
+  "key": "audio/6f5d1c55dd05d6d2.m4a",
+  "sha256": "6f5d1c55dd05d6d2d43377c333edcd52c91bad6d572bf441d77d105e020c4a18",
+  "size": 8244365,
+  "duration": 1364,
+  "src_size": 54844618
+ },
+ "https://t.me/mohaymid/9801": {
+  "url": "https://media.mohaymid.com/audio/8d1018b88a550f31.m4a",
+  "key": "audio/8d1018b88a550f31.m4a",
+  "sha256": "8d1018b88a550f314f94b3e4e429d1065c8aa2d14d840423e58ffeedeffc012b",
+  "size": 13795680,
+  "duration": 3412,
+  "src_size": 19205870
+ },
+ "https://t.me/mohaymid/9839": {
+  "url": "https://media.mohaymid.com/audio/09be2f7092b46726.m4a",
+  "key": "audio/09be2f7092b46726.m4a",
+  "sha256": "09be2f7092b467269a4a25cb6b2b05848290989acd0404c1016be0c969a93050",
+  "size": 17101318,
+  "duration": 4229,
+  "src_size": 24412046
  }
 }
