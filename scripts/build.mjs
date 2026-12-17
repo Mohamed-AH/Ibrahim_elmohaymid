@@ -42,7 +42,7 @@ write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));   // the one
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.bio) routes.push("/about/");
-routes.push("/announcements/");
+if (state.ann.length) routes.push("/announcements/");   // no page (and no sitemap entry) while there are no posters
 if (hasDocs()) routes.push("/tazkiyat/");
 if (CONTACT) routes.push("/contact/", "/contact/sent/", "/contact/error/");
 if (SCHEDULE.items.length) routes.push("/schedule/");

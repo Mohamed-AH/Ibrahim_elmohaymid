@@ -2,7 +2,7 @@
    Used by scripts/build.mjs (pre-rendering to real static HTML) and by js/app.js (client-side navigation). */
 import {
   SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, TG_CHANNEL, LINKS, CONTACT_MSG, socials, SECTIONS, COVER, COVER_PALETTE, PAGE, MAXQ,
-  state, byId, seriesById, secById, ic, esc, fmtNum, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
+  state, byId, seriesById, secById, ic, esc, fmtNum, counted, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
   DOCS, hasDocs, CONTACT, SCHEDULE, todayRiyadh, kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, lang, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
 } from "./core.js";
 
@@ -18,7 +18,7 @@ export const searchBox = (ph, v = "", id = "q", asForm = false) => {
 /* A series' artwork: its colour, the star, its title and size. "mini" = colour and pattern only (beside a lesson title). */
 export const coverColor = s => COVER[s.id] || COVER_PALETTE[Math.max(0, state.DB.series.indexOf(s)) % COVER_PALETTE.length];
 export const art = (s, cls = "") => `<span class="art${cls ? " " + cls : ""}" style="--c:${coverColor(s)}" aria-hidden="true">${/\bmini\b/.test(cls) ? ""
-  : `${STAR.replace("<svg", '<svg class="art-s"')}<span class="art-t">${esc(s.title)}</span><span class="art-n">${fmtNum(s.count)} درسًا</span>`}</span>`;
+  : `${STAR.replace("<svg", '<svg class="art-s"')}<span class="art-t">${esc(s.title)}</span><span class="art-n">${counted(s.count, "lesson")}</span>`}</span>`;
 
 /* Our R2 copies download through the site's /dl/ route (worker/index.js), which saves them under the lesson title;
    anything else keeps the plain link. */
@@ -29,7 +29,7 @@ const dlLink = (src, title) => {
 };
 
 export function seriesTile(s, i = 0) {
-  return `<a class="stile" href="${href.series(s.id)}" style="--i:${i}" aria-label="${esc(s.title)}، ${fmtNum(s.count)} درسًا">${art(s)}
+  return `<a class="stile" href="${href.series(s.id)}" style="--i:${i}" aria-label="${esc(s.title)}، ${counted(s.count, "lesson")}">${art(s)}
     <span class="stile-m" aria-hidden="true"><span>${secOfSeries(s).title}</span>${hours(s.seconds) ? `<span>${hours(s.seconds)}</span>` : ""}</span></a>`;
 }
 export const tiles = (list, cls = "") => `<div class="stiles${cls ? " " + cls : ""}">${list.map(seriesTile).join("")}</div>`;
@@ -106,7 +106,7 @@ function home() {
     ${head2("أحدث الدروس", more(href.search(), "الكل"))}${eps(latest)}`;
   return mkPage({
     nav: "home", path: "/", band: bandHtml, bandCls: "band-hero", html, wire: { t: "home" },
-    title: `${OFFICIAL_NAME} حفظه الله — دروس ومحاضرات وخطب`,
+    title: `${OFFICIAL_NAME} حفظه الله — دروس ومحاضرات وكلمات`,
     description: `${OFFICIAL_NAME} حفظه الله: مجالسه في التفسير الموضوعي، والتعليق على مختصر صحيح البخاري ومسند الإمام أحمد وعمدة الأحكام ورسائل الإمام محمد بن عبد الوهاب، ومحاضراته وكلماته، للاستماع والتحميل.`,
     jsonld: [
       { "@context": "https://schema.org", "@type": "WebSite", name: OFFICIAL_NAME, alternateName: ["دروس الشيخ إبراهيم المحيميد", NAME_FULL], url: SITE + "/", inLanguage: "ar",
@@ -125,7 +125,7 @@ function library() {
     nav: "library", path: "/library/", wire: { t: "none" },
     band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("layout-grid", 34)}</span>`, "المكتبة", "اختر قسمًا لتصفّح سلاسله ودروسه."),
     html: `<div class="tiles">${visible().map(s => tile(s, sectionCount(s.id))).join("")}</div>`,
-    title: withSite("المكتبة — أقسام الدروس والمحاضرات والكتب"), description: `أقسام موقع ${NAME_FULL}: التفسير والحديث والعقيدة والفقه والخطب والمحاضرات.`, jsonld: [c.ld],
+    title: withSite("المكتبة — أقسام الدروس والمحاضرات"), description: `أقسام موقع ${NAME_FULL}: ${visible().filter(s => s.id !== "books").map(s => s.title).join("، ")}.`, jsonld: [c.ld],
   });
 }
 
@@ -136,10 +136,10 @@ function sectionPage(id) {
   const c = crumbs([{ t: sec.title }]);
   return mkPage({
     nav: id, path: `/section/${id}/`,
-    band: pageBand(c, secIcon(sec), sec.title, `${sec.desc} — ${fmtNum(ser.length)} سلسلة، ${fmtNum(items.length)} مادة`),
+    band: pageBand(c, secIcon(sec), sec.title, `${sec.desc} — ${counted(ser.length, "series")}، ${counted(items.length, "item")}`),
     html: `${head2("السلاسل")}${tiles(ser.slice().sort((a, b) => b.count - a.count), "grid")}
       ${latest.length ? `${head2("أحدث الدروس", more(href.search(`?sec=${id}`), "الكل"))}${eps(latest)}` : ""}`,
-    title: withSite(`${sec.title} — ${ser.length} سلسلة`), description: clip(`${sec.desc} ${fmtNum(ser.length)} سلسلة و${fmtNum(items.length)} مادة من ${NAME_FULL}.`, 160),
+    title: withSite(`${sec.title} — ${counted(ser.length, "series")}`), description: clip(`${sec.desc} ${counted(ser.length, "series")} و${counted(items.length, "item")} من ${NAME_FULL}.`, 160),
     jsonld: [c.ld],
   });
 }
@@ -197,14 +197,14 @@ function seriesPage(id) {
       <select id="sort" aria-label="الترتيب"><option value="new"${st.sort === "new" ? " selected" : ""}>الأحدث أولًا</option><option value="old">الأقدم أولًا</option>${ordered ? `<option value="num"${st.sort === "num" ? " selected" : ""}>بالترتيب (الأول فالأخير)</option>` : ""}</select>
       ${audio ? `<select id="only" aria-label="تصفية حسب الاستماع" hidden><option value="">كل الدروس</option><option value="new">لم أستمع إليها</option><option value="part">لم أكملها</option></select>` : ""}</div>
     ${sections.length > 1 ? `<div class="pill-row" id="secs" role="group" aria-label="تصفية حسب الكتاب"><button type="button" class="pill on" aria-pressed="true" data-s="">الكل</button>${sections.map(x => `<button type="button" class="pill" aria-pressed="false" data-s="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}
-    <p class="count" id="count" role="status">${fmtNum(list.count)} درسًا</p><div id="out">${list.html}${list.more ? moreBtn(list.count - SERIES_PAGE) : ""}</div>
+    <p class="count" id="count" role="status">${counted(list.count, "lesson")}</p><div id="out">${list.html}${list.more ? moreBtn(list.count - SERIES_PAGE) : ""}</div>
     ${list.more ? `<noscript>${seriesList(info, { ...st, shown: 1e9 }).html}</noscript>` : ""}`;   // visitors without scripts get the whole list; with scripts the browser never builds it, so big series stay light
   return mkPage({
     nav: s.sec, path: href.series(s.id), html, wire: { t: "series", id: s.id }, ogType: "website",
-    band: pageBand(c, art(s, "big"), esc(s.title), `${esc(s.description || sec.desc)} — ${fmtNum(s.count)} درسًا${hours(s.seconds) ? "، " + hours(s.seconds) : ""}`,
+    band: pageBand(c, art(s, "big"), esc(s.title), `${esc(s.description || sec.desc)} — ${counted(s.count, "lesson")}${hours(s.seconds) ? "، " + hours(s.seconds) : ""}`,
       s.extra ? `<a class="btn" href="${esc(safeUrl(s.extra.url))}" target="_blank" rel="noopener">${ic("external-link", 17)} ${esc(s.extra.label)}</a>` : ""),
-    title: withSite(`${s.title} — ${fmtNum(s.count)} درسًا`),
-    description: clip(`${s.description ? s.description + " " : ""}${fmtNum(s.count)} درسًا${hours(s.seconds) ? " (" + hours(s.seconds) + ")" : ""} من ${sec.title} — ${NAME_FULL}.`, 160),
+    title: withSite(`${s.title} — ${counted(s.count, "lesson")}`),
+    description: clip(`${s.description ? s.description + " " : ""}${counted(s.count, "lesson")}${hours(s.seconds) ? " (" + hours(s.seconds) + ")" : ""} من ${sec.title} — ${NAME_FULL}.`, 160),
     jsonld: [c.ld, { "@context": "https://schema.org", "@type": "CollectionPage", name: s.title, url: SITE + href.series(s.id), inLanguage: "ar",
       mainEntity: { "@type": "ItemList", numberOfItems: info.sib.length, itemListElement: info.sib.map((l, i) => ({ "@type": "ListItem", position: i + 1, url: SITE + href.lesson(l.id), name: fullTitle(l) })) } }],
   });
@@ -239,17 +239,17 @@ function lessonPage(id) {
       + (safeYt(l.yt) ? `<a class="btn" href="https://www.youtube.com/watch?v=${safeYt(l.yt)}" target="_blank" rel="noopener">${ic("external-link", 17)} مشاهدة على يوتيوب</a>` : "")
     : `<a class="btn" href="https://www.youtube.com/watch?v=${safeYt(l.id)}" target="_blank" rel="noopener">${ic("external-link", 17)} فتح في يوتيوب</a>`;
   const c = crumbs(flat ? [{ t: sec.title, h: href.series(s.id) }, { t: title }] : [{ t: sec.title, h: href.section(sec) }, { t: s.title, h: href.series(s.id) }, { t: title }]);
-  const bandHtml = band(`<a class="lart" href="${href.series(s.id)}" aria-label="${esc(s.title)}">${art(s, "big")}</a><div class="pb-t">${c.html}
+  const bandHtml = band(`<a class="lart" href="${href.series(s.id)}" aria-label="${esc(s.title)}، ${counted(s.count, "lesson")}">${art(s, "big")}</a><div class="pb-t">${c.html}
       <h1 class="w-title"${lang(l)}>${esc(title)}</h1>
       <div class="w-meta">${l.section ? `<span>${esc(l.section)}</span>` : ""}${ldate(l) ? `<span>${ic("calendar", 15)}${ldate(l)}</span>` : ""}${l.duration ? `<span>${ic("clock", 15)}${dur(l.duration)}</span>` : ""}<span>${ic("list-music", 15)}الدرس ${fmtNum(i + 1)} من ${fmtNum(sib.length)}</span></div>
       ${useLabel(l) ? `<p class="orig">${esc(l.title)}</p>` : ""}${player}</div>`, "lesson-band");
   const html = `<div class="btns">
-        ${next ? `<a class="btn pri" id="next" rel="next" href="${href.lesson(next.id)}">التالي ${ic("chevron-left", 17)}</a>` : `<span class="btn pri" aria-disabled="true">التالي ${ic("chevron-left", 17)}</span>`}
         ${prev ? `<a class="btn" rel="prev" href="${href.lesson(prev.id)}">${ic("chevron-left", 17, "flip")} السابق</a>` : `<span class="btn" aria-disabled="true">${ic("chevron-left", 17, "flip")} السابق</span>`}
+        ${next ? `<a class="btn pri" id="next" rel="next" href="${href.lesson(next.id)}">التالي ${ic("chevron-left", 17)}</a>` : `<span class="btn pri" aria-disabled="true">التالي ${ic("chevron-left", 17)}</span>`}
         ${ext}<button type="button" class="btn" id="share">${ic("link", 17)} نسخ الرابط</button></div>
     <section class="side" aria-labelledby="side-h">${head2(`<span id="side-h">دروس السلسلة</span>`, more(href.series(s.id), `كل الدروس (${fmtNum(sib.length)})`))}
       <div class="list">${win.map(x => row(x, { now: x.id === l.id })).join("")}</div></section>`;
-  const desc = clip(`${s.title}${ldate(l) ? "، " + ldate(l) : ""}. ${l.kind === "audio" ? "درس صوتي" : "درس مرئي"} لفضيلة الشيخ ${FULL_NAME} حفظه الله، للاستماع والتحميل.`, 200);
+  const desc = clip(`${s.title}${ldate(l) ? "، " + ldate(l) : ""}. ${l.kind === "audio" ? "درس صوتي" : "درس مرئي"} لفضيلة ${NAME_FULL}، للاستماع والتحميل.`, 200);
   const ld = l.kind === "audio"
     ? !l.src ? { "@type": "AudioObject", url: tg }
     : { "@type": "AudioObject", contentUrl: safeUrl(l.src), encodingFormat: MIME[(l.src.split("?")[0].split(".").pop() || "").toLowerCase()] || "audio/mpeg" }
@@ -258,10 +258,10 @@ function lessonPage(id) {
   return mkPage({
     nav: s.sec, path: href.lesson(l.id), band: bandHtml, html, wire: { t: "lesson", id: l.id, next: next ? href.lesson(next.id) : "" }, ogType: "article",
     image: l.kind === "video" ? `https://i.ytimg.com/vi/${safeYt(l.id)}/hqdefault.jpg` : OG_DEFAULT,
-    title: withSite(title), description: desc,
+    title: withSite(clip(title, 90)), description: desc,
     jsonld: [c.ld, { "@context": "https://schema.org", ...ld, name: title, description: desc, inLanguage: "ar",
-      ...(l.date ? (l.kind === "video" ? { uploadDate: when } : { dateCreated: when }) : {}), ...(l.duration ? { duration: isoDur(l.duration) } : {}),
-      author: { "@type": "Person", name: FULL_NAME, url: SITE + href.about() }, isPartOf: { "@type": "CreativeWorkSeries", name: s.title, url: SITE + href.series(s.id) } }],
+      ...(l.date ? (l.kind === "video" ? { uploadDate: when } : l.pd ? { datePublished: when } : { dateCreated: when }) : {}), ...(l.duration ? { duration: isoDur(l.duration) } : {}),
+      author: { "@type": "Person", name: FULL_NAME, url: SITE + (state.bio ? href.about() : "/") }, isPartOf: { "@type": "CreativeWorkSeries", name: s.title, url: SITE + href.series(s.id) } }],
   });
 }
 
@@ -286,7 +286,7 @@ function searchPage(params) {
         <select id="sort" aria-label="الترتيب"><option value="new">الأحدث أولًا</option><option value="old"${st.sort === "old" ? " selected" : ""}>الأقدم أولًا</option></select></div>
       <div class="pill-row" id="secs" role="group" aria-label="تصفية حسب القسم"><button type="button" class="pill${st.sec ? "" : " on"}" aria-pressed="${!st.sec}" data-s="">الكل</button>${vis.map(s => `<button type="button" class="pill${st.sec === s.id ? " on" : ""}" aria-pressed="${st.sec === s.id}" data-s="${s.id}">${s.title}</button>`).join("")}</div>
       <p class="count" id="count" role="status"></p><div id="out"><noscript><p class="empty">البحث يحتاج إلى تفعيل جافاسكربت في المتصفح.</p></noscript></div>`,
-    title: withSite("البحث في المكتبة"), description: `ابحث في دروس ومحاضرات وخطب ${NAME_FULL}.`,
+    title: withSite("البحث في المكتبة"), description: `ابحث في دروس ومحاضرات وكلمات ${NAME_FULL}.`,
   });
 }
 
@@ -305,9 +305,9 @@ function booksPage() {
   const c = crumbs([{ t: "الكتب" }]);
   return mkPage({
     nav: "books", path: "/books/",
-    band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("book-open", 34)}</span>`, "الكتب", `${secById.books.desc} — ${fmtNum(DB.books.length)} كتابًا`),
+    band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("book-open", 34)}</span>`, "الكتب", `${secById.books.desc} — ${counted(DB.books.length, "book")}`),
     html: `${groups.map(g => `<section>${head2(esc(g.g))}<div class="books">${g.items.map(card).join("")}</div></section>`).join("")}`,
-    title: withSite(`الكتب — ${fmtNum(DB.books.length)} كتابًا للقراءة والتحميل`), description: `مؤلفات ${NAME_FULL} وتحقيقاته وبحوثه للقراءة والتحميل (PDF).`, jsonld: [c.ld],
+    title: withSite(`الكتب — ${counted(DB.books.length, "book")} للقراءة والتحميل`), description: `مؤلفات ${NAME_FULL} وتحقيقاته وبحوثه للقراءة والتحميل (PDF).`, jsonld: [c.ld],
   });
 }
 
@@ -338,7 +338,7 @@ export function scheduleTable(cls = "") {
     const until = got && /^\d{4}-\d\d-\d\d$/.test(got.last.date || "") ? addDays(got.last.date, NEW_DAYS) : "";
     const fresh = until && until >= today ? `<span class="sc-new" data-until="${until}">جديد</span>` : "";
     const book = s ? `<a href="${href.series(s.id)}">${esc(x.book)}</a>${fresh}` : `<span>${esc(x.book)}</span>`;
-    const last = got ? `<a class="sc-n" href="${href.lesson(got.last.id)}" title="آخر درس: ${esc(fullTitle(got.last))}" aria-label="آخر درس، ${fmtNum(got.n)} درسًا: ${esc(fullTitle(got.last))}">${fmtNum(got.n)}</a>`
+    const last = got ? `<a class="sc-n" href="${href.lesson(got.last.id)}" title="آخر درس: ${esc(fullTitle(got.last))}" aria-label="آخر درس، ${counted(got.n, "lesson")}: ${esc(fullTitle(got.last))}">${fmtNum(got.n)}</a>`
       : `<span class="sc-n none" title="لم تُنشر دروس منه بعد" aria-label="لم تُنشر دروس منه بعد">—</span>`;
     return `<tr><td class="sc-day">${esc(x.when)}</td><td class="sc-time">${esc(x.time)}</td>
       <td class="sc-book">${book}<span class="sc-place">${ic("map-pin", 14)} ${esc(x.mosque)}، ${esc(x.area)}</span></td><td class="sc-last">${last}</td></tr>`;
@@ -378,7 +378,7 @@ function documentsPage() {
     band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("award", 34)}</span>`, "التزكيات والوصايا", "تزكيات أهل العلم للشيخ، ووصاياه التي نقلها عنه طلابه مكتوبة."),
     html: `<section aria-labelledby="tz-h">${head2('<span id="tz-h">تزكيات أهل العلم للشيخ</span>')}<div class="docs">${DOCS.tazkiyat.map(letter).join("")}</div></section>
       <section aria-labelledby="ws-h">${head2('<span id="ws-h">وصايا الشيخ مكتوبة</span>')}<div class="books">${DOCS.wasaya.map(advice).join("")}</div></section>`,
-    title: withSite("التزكيات والوصايا"), description: `تزكيات أهل العلم ل${NAME_FULL.slice(1)}: الشيخ أحمد بن يحيى النجمي والشيخ زيد بن محمد المدخلي رحمهما الله، ووصايا الشيخ المكتوبة.`, jsonld: [c.ld],
+    title: withSite("التزكيات والوصايا"), description: `تزكيات أهل العلم ل${NAME_FULL.slice(1)}، ووصاياه المكتوبة.`, jsonld: [c.ld],
   });
 }
 
@@ -487,7 +487,7 @@ export function chromeTop(nav) {
   const items = navItems();
   const drawerItems = [{ id: "home", t: "الرئيسية", i: "house", h: "/" }, { id: "library", t: "كل الأقسام", i: "layout-grid", h: href.library() }, { id: "search", t: "بحث", i: "search", h: href.search() }, ...extraItems(), ...items];
   return `<header class="top"><div class="wrap top-in">
-    <a class="brand" href="/" aria-label="${esc(NAME_FULL)} — الرئيسية"><span class="mark" aria-hidden="true">${STAR}</span><span><strong>${NAME} <span class="hd">حفظه الله</span></strong><small>دروس ومحاضرات وكلمات</small></span></a>
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">${STAR}</span><span><strong>${NAME} <span class="hd">حفظه الله</span></strong><small>دروس ومحاضرات وكلمات</small><span class="sr-only">، الصفحة الرئيسية</span></span></a>
     <nav class="nav" id="nav" aria-label="الأقسام"><a href="/" data-nav="home"${cur(nav, "home")}>الرئيسية</a>${items.map(x => `<a href="${x.h}" data-nav="${x.id}"${cur(nav, x.id)}>${x.t}</a>`).join("")}</nav>
     <a class="icon-btn" id="hsearch" href="${href.search()}" aria-label="بحث">${ic("search", 19)}</a>
     <button type="button" class="icon-btn" id="theme" aria-label="تبديل الوضع الليلي">${ic("moon", 19)}</button>

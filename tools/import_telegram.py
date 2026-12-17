@@ -20,10 +20,39 @@ meta = {sid: (title, sec) for sid, title, sec, _ in SERIES}
 meta['misc'] = ('فوائد وتوجيهات', 'lectures')   # short talks and clips with no book or series
 MERGE = {}
 
+# Spelling and punctuation the uploaders left in titles (audit 2026-12-17): hamza on common words, «أبي داود», brackets around
+# a whole title, spaces inside «» and before punctuation, a final full stop, hashtags. Words are only re-spelt, never changed.
+import re  # noqa: E402
+HAMZA = {'احاديث': 'أحاديث', 'اهل': 'أهل', 'الاسلام': 'الإسلام', 'الايمان': 'الإيمان', 'الاحكام': 'الأحكام', 'الاصول': 'الأصول',
+         'اسماء': 'أسماء', 'الامام': 'الإمام', 'الاربعين': 'الأربعين', 'الانبياء': 'الأنبياء', 'ابي': 'أبي', 'اقسام': 'أقسام',
+         'المراة': 'المرأة', 'احكام': 'أحكام', 'الادب': 'الأدب', 'اصول': 'أصول', 'الاخلاق': 'الأخلاق', 'الانصار': 'الأنصار'}
+def tidy(t):
+    t = re.sub(r'(?<![\w\u0621-\u064A])(و?)(' + '|'.join(HAMZA) + r')(?![\w\u0621-\u064A])', lambda m: m.group(1) + HAMZA[m.group(2)], t)
+    t = re.sub(r'داوو?ُ?د', 'داود', t)
+    t = t.replace('#', '').strip()
+    m = re.fullmatch(r'\[\s*([^\[\]]+?)\s*\]', t)
+    if m: t = m.group(1)
+    if '«' in t: t = re.sub(r'«\s+', '«', t); t = re.sub(r'\s+»', '»', t)   # (some posts open with »: left for the spelling list)
+    t = re.sub(r'\(\s+', '(', t); t = re.sub(r'\s+\)', ')', t)
+    t = re.sub(r'(المجلس\s+\S+\s+و)(العشر|الثلاث|الأربع|الاربع|الخمس|الست|السبع|الثمان|التسع)ين\b', r'\1\2ون', t)   # «السادس والأربعين» -> الأربعون
+    t = re.sub(r'^المجلس التعليق', 'مجلس التعليق', t)
+    t = t.replace('مائتين حديثا', 'مائتي حديث')
+    t = re.sub(r'من\s*:\s*«', 'من «', t)
+    t = re.sub(r'\s+([،:؛؟!])', r'\1', t)
+    t = re.sub(r'\s*\.{2,}\s*[!؟]+\s*$|\s*\.{2,}\s*؟+$|؟؟+$', '؟', t)
+    t = re.sub(r'(?<!\.)\.$', '', t)
+    t = re.sub(r'(?<!\.)\.(?=[\u0621-\u064A])', '، ', t)                  # «البهية.والمعتقد»
+    t = re.sub(r'(?<=[\u0621-\u064A])([«(])', r' \1', t)                  # «حديث«», «العشرون(20)»
+    t = re.sub(r'(^|\s)و\s+(?=[\u0621-\u064A])', r'\1و', t)              # «القراءة و التعليق»
+    t = re.sub(r'^ماهي\b', 'ما هي', t)
+    return re.sub(r'\s+', ' ', t).strip()
+
+
 out_lessons, skipped = [], collections.Counter()
 for l in lessons:
     o = overrides.get(l['id'], {})
     if not o.get('title') and spelling.get(l['id']): l['title'] = spelling[l['id']]
+    l['title'] = tidy(l['title'])
     if o.get('title'): l['title'], l['flags'] = o['title'], [f for f in l['flags'] if f not in ('no title', 'no series')]
     if o.get('series'): l['series'], l['flags'] = o['series'], [f for f in l['flags'] if f != 'no series']
     publish = o.get('publish', not l['flags'])
@@ -39,7 +68,8 @@ for l in lessons:
     out_lessons.append({k: v for k, v in {
         'id': l['id'], 'title': l['title'], 'series': l['series'], 'kind': 'audio',
         'src': '',                                   # filled by tools/mirror_media.py once the audio is in R2
-        'tg': l['posts'][0], 'hd': hd, 'date': l['date'],
+        'tg': l['posts'][0], 'hd': hd, 'date': l.get('recorded') or l['date'],   # the recorder's date in the file's tag, else the post's
+        'rec': 1 if l.get('recorded') else None,
         'n': l.get('lesson_number') if l['series'] not in UNNUMBERED else None,   # numbered book series: the series page sorts by it   # numbered book series: the series page can sort by it
         'duration': int(round(l['duration_min'] * 60)) if l.get('duration_min') and l.get('duration_exact') else 0,
     }.items() if v not in ('', None) or k == 'src'})
@@ -59,6 +89,16 @@ for v in catalogue.get('lessons', []):
     out_lessons.append({'id': 'yt-' + v['id'], 'title': v['title'], 'series': sid, 'kind': 'audio', 'src': '', 'yt': v['id'],
                         'date': str(v.get('date') or ''), 'duration': v.get('duration') or 0})
     from_video += 1
+
+# Re-posted lessons (owner 2026-12-17): the post's date is not the lesson's, so the site labels it «تاريخ النشر» (`pd`). A lesson
+# is a re-post when the second recordings channel (mostly re-posts) holds it, or when six or more lessons of one series were
+# posted the same day; a Hijri date from the post or a recording date from the file tag is the lesson's own.
+REPOST_CHANNEL, BULK = 'Ibrahim_elmohaymid_cours-', 6
+same_day = collections.Counter((l['series'], l['date']) for l in out_lessons if not l.get('hd') and not l.get('rec'))
+for l in out_lessons:
+    if not l.get('hd') and not l.get('rec') and not l.get('yt') and (l['id'].startswith(REPOST_CHANNEL) or same_day[(l['series'], l['date'])] >= BULK):
+        l['pd'] = 1
+    l.pop('rec', None)
 
 used = collections.Counter(l['series'] for l in out_lessons)
 series = [{'id': sid, 'title': meta[sid][0], 'sec': meta[sid][1]} for sid in meta if used[sid]]
