@@ -45,6 +45,6 @@ MEDIA_JSON=tests/fixtures/media.json node scripts/build.mjs && node tests/player
 
 - The Sheikh's opinion on the preview; then «الموقع الرسمي», a domain, `PUBLIC=1` in the build.
 - The daily Telegram sync (`.github/workflows-parked/telegram-sync.yml`, docs/telegram-sync.md).
-- YouTube import: add the secret `YOUTUBE_API_KEY`, move `youtube-sync.yml` back to `.github/workflows/`.
+- YouTube import («الدروس المرئية»): add the secret `YOUTUBE_API_KEY`, then run *YouTube sync* once (mode `pr`); see [docs/youtube-sync.md](docs/youtube-sync.md).
 - Export of the private «التفسير الموضوعي» group; review of the series names and the 130 left-out recordings with the team.
 - Bio (`site/data/bio.json`), lesson schedule (`SCHEDULE` in `site/js/core.js`).

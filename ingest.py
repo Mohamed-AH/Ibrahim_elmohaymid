@@ -127,6 +127,7 @@ def init_db(conn: sqlite3.Connection) -> None:
         lesson_number INTEGER,
         title_ar TEXT DEFAULT '',
         is_published INTEGER NOT NULL DEFAULT 0,
+        live_start TEXT DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     );
@@ -137,6 +138,9 @@ def init_db(conn: sqlite3.Connection) -> None:
     CREATE INDEX IF NOT EXISTS idx_videos_published
         ON videos(is_published);
     """)
+    # live_start (2026-12-17): when a live stream really began; a database made before then lacks the column
+    if "live_start" not in {r[1] for r in conn.execute("PRAGMA table_info(videos)")}:
+        conn.execute("ALTER TABLE videos ADD COLUMN live_start TEXT DEFAULT ''")
     conn.commit()
 
 
@@ -272,7 +276,7 @@ def ingest_videos(
 
     for batch in chunks(video_ids, 50):
         data = api_get("videos", {
-            "part": "snippet,contentDetails,status",
+            "part": "snippet,contentDetails,status,liveStreamingDetails",   # same quota (1 unit a call)
             "id": ",".join(batch),
             "maxResults": 50,
         })
@@ -282,6 +286,7 @@ def ingest_videos(
             seen.add(vid)
             snippet = video.get("snippet", {})
             details = video.get("contentDetails", {})
+            live_start = (video.get("liveStreamingDetails") or {}).get("actualStartTime", "")
 
             title = snippet.get("title", "")
             description = snippet.get("description", "")
@@ -317,10 +322,10 @@ def ingest_videos(
                     thumbnail_url, tags_json, duration_iso,
                     speaker_score, speaker_status,
                     language, subject, content_type, series,
-                    lesson_number, title_ar, is_published,
+                    lesson_number, title_ar, is_published, live_start,
                     created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(youtube_id) DO UPDATE SET
                     title_original=excluded.title_original,
                     description_original=excluded.description_original,
@@ -333,6 +338,7 @@ def ingest_videos(
                     duration_iso=excluded.duration_iso,
                     speaker_score=excluded.speaker_score,
                     speaker_status=excluded.speaker_status,
+                    live_start=excluded.live_start,
                     updated_at=excluded.updated_at
             """, (
                 vid,
@@ -354,6 +360,7 @@ def ingest_videos(
                 lesson_number,
                 title_ar,
                 is_published,
+                live_start,
                 now,
                 now,
             ))

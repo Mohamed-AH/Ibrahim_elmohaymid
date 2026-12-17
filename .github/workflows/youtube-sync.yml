@@ -1,7 +1,8 @@
 name: YouTube sync
 
-# Every day: read the channel through the YouTube Data API, add new lessons to data/videos.jsonl, rebuild site/catalogue.json,
-# and publish. Only lessons whose title names the Sheikh (or that were approved by hand) are published - see docs/youtube-sync.md.
+# Every day: read the channel through the YouTube Data API, add new videos to data/videos.jsonl, rebuild site/catalogue.json,
+# and publish. His own channel: every video is published unless its title names another speaker; a live stream titled only
+# with the channel's name takes the title of the same session's Telegram recording or waits - see docs/youtube-sync.md.
 on:
   schedule:
     # GitHub drops many scheduled runs on busy hours, so the daily sync is tried three times (a run with nothing new
@@ -10,6 +11,12 @@ on:
     - cron: "23 10 * * *"
     - cron: "41 18 * * *"
   workflow_dispatch:             # "Run workflow" button for a manual run
+    inputs:
+      mode:
+        description: "main: publish at once. pr: open a pull request to review first"
+        type: choice
+        options: [main, pr]
+        default: main
 
 permissions:
   contents: write
@@ -26,7 +33,7 @@ jobs:
     env:
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       YOUTUBE_CHANNEL_HANDLE: ${{ vars.YOUTUBE_CHANNEL_HANDLE }}
-      SYNC_MODE: ${{ vars.SYNC_MODE }}                  # empty/"main": commit to main.  "pr": open a pull request instead.
+      SYNC_MODE: ${{ inputs.mode || vars.SYNC_MODE }}   # empty/"main": commit to main.  "pr": open a pull request instead.
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +77,8 @@ jobs:
           if [ "$SYNC_MODE" = "pr" ]; then
             git push --force origin HEAD:refs/heads/auto/youtube-sync
             gh pr create --base main --head auto/youtube-sync --title "YouTube sync $(date -u +%F)" --body "Automatic daily sync. See the run summary for new lessons." \
-              || gh pr edit auto/youtube-sync --title "YouTube sync $(date -u +%F)"
+              || gh pr edit auto/youtube-sync --title "YouTube sync $(date -u +%F)" \
+              || echo "::warning::Branch auto/youtube-sync is pushed, but no pull request could be opened (Settings > Actions > General: allow GitHub Actions to create pull requests)."
           else
             for i in 1 2 3; do
               git pull --rebase origin main && git push origin HEAD:main && exit 0

@@ -94,6 +94,12 @@ export function init(cat, lib = {}, bio = null, media = null) {
   DB.series.forEach(s => seriesById[s.id] = s);
   DB.lessons = DB.lessons.filter(l => seriesById[l.series]).sort((a, b) => b.date.localeCompare(a.date) || a.o - b.o);   // dated newest-first, undated last
   DB.lessons.forEach(l => byId[l.id] = l);
+  /* a video that is the same session as an audio lesson (build_catalogue.py "audio"): each lesson page links to the other */
+  DB.lessons.forEach(l => {
+    if (l.kind !== "video") return;
+    const a = typeof l.audio === "string" ? byId[l.audio] : null;
+    if (a && a.kind === "audio") { if (!safeYt(a.yt)) a.yt = l.id; } else delete l.audio;   // its audio lesson is not published
+  });
   /* the same title more than once in a series («مجلس من دروس مركز المهاجرين والأنصار بمدغشقر» ×100): tell them apart by their
      number, else their date (not a re-post's date), and by their order (oldest first) among those still alike */
   const groups = new Map();

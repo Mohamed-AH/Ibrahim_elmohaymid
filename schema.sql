@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS videos (
     lesson_number INTEGER,
     title_ar TEXT DEFAULT '',
     is_published INTEGER NOT NULL DEFAULT 0,
+    live_start TEXT DEFAULT '',   -- a live stream's real start (liveStreamingDetails.actualStartTime); matches it to the Telegram recording
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
