@@ -1,5 +1,5 @@
 /* Browser app. Pages arrive pre-rendered (scripts/build.mjs); this script wires them up and handles client-side navigation. */
-import { CONTACT_MSG, init, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
+import { CONTACT_MSG, counted, init, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
 import { resolve, searchResults, seriesInfo, seriesList, listenOrder, moreBtn, SERIES_PAGE, ogTitle, coverColor, speedLabel, SPEEDS } from "./views.js";
 
 const $ = s => document.querySelector(s);
@@ -122,7 +122,7 @@ function wireSeries(id) {
   let r;
   const paint = () => {
     r = seriesList(info, st);
-    count.textContent = nfmt.format(r.count) + " درسًا";
+    count.textContent = counted(r.count, "lesson");
     out.innerHTML = r.html + (r.more ? moreBtn(r.count - st.shown) : "");
   };
   out.addEventListener("click", e => { if (e.target.closest("#more")) { st.shown += SERIES_PAGE; paint(); $("#more")?.focus(); } });
@@ -160,7 +160,7 @@ function wireSearch() {
   const nfmt = new Intl.NumberFormat("ar-EG", { useGrouping: false });
   const paint = () => {
     const r = searchResults(st);
-    count.textContent = r.count ? `${nfmt.format(r.count)} نتيجة` : "";
+    count.textContent = r.count ? counted(r.count, "result") : "";
     out.innerHTML = r.html + (r.more ? `<button type="button" class="more" id="more">عرض المزيد</button>` : "");
     const m = $("#more"); if (m) m.onclick = () => { st.shown += PAGE; paint(); m.blur(); };
     const sp = new URLSearchParams(); if (st.q) sp.set("q", st.q); if (st.sec) sp.set("sec", st.sec); if (st.sort !== "new") sp.set("sort", st.sort);

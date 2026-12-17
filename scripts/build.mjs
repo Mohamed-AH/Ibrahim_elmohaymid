@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
+import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -15,11 +15,12 @@ const t0 = Date.now();
 /* MEDIA_JSON=<file>: build with another media manifest (tests/player_check.mjs uses tests/fixtures/media.json) */
 const MEDIA = process.env.MEDIA_JSON ? JSON.parse(fs.readFileSync(path.resolve(process.env.MEDIA_JSON), "utf8")) : readJSON("data/media.json", true);
 const ALL = mergeLibraries(readJSON("data/library.json", true), readJSON("data/makkah.json", true));   // library.json + lessons imported from makkahscholars.org
-/* While the audio is being uploaded (2026-12-04) every lesson is published: a hosted one plays on the site, the others link to
-   their Telegram post. HOSTED_ONLY=1 (once the upload is done) publishes only lessons whose audio we host, as on the al-Jabri site. */
-const hosted = MEDIA && Object.keys(MEDIA).length && process.env.HOSTED_ONLY && !process.env.MEDIA_JSON ? new Set(applyMedia(ALL, MEDIA).lessons.filter(l => l.src).map(l => l.id)) : null;
+/* Only hosted lessons are published (owner 2026-12-17: "publish after upload is complete, we don't want to send users to
+   Telegram"): a lesson with no file in media.json, and a series with none hosted, wait until the owner runs fetch_audio.py.
+   SHOW_UNHOSTED=1 publishes them too (linking to their Telegram post); MEDIA_JSON test builds keep all. */
+const hosted = MEDIA && Object.keys(MEDIA).length && !process.env.SHOW_UNHOSTED && !process.env.MEDIA_JSON ? new Set(applyMedia(ALL, MEDIA).lessons.filter(l => l.src).map(l => l.id)) : null;
 const LIB = hosted ? (ls => ({ ...ALL, lessons: ls, series: (ALL.series || []).filter(s => ls.some(l => l.series === s.id)) }))((ALL.lessons || []).filter(l => hosted.has(l.id))) : ALL;
-if (hosted) console.log(`${(ALL.lessons || []).length - LIB.lessons.length} lessons wait for hosted audio (HOSTED_ONLY is set)`);
+if (hosted) console.log(`${(ALL.lessons || []).length - LIB.lessons.length} lessons wait for hosted audio (SHOW_UNHOSTED=1 shows them)`);
 init(readJSON("catalogue.json"), LIB, readJSON("data/bio.json", true), MEDIA);
 const DB = state.DB;
 setAnnouncements(readJSON("data/announcements.json", true));   // posters whose end date has passed are left out
@@ -42,7 +43,7 @@ write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));   // the one
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.bio) routes.push("/about/");
-routes.push("/announcements/");
+if (state.ann.length) routes.push("/announcements/");   // no page (and no sitemap entry) while there are no posters
 if (hasDocs()) routes.push("/tazkiyat/");
 if (CONTACT) routes.push("/contact/", "/contact/sent/", "/contact/error/");
 if (SCHEDULE.items.length) routes.push("/schedule/");
@@ -59,6 +60,20 @@ for (const r of routes) {
   if (!p.noindex) indexable.push(r);
 }
 write("404.html", render(notFoundPage()));
+
+/* web app manifest: what Android / desktop Chrome use when the site is added to the home screen (iOS reads the apple-* tags in
+   shell.html instead). The icons come from tools/make_icons.mjs. */
+write("manifest.webmanifest", JSON.stringify({
+  id: "/", name: OFFICIAL_NAME, short_name: SHORT_NAME, description: resolve("/").description,
+  lang: "ar", dir: "rtl", start_url: "/", scope: "/", display: "standalone", orientation: "any",
+  background_color: "#16224a", theme_color: "#16224a", categories: ["education", "books"],
+  icons: [
+    { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "/icons/maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+    { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+}, null, 2) + "\n");
 
 /* sitemap / robots / redirects */
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map(r => `  <url><loc>${SITE}${r}</loc></url>`).join("\n")}\n</urlset>\n`);

@@ -1,16 +1,89 @@
 {
-  "mohaymid-15561": {"publish": false, "note": "the post is only a du'a for the Sheikh: speaker and subject unknown, waiting for the team"},
-  "mohaymid-17175": {"publish": false, "note": "«مقطع صوتي من ماجد بكري» / «إخواني هذا حساب»: speaker and subject unknown, waiting for the team"},
-  "Ibrahim_elmohaymid_cours-412": {"publish": false, "same_as": "alnfjeizpzofcj-767", "note": "re-post of the same recording (same audio file), 2026-12-15"},
-  "Ibrahim_elmohaymid_cours-413": {"publish": false, "same_as": "alnfjeizpzofcj-783", "note": "re-post of the same recording (same audio file), 2026-12-15"},
-  "Ibrahim_elmohaymid_cours-415": {"publish": false, "same_as": "alnfjeizpzofcj-820", "note": "re-post of the same recording (same audio file), 2026-12-15"},
-  "Ibrahim_elmohaymid_cours-418": {"publish": false, "same_as": "alnfjeizpzofcj-876", "note": "re-post of the same recording (same audio file), 2026-12-15"},
-  "Ibrahim_elmohaymid_cours-419": {"publish": false, "same_as": "mohaymid-10405", "note": "re-post of the same recording (same audio file), 2026-12-15"},
-  "Ibrahim_elmohaymid_cours-403": {"publish": false, "same_as": "alnfjeizpzofcj-425", "note": "re-post of the same recording (same audio file), 2026-12-16"},
-  "Ibrahim_elmohaymid_cours-404": {"publish": false, "same_as": "alnfjeizpzofcj-432", "note": "re-post of the same recording (same audio file), 2026-12-16"},
-  "Ibrahim_elmohaymid_cours-409": {"publish": false, "same_as": "alnfjeizpzofcj-704", "note": "re-post of the same recording (same audio file), 2026-12-16"},
-  "Ibrahim_elmohaymid_cours-397": {"publish": false, "same_as": "mohaymid-348", "note": "re-post of the same recording (same audio file), 2026-12-16"},
-  "Ibrahim_elmohaymid_cours-398": {"publish": false, "same_as": "mohaymid-608", "note": "re-post of the same recording (same audio file), 2026-12-16"},
-  "Ibrahim_elmohaymid_cours-399": {"publish": false, "same_as": "mohaymid-649", "note": "re-post of the same recording (same audio file), 2026-12-16"},
-  "mohaymid-160": {"publish": false, "same_as": "alnfjeizpzofcj-588", "note": "re-post of the same recording (same audio file), 2026-12-16 (kept: the numbered lesson 1 of عمدة الأحكام; this post has only a channel banner as title)"}
+ "mohaymid-15561": {
+  "publish": false,
+  "note": "the post is only a du'a for the Sheikh: speaker and subject unknown, waiting for the team"
+ },
+ "mohaymid-17175": {
+  "publish": false,
+  "note": "«مقطع صوتي من ماجد بكري» / «إخواني هذا حساب»: speaker and subject unknown, waiting for the team"
+ },
+ "Ibrahim_elmohaymid_cours-412": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-767",
+  "note": "re-post of the same recording (same audio file), 2026-12-15"
+ },
+ "Ibrahim_elmohaymid_cours-413": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-783",
+  "note": "re-post of the same recording (same audio file), 2026-12-15"
+ },
+ "Ibrahim_elmohaymid_cours-415": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-820",
+  "note": "re-post of the same recording (same audio file), 2026-12-15"
+ },
+ "Ibrahim_elmohaymid_cours-418": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-876",
+  "note": "re-post of the same recording (same audio file), 2026-12-15"
+ },
+ "Ibrahim_elmohaymid_cours-419": {
+  "publish": false,
+  "same_as": "mohaymid-10405",
+  "note": "re-post of the same recording (same audio file), 2026-12-15"
+ },
+ "Ibrahim_elmohaymid_cours-403": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-425",
+  "note": "re-post of the same recording (same audio file), 2026-12-16"
+ },
+ "Ibrahim_elmohaymid_cours-404": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-432",
+  "note": "re-post of the same recording (same audio file), 2026-12-16"
+ },
+ "Ibrahim_elmohaymid_cours-409": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-704",
+  "note": "re-post of the same recording (same audio file), 2026-12-16"
+ },
+ "Ibrahim_elmohaymid_cours-397": {
+  "publish": false,
+  "same_as": "mohaymid-348",
+  "note": "re-post of the same recording (same audio file), 2026-12-16"
+ },
+ "Ibrahim_elmohaymid_cours-398": {
+  "publish": false,
+  "same_as": "mohaymid-608",
+  "note": "re-post of the same recording (same audio file), 2026-12-16"
+ },
+ "Ibrahim_elmohaymid_cours-399": {
+  "publish": false,
+  "same_as": "mohaymid-649",
+  "note": "re-post of the same recording (same audio file), 2026-12-16"
+ },
+ "mohaymid-160": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-588",
+  "note": "re-post of the same recording (same audio file), 2026-12-16 (kept: the numbered lesson 1 of عمدة الأحكام; this post has only a channel banner as title)"
+ },
+ "alnfjeizpzofcj-683": {
+  "title": "المجلس التاسع من التعليق على كتاب اللؤلؤ والمرجان فيما اتفق عليه الشيخان",
+  "series": "lulu",
+  "note": "the post says «تسجيل المجلس التاسع من سلسلة التعليق على كتاب اللؤلؤ والمرجان»; the title had come from the file name IMG_2918 (audit 2026-12-17)"
+ },
+ "alnfjeizpzofcj-1357": {
+  "title": "مجلس من مجالس التعليق على مختصر صحيح مسلم للمنذري، مع الترجمة إلى اللغة الملغاشية",
+  "series": "madagascar",
+  "note": "a Madagascar lesson (with Malagasy translation), filed under فوائد وتوجيهات before (audit 2026-12-17)"
+ },
+ "Ibrahim_elmohaymid_cours-255": {
+  "publish": false,
+  "same_as": "alnfjeizpzofcj-683",
+  "note": "re-post of lulu 9 (same length 2457 s, sizes within 4 bytes); found once alnfjeizpzofcj-683 was filed under lulu, 2026-12-17"
+ },
+ "alnfjeizpzofcj-1226": {
+  "series": "juz-amma",
+  "note": "Madagascar lesson of the juz amma tafsir (owner 2026-12-17)"
+ }
 }

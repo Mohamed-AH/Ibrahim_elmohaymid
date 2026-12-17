@@ -21,6 +21,8 @@ OTHER_SCHOLARS = ['العباد', 'عبدالمحسن', 'عبد المحسن', '
 # is the fallback. Drafted 2026-12-04 from the mohaymid channel for the preview; to be reviewed with the Sheikh's team.
 SERIES = [
     ('khutab',      'خطب الجمعة',                          'khutab',  r'^\s*(?:خطبة|خطبتا|خطبتي|خطبه|خطب\b)'),
+    # the topical tafsir of juz ʿamma for the Madagascar students (owner 2026-12-17: «tafseer juz amma series»; سورة عبس by override)
+    ('juz-amma',    'التفسير الموضوعي لجزء عم',             'africa',  r'التفسير\s*الموضوعي\s*لجزء\s*عم'),
     # lessons for the students of مركز المهاجرين والأنصار in Madagascar (translated into Malagasy), whatever the book
     ('madagascar',  'دروس مركز المهاجرين والأنصار بمدغشقر', 'africa',  r'مدغشقر'),
     # lessons of a دورة (several days, several books) stay together, whatever book they read
@@ -88,8 +90,28 @@ def text_of(x):
     return t if isinstance(t, str) else ''.join(p if isinstance(p, str) else p.get('text', '') for p in t)
 
 
+UTHMANI = re.compile('[\u0656\u0657\u0671\u06DF\u06E1\u06E2\u06E5\u06E6\u08F0-\u08F2]')   # signs that only Quranic (Uthmani) script uses
+
+
+def plain_quran(s):
+    """Quranic text copied in Uthmani script («ٱلذین ءامنوا۟») -> plain spelling («الذين آمنوا»): the site's fonts have no glyphs
+    for its signs (they showed as empty boxes) and search could not find the words. Only strings that use Uthmani signs."""
+    if not UTHMANI.search(s):
+        return s
+    s = re.sub('[\u0640\u064B-\u065F\u0610-\u061A\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED\u08D3-\u08FF\u2060]', '', s)   # harakat, small signs
+    s = s.replace('\u06CC', 'ي').replace('\u06A9', 'ك')                            # Persian ya and kaf
+    s = re.sub('(^|[\\s﴿(«])\u0671ل(?=\\s)', '\\1آل', s)                               # «مؤمن ٱل يس»: آل
+    s = s.replace('\u0671', 'ا')                                                      # alef wasla
+    s = re.sub('(^|[\\s﴿(«])((?:ف|و)?(?:ب|ل|ك)?)(ه|ذ)\\s*\u0670', '\\1\\2\\3', s)           # «هٰذا», «فبذ ٰلك»: written without alef
+    s = re.sub('(إل|لـ?|الرحم)\u0670', '\\1', s)                                         # «إلٰه», «لٰكن», «الرحمٰن»
+    s = re.sub('ى\u0670', 'ى', s)                                                    # «علىٰ»
+    s = s.replace('\u0670', 'ا')                                                      # dagger alef: «ٱلصٰلحٰت» -> الصالحات
+    return re.sub('(^|[\\s﴿(«])ءا', '\\1آ', s)                                          # «ءامنوا» -> آمنوا
+
+
 def clean(s):
     s = unicodedata.normalize('NFC', s or '')     # some posts write ئ as ي + a combining hamza, which no pattern would match
+    s = plain_quran(s)
     s = EMOJI.sub(' ', s).replace('_', ' ').replace('ـ', '').replace('ﻯ', 'ى').replace('ﻱ', 'ي')
     s = re.sub(r'[ً-ْ]', '', s)               # diacritics
     s = re.sub(r'[\u200b-\u200f\u2066-\u2069\ufeff]', '', s)   # zero-width and direction marks (some jabrih titles start with U+200B)
@@ -173,7 +195,7 @@ def hijri(s):
     return ''
 
 
-UNITS = {'الأول': 1, 'الاول': 1, 'الحادي': 1, 'الثاني': 2, 'الثالث': 3, 'الرابع': 4, 'الخامس': 5, 'السادس': 6, 'السابع': 7,
+UNITS = {'الأول': 1, 'الاول': 1, 'الحادي': 1, 'الواحد': 1, 'الثاني': 2, 'الثالث': 3, 'الرابع': 4, 'الخامس': 5, 'السادس': 6, 'السابع': 7,
          'الثامن': 8, 'التاسع': 9}
 TENS = {'العشرون': 20, 'العشرين': 20, 'الثلاثون': 30, 'الثلاثين': 30, 'الأربعون': 40, 'الاربعون': 40, 'الأربعين': 40,
         'الخمسون': 50, 'الخمسين': 50, 'الستون': 60, 'الستين': 60, 'السبعون': 70, 'السبعين': 70, 'الثمانون': 80, 'الثمانين': 80,
@@ -208,6 +230,38 @@ def lesson_no(s):
             return k
     m = re.search(r'(?:ال|ل)?(?:درس|مجلس|حلقة|شريط)\s*(?:رقم)?\s*\(?(\d{1,3})\)?', s2)
     return int(m.group(1)) if m else None
+
+
+MG_GENERIC = 'مجلس من دروس مركز المهاجرين والأنصار بمدغشقر'
+
+
+def tag_title(tag):
+    """A Madagascar lesson's audio title tag when it names the lesson («المجلس الخامس تفسير سوره البقرة»), lightly tidied;
+    '' for the recorder's generic tags («تسجيل المجلس», «مجلس الفجر», a date)."""
+    t = clean(tag).strip(' ✅')
+    if not re.search(r'تفسير|التعليق|باب|رياض|سورة|سوره|رسالة|السيرة|صحيح', t):
+        return ''
+    t = re.sub(r'سوره\b', 'سورة', t)
+    t = re.sub(r'(التعليق|تعليق)\s+علي\b', r'\1 على', t)
+    t = re.sub(r'^(?:م|المجلس)\s*(\d+)\s*', r'المجلس \1: ', t)
+    t = re.sub(r'(\d)(?=[ء-ي])', r'\1 ', t)
+    return t
+
+
+def tag_date(tag, posted):
+    """The recording date when the recorder named the file by its date («2026-11-02», «07/09/2026 (س 19:35)»), if it is not after
+    the post and at most a year before it; else ''."""
+    t = (tag or '').strip()
+    m = re.match(r'^(20\d\d)-(\d\d)-(\d\d)$', t) or re.match(r'^(\d\d)/(\d\d)/(20\d\d)\b', t)
+    if not m:
+        return ''
+    y, mo, d = (m.group(1), m.group(2), m.group(3)) if len(m.group(1)) == 4 else (m.group(3), m.group(2), m.group(1))
+    try:
+        rec = datetime(int(y), int(mo), int(d))
+    except ValueError:
+        return ''
+    gap = (datetime.fromisoformat(posted) - rec).days
+    return rec.strftime('%Y-%m-%d') if 0 <= gap <= 366 else ''
 
 
 JUNK_CAPTION = re.compile(r'^(مقطع صوتي|صوت|تسجيل صوتي|جديد|الجديد|تسجيل جديد|مجموعة\s*\d+|للإستماع|للاستماع)\b')
@@ -358,7 +412,7 @@ def merge_same_title(lessons):
     for l in sorted(lessons, key=lambda l: l['date']):
         k = key(l)
         o = seen.get(k)
-        if len(k) >= 12 and o and abs((datetime.fromisoformat(l['date']) - datetime.fromisoformat(o['date'])).days) <= 2 \
+        if len(k) >= 12 and o and l['title'] != MG_GENERIC and abs((datetime.fromisoformat(l['date']) - datetime.fromisoformat(o['date'])).days) <= 2 \
                 and o['duration_min'] and l['duration_min'] \
                 and abs(o['duration_min'] - l['duration_min']) <= max(2, 0.3 * max(o['duration_min'], l['duration_min'])):
             a, b = (o, l) if (o['kind'] == 'audio_file', o['duration_exact']) >= (l['kind'] == 'audio_file', l['duration_exact']) else (l, o)
@@ -423,7 +477,7 @@ def apply_indexes(lessons):
 
 
 # series whose lessons are numbered (a book read lesson by lesson); a course (dawrat), the lectures index and Madagascar are not
-UNNUMBERED = {'lectures', 'misc', 'dawrat', 'madagascar', 'khawarij', 'fatawa', 'khutab', 'sira', 'fr', ''}
+UNNUMBERED = {'lectures', 'misc', 'dawrat', 'madagascar', 'juz-amma', 'khawarij', 'fatawa', 'khutab', 'sira', 'fr', ''}
 
 
 def merge_copies(lessons):
@@ -640,6 +694,7 @@ def main():
         if anns and not good_ann and not title: flags.append('description length mismatch')
         if title and series[1] and len(re.findall(r'[\u0621-\u064A]{3,}', title)) <= 1:
             title = series[1] + ' ' + title            # a bare date as title: prefix the series name
+        tag = main_post.get('title') or ''          # the audio file's own title tag (the recorder app's)
         hd = hijri(blob) or (good_ann[2][1] if good_ann else '')
         lessons.append({
             'id': f"{main_post['_ch']}-{main_post['id']}",
@@ -651,6 +706,7 @@ def main():
             'duration_exact': exact,
             'stated_min': round(good_ann[2][2] / 60, 1) if good_ann and good_ann[2][2] else None,
             'size_mb': round(size / 1e6, 1) if size else None,
+            'tag': tag, 'recorded': tag_date(tag, main_post['date'][:10]),
             'kind': main_post.get('media_type') or ('link' if main_post.get('_link') else 'audio_file'),
             'file_name': main_post.get('file_name') or '',
             'posts': [f"https://t.me/{x['_ch']}/{x['id']}" for x in g],
@@ -663,6 +719,16 @@ def main():
     apply_indexes(lessons)
     lessons = merge_copies(lessons)
     split_cycles(lessons)
+    # Madagascar lessons all carry the same caption: name them by their audio title tag where it names the lesson. After the
+    # merges, so the lesson ids (and their pages) stay as they are. Telegram cuts long tags: a tag whose last word appears
+    # nowhere in the channels' posts was cut, and is not used.
+    vocab = set(re.findall(r'[ء-ي]+', clean(' '.join(x['_t'] for x in posts))))
+    for l in lessons:
+        if l['series'] == 'madagascar' and l['title'] == MG_GENERIC:
+            t = tag_title(l.get('tag'))
+            last = (re.findall(r'[ء-ي]+', t) or [''])[-1]
+            if t and last in vocab:
+                l['title'] = t
     lessons.sort(key=lambda l: l['date'])
     json.dump(lessons, open(f'{ROOT}/lessons.json', 'w'), ensure_ascii=False, indent=1)
     return posts, lessons

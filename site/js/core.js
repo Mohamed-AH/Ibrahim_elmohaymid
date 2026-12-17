@@ -10,6 +10,7 @@ export const OFFICIAL_PRE = "الموقع الرسمي لفضيلة الشيخ �
 export const FULL_NAME = "إبراهيم بن صالح المحيميد";
 export const ROLE = "";   // the team's wording for his posts, when supplied
 export const OFFICIAL_NAME = `${OFFICIAL_PRE} ${FULL_NAME}`;
+export const SHORT_NAME = "المحيميد";   // the name under the home-screen icon (manifest short_name, apple-mobile-web-app-title in shell.html)
 export const YT_CHANNEL = "https://www.youtube.com/channel/UCfrMyVMyuIGMiGBzs98rYRw";
 export const TG_CHANNEL = "https://t.me/mohaymid";
 export const TG_CHANNEL_2 = "https://t.me/alnfjeizpzofcj";
@@ -40,13 +41,20 @@ export const SECTIONS = [
   { id: "aqeedah",  title: "العقيدة",          icon: "book-open",    desc: "التعليق على كتب العقيدة: رسائل الإمام محمد بن عبد الوهاب وأصول اعتقاد أهل السنة للالكائي وغيرها، والرد على الخوارج." },
   { id: "fiqh",     title: "الفقه",            icon: "file-text",    desc: "دروس في الفقه وأحكامه." },
   { id: "sira",     title: "السيرة",           icon: "compass",      desc: "دروس السيرة النبوية." },
-  { id: "africa",   title: "دروس أفريقيا",     icon: "globe",        desc: "دروس الشيخ لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية." },
+  { id: "africa",   title: "دروس أفريقيا",     icon: "globe",        desc: "دروس الشيخ لطلاب العلم في أفريقيا: مركز المهاجرين والأنصار بمدغشقر، ودروس مترجمة إلى الفرنسية." },
   { id: "khutab",   title: "الخطب",            icon: "scroll-text",  desc: "خطب الجمعة والمناسبات." },
   { id: "lectures", title: "المحاضرات",        icon: "mic-vocal",    desc: "محاضرات وكلمات وفوائد وتوجيهات، والدورات العلمية." },
   { id: "duroos",   title: "الدروس المرئية",   icon: "video",        desc: "الدروس المرئية من قناة الشيخ على يوتيوب." },
   { id: "books",    title: "الكتب",            icon: "book-open",    desc: "مؤلفات الشيخ للقراءة والتحميل." },
 ];
 const UNIT = {};   // numbered-lesson label per series
+/* a series' own description on its page (else its section's) */
+const SERIES_DESC = {
+  madagascar: "دروس الشيخ لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية.",
+  "juz-amma": "مجالس التفسير الموضوعي لجزء عم لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية.",
+  fr: "دروس الشيخ مع الترجمة إلى اللغة الفرنسية.",   // «Traduction par le frère Majid Abou Al-Qassim» in each post
+  "bulugh-es": "مجالس كتاب النكاح من بلوغ المرام، مع الترجمة إلى اللغة الإسبانية.",
+};
 /* Series covers: a fixed colour per series (COVER) or one from the palette by position. All pass AA with white text. */
 export const COVER = {};
 export const COVER_PALETTE = ["#1e2d5c", "#a63f17", "#1f6b4a", "#7a4a12", "#3b2a63", "#8c2f39", "#0f4c5c", "#5a3d1e", "#2d4a7a"];   // indigo, terracotta, palm green, ochre
@@ -79,13 +87,26 @@ export function init(cat, lib = {}, bio = null, media = null) {
   lib = applyMedia(lib, media);
   SECTIONS.forEach(s => secById[s.id] = s);
   const DB = {
-    series: [...cat.series, ...(lib.series || [])].map(s => ({ ...s, sec: s.sec || "duroos", unit: s.unit || UNIT[s.id] })),
+    series: [...cat.series, ...(lib.series || [])].map(s => ({ ...s, sec: s.sec || "duroos", unit: s.unit || UNIT[s.id], description: s.description || SERIES_DESC[s.id] })),
     lessons: [...cat.lessons, ...(lib.lessons || [])].map((l, o) => ({ ...l, kind: l.kind || "video", date: l.date || "", duration: l.duration || 0, o })),
     books: lib.books || [], updated: cat.updated,
   };
   DB.series.forEach(s => seriesById[s.id] = s);
   DB.lessons = DB.lessons.filter(l => seriesById[l.series]).sort((a, b) => b.date.localeCompare(a.date) || a.o - b.o);   // dated newest-first, undated last
   DB.lessons.forEach(l => byId[l.id] = l);
+  /* the same title more than once in a series («مجلس من دروس مركز المهاجرين والأنصار بمدغشقر» ×100): tell them apart by their
+     number, else their date (not a re-post's date), and by their order (oldest first) among those still alike */
+  const groups = new Map();
+  DB.lessons.forEach(l => { const k = l.series + "\u0000" + dg(l.title); groups.set(k, [...(groups.get(k) || []), l]); });
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.forEach(l => l.dis = l.n != null ? `${seriesById[l.series].unit || "الدرس"} ${fmtNum(l.n)}` : l.pd ? "" : dayOf(l));
+    const seen = new Map(), same = new Map();
+    g.forEach(l => same.set(l.dis, (same.get(l.dis) || 0) + 1));
+    g.slice().reverse().forEach(l => { if (same.get(l.dis) < 2) return; const k = (seen.get(l.dis) || 0) + 1; seen.set(l.dis, k);
+      l.dis2 = (l.dis ? l.dis + "، " : "") + "التسجيل " + fmtNum(k); });
+    g.forEach(l => { if (l.dis2) l.dis = l.dis2; delete l.dis2; });
+  }
   DB.series.forEach(s => {   // uniform per-series stats, whatever the source
     const ls = DB.lessons.filter(l => l.series === s.id), ds = ls.map(l => l.date).filter(Boolean).sort();
     s.count = ls.length; s.seconds = ls.every(l => l.duration) ? ls.reduce((a, l) => a + l.duration, 0) : 0; s.first = ds[0] || ""; s.last = ds[ds.length - 1] || "";
@@ -101,15 +122,26 @@ export const ic = (n, s = 20, cls = "") => `<svg class="ic ${cls}" width="${s}" 
 /* An account's icon: a filled brand mark, or a Lucide icon for the rest. */
 export const brand = (n, s = 22) => BRANDS[n] ? `<svg class="ic brand" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="${BRANDS[n]}"/></svg>` : ic(n, s);
 /* The accounts as round icon links (footer, drawer). The full name is the accessible name and the tooltip. */
-export const socials = (cls = "") => `<ul class="soc ${cls}" role="list">${LINKS.map(x => `<li><a href="${x.h}" target="_blank" rel="noopener" aria-label="${x.t}" title="${x.t}" data-k="${x.k}"><span class="soc-i">${brand(x.k, 21)}</span><span class="soc-t">${x.s}</span></a></li>`).join("")}</ul>`;
+export const socials = (cls = "") => `<ul class="soc ${cls}" role="list">${LINKS.map(x => `<li><a href="${x.h}" target="_blank" rel="noopener" aria-label="${x.t.includes(x.s) ? x.t : x.s + ": " + x.t}" title="${x.t}" data-k="${x.k}"><span class="soc-i">${brand(x.k, 21)}</span><span class="soc-t">${x.s}</span></a></li>`).join("")}</ul>`;
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Arabic-insensitive search: drop tashkeel/tatweel, unify alef/ya/ta-marbuta, Arabic digits -> latin
 export const norm = s => String(s || "").toLowerCase()
   .replace(/[ً-ٰٟـ]/g, "")
-  .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+  .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/داوود/g, "داود")
   .replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const nf = new Intl.NumberFormat("ar-EG", { useGrouping: false });
 export const fmtNum = n => nf.format(n);
+/* A counted noun in correct Arabic: «درس واحد», «درسان», «٣ دروس», «١١ درسًا», «١٠٠ درس» (by the number's last two digits). */
+export const NOUNS = {
+  lesson: ["درس واحد", "درسان", "دروس", "درسًا", "درس"], series: ["سلسلة واحدة", "سلسلتان", "سلاسل", "سلسلة", "سلسلة"],
+  result: ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"], hour: ["ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة"],
+  item: ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"], book: ["كتاب واحد", "كتابان", "كتب", "كتابًا", "كتاب"],
+};
+export const counted = (n, noun) => {
+  const [one, two, few, many, sing] = NOUNS[noun], r = n % 100;
+  if (n === 1) return one; if (n === 2) return two;
+  return `${fmtNum(n)} ${r >= 3 && r <= 10 ? few : r >= 11 ? many : sing}`;
+};
 // Dates are shown in the Hijri (Umm al-Qura) calendar only. Input: YYYY-MM-DD.
 const HIJRI = "ar-SA-u-ca-islamic-umalqura-nu-arab";
 const hijriFull = new Intl.DateTimeFormat(HIJRI, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -119,12 +151,13 @@ export const fmtDate = d => d ? hijriFull.format(at(d)) : "";
 const HM = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
 // `hd` = Hijri date taken from the source ("1433-3-2", "1427-3" or just "1426"); otherwise convert the Gregorian `date`.
 const fmtHijri = hd => { const [y, m, d] = hd.split("-").map(Number); return [d ? fmtNum(d) : "", m ? HM[m - 1] : "", fmtNum(y), "هـ"].filter(Boolean).join(" "); };
-export const ldate = l => l.hd ? fmtHijri(l.hd) : l.date ? fmtDate(l.date) : "";
+export const ldate = l => l.hd ? fmtHijri(l.hd) : l.date ? (l.pd ? "تاريخ النشر: " : "") + fmtDate(l.date) : "";   // pd: a re-post, the date is the post's (owner 2026-12-17)
+const dayOf = l => l.hd ? fmtHijri(l.hd) : l.date ? fmtDate(l.date) : "";
 export const fmtYear = d => d ? hijriYear.format(at(d)).replace(/\s*هـ$/, "") : "";
 export const dur = s => { if (!s) return ""; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 export const isoDur = s => s ? `PT${Math.floor(s / 3600)}H${Math.floor(s % 3600 / 60)}M${s % 60}S` : "";
-export const hours = s => { const h = Math.round(s / 3600); return h ? fmtNum(h) + " ساعة" : ""; };
+export const hours = s => { const h = Math.round(s / 3600); return h ? counted(h, "hour") : ""; };
 export const dg = s => String(s ?? "").replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);   // Arabic-Indic digits for titles from any source
 
 /* ───────── Input sanitising ─────────  Everything that comes from the user (search boxes, URL) or from data files goes through these. */
@@ -145,8 +178,9 @@ export const jsonLd = o => JSON.stringify(o).replace(/</g, "\\u003c");          
 export const kindIcon = l => l.kind === "audio" ? "headphones" : "video";
 export const useLabel = l => l.kind === "video" && l.n != null && l.series !== "misc";   // YouTube titles are long; show "المجلس N" instead
 export const label = l => `${seriesById[l.series].unit || "الدرس"} ${fmtNum(l.n)}`;
-export const mainTitle = (l, withBook = true) => useLabel(l) ? `${label(l)}${withBook && l.section ? " — " + l.section : ""}` : dg(l.title);
-export const fullTitle = l => { const s = seriesById[l.series]; return useLabel(l) ? `${label(l)} — ${s.title}` : s.ordered ? `${dg(l.title)} — ${s.title}` : dg(l.title); };
+const tagged = l => l.dis ? `${dg(l.title)} (${l.dis})` : dg(l.title);   // a title repeated in its series carries its number or date
+export const mainTitle = (l, withBook = true) => useLabel(l) ? `${label(l)}${withBook && l.section ? " — " + l.section : ""}` : tagged(l);
+export const fullTitle = l => { const s = seriesById[l.series]; return useLabel(l) ? `${label(l)} — ${s.title}` : s.ordered ? `${tagged(l)} — ${s.title}` : tagged(l); };
 export const secOfSeries = s => secById[s.sec] || secById.duroos;
 export const secOfLesson = l => secOfSeries(seriesById[l.series]);
 export const seriesOrder = (a, b) => (a.n ?? 1e9) - (b.n ?? 1e9) || (a.o - b.o);
