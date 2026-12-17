@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
+import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,6 +59,20 @@ for (const r of routes) {
   if (!p.noindex) indexable.push(r);
 }
 write("404.html", render(notFoundPage()));
+
+/* web app manifest: what Android / desktop Chrome use when the site is added to the home screen (iOS reads the apple-* tags in
+   shell.html instead). The icons come from tools/make_icons.mjs. */
+write("manifest.webmanifest", JSON.stringify({
+  id: "/", name: OFFICIAL_NAME, short_name: SHORT_NAME, description: resolve("/").description,
+  lang: "ar", dir: "rtl", start_url: "/", scope: "/", display: "standalone", orientation: "any",
+  background_color: "#16224a", theme_color: "#16224a", categories: ["education", "books"],
+  icons: [
+    { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "/icons/maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+    { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+}, null, 2) + "\n");
 
 /* sitemap / robots / redirects */
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map(r => `  <url><loc>${SITE}${r}</loc></url>`).join("\n")}\n</urlset>\n`);

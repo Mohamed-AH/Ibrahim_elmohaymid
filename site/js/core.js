@@ -10,6 +10,7 @@ export const OFFICIAL_PRE = "الموقع الرسمي لفضيلة الشيخ �
 export const FULL_NAME = "إبراهيم بن صالح المحيميد";
 export const ROLE = "";   // the team's wording for his posts, when supplied
 export const OFFICIAL_NAME = `${OFFICIAL_PRE} ${FULL_NAME}`;
+export const SHORT_NAME = "المحيميد";   // the name under the home-screen icon (manifest short_name, apple-mobile-web-app-title in shell.html)
 export const YT_CHANNEL = "https://www.youtube.com/channel/UCfrMyVMyuIGMiGBzs98rYRw";
 export const TG_CHANNEL = "https://t.me/mohaymid";
 export const TG_CHANNEL_2 = "https://t.me/alnfjeizpzofcj";
