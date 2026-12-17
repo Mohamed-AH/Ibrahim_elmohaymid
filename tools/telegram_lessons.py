@@ -21,6 +21,8 @@ OTHER_SCHOLARS = ['العباد', 'عبدالمحسن', 'عبد المحسن', '
 # is the fallback. Drafted 2026-12-04 from the mohaymid channel for the preview; to be reviewed with the Sheikh's team.
 SERIES = [
     ('khutab',      'خطب الجمعة',                          'khutab',  r'^\s*(?:خطبة|خطبتا|خطبتي|خطبه|خطب\b)'),
+    # the topical tafsir of juz ʿamma for the Madagascar students (owner 2026-12-17: «tafseer juz amma series»; سورة عبس by override)
+    ('juz-amma',    'التفسير الموضوعي لجزء عم',             'africa',  r'التفسير\s*الموضوعي\s*لجزء\s*عم'),
     # lessons for the students of مركز المهاجرين والأنصار in Madagascar (translated into Malagasy), whatever the book
     ('madagascar',  'دروس مركز المهاجرين والأنصار بمدغشقر', 'africa',  r'مدغشقر'),
     # lessons of a دورة (several days, several books) stay together, whatever book they read
@@ -410,7 +412,7 @@ def merge_same_title(lessons):
     for l in sorted(lessons, key=lambda l: l['date']):
         k = key(l)
         o = seen.get(k)
-        if len(k) >= 12 and o and abs((datetime.fromisoformat(l['date']) - datetime.fromisoformat(o['date'])).days) <= 2 \
+        if len(k) >= 12 and o and l['title'] != MG_GENERIC and abs((datetime.fromisoformat(l['date']) - datetime.fromisoformat(o['date'])).days) <= 2 \
                 and o['duration_min'] and l['duration_min'] \
                 and abs(o['duration_min'] - l['duration_min']) <= max(2, 0.3 * max(o['duration_min'], l['duration_min'])):
             a, b = (o, l) if (o['kind'] == 'audio_file', o['duration_exact']) >= (l['kind'] == 'audio_file', l['duration_exact']) else (l, o)
@@ -475,7 +477,7 @@ def apply_indexes(lessons):
 
 
 # series whose lessons are numbered (a book read lesson by lesson); a course (dawrat), the lectures index and Madagascar are not
-UNNUMBERED = {'lectures', 'misc', 'dawrat', 'madagascar', 'khawarij', 'fatawa', 'khutab', 'sira', 'fr', ''}
+UNNUMBERED = {'lectures', 'misc', 'dawrat', 'madagascar', 'juz-amma', 'khawarij', 'fatawa', 'khutab', 'sira', 'fr', ''}
 
 
 def merge_copies(lessons):

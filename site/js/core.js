@@ -51,6 +51,7 @@ const UNIT = {};   // numbered-lesson label per series
 /* a series' own description on its page (else its section's) */
 const SERIES_DESC = {
   madagascar: "دروس الشيخ لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية.",
+  "juz-amma": "مجالس التفسير الموضوعي لجزء عم لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية.",
   fr: "دروس الشيخ مع الترجمة إلى اللغة الفرنسية.",   // «Traduction par le frère Majid Abou Al-Qassim» in each post
   "bulugh-es": "مجالس كتاب النكاح من بلوغ المرام، مع الترجمة إلى اللغة الإسبانية.",
 };
