@@ -237,7 +237,8 @@ function lessonPage(id) {
     : l.kind === "audio"
     ? dlLink(l.src, title) + (tg ? `<a class="btn" href="${esc(tg)}" target="_blank" rel="noopener">${ic("external-link", 17)} المنشور على تيليجرام</a>` : "")
       + (safeYt(l.yt) ? `<a class="btn" href="https://www.youtube.com/watch?v=${safeYt(l.yt)}" target="_blank" rel="noopener">${ic("external-link", 17)} مشاهدة على يوتيوب</a>` : "")
-    : `<a class="btn" href="https://www.youtube.com/watch?v=${safeYt(l.id)}" target="_blank" rel="noopener">${ic("external-link", 17)} فتح في يوتيوب</a>`;
+    : (l.audio && byId[l.audio] ? `<a class="btn" href="${href.lesson(l.audio)}">${ic("headphones", 17)} الاستماع إلى الدرس الصوتي</a>` : "")
+      + `<a class="btn" href="https://www.youtube.com/watch?v=${safeYt(l.id)}" target="_blank" rel="noopener">${ic("external-link", 17)} فتح في يوتيوب</a>`;
   const c = crumbs(flat ? [{ t: sec.title, h: href.series(s.id) }, { t: title }] : [{ t: sec.title, h: href.section(sec) }, { t: s.title, h: href.series(s.id) }, { t: title }]);
   const bandHtml = band(`<a class="lart" href="${href.series(s.id)}" aria-label="${esc(s.title)}، ${counted(s.count, "lesson")}">${art(s, "big")}</a><div class="pb-t">${c.html}
       <h1 class="w-title"${lang(l)}>${esc(title)}</h1>

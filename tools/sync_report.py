@@ -35,6 +35,8 @@ def main():
     rep = os.environ.get("CATALOGUE_REPORT")
     if rep and Path(rep).exists():
         for c in json.loads(Path(rep).read_text(encoding="utf-8"))[:30]:
+            if c.get("kind") == "held":
+                attention.append(f"HELD `{c['id']}` stream of {c['date']} ({c['duration'] // 60} min) titled only «{c['title'][:50]}»: no Telegram recording of that session matched (give it a title with `manage.py edit {c['id']} --title-ar ...`)"); continue
             attention.append(f"PLAYLIST CONFLICT `{c['id']}` {c['title'][:70]}: the title says {c['title_series']}, its playlist says {c['playlist_series']} (kept the title; override with manage.py if the playlist is right)")
     if attention:
         print("\n### Needs a look (series rules are title patterns; fix with `manage.py edit <id> --series ... --lesson-number ...`, see docs/data-formats.md)\n")
