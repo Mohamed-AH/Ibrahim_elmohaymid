@@ -30,13 +30,17 @@ fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s)
 
 const shell = fs.readFileSync(path.join(SRC, "shell.html"), "utf8");
 const fill = (tpl, map) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => map[k]);   // single pass: page content is never re-scanned for placeholders
-const render = p => fill(shell, { HEAD: headHtml(p), TOP: chromeTop(p.nav), MAIN: p.html, FOOT: footer(), BOTTOM: chromeBottom(p.nav), ROUTE: p.path });
+/* The 24-hour channel card («بث متواصل ٢٤ ساعة», صوتي | مدغشقر): served under /rebroadcast/ on this domain by the rebroadcast
+   Worker (not this repo), drawn into the home page's #dj-live slot. Only the home page loads it. */
+const LIVE_TAG = '<script src="/rebroadcast/mini.js" defer></script>';
+const render = p => fill(shell, { HEAD: headHtml(p), TOP: chromeTop(p.nav), MAIN: p.html, FOOT: footer(), BOTTOM: chromeBottom(p.nav), ROUTE: p.path,
+  TAIL: p.path === "/" ? LIVE_TAG : "" });
 const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));   // the one library file browsers load: all sources merged, mirrored links applied
 { /* CSP: allow audio only from the hosts our own copies live on (MEDIA_BASE of tools/fetch_audio.py) */
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { const u = new URL(m.url); return u.protocol === "https:" ? u.origin : ""; } catch { return ""; } }).filter(Boolean))].sort();
   const hf = path.join(OUT, "_headers");
-  fs.writeFileSync(hf, fs.readFileSync(hf, "utf8").replace(/media-src [^;]*/, ["media-src 'self'", ...hosts].join(" ")));
+  fs.writeFileSync(hf, fs.readFileSync(hf, "utf8").replace(/media-src ([^;]*)/, (_, cur) => "media-src " + [...new Set([...cur.trim().split(/\s+/), ...hosts])].join(" ")));   // keeps the hosts _headers already lists (the 24-hour channel)
 }
 
 /* routes */
