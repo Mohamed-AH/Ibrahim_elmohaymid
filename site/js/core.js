@@ -18,8 +18,8 @@ export const TG_CHANNEL_3 = "https://t.me/Ibrahim_elmohaymid_cours";
 /* The Sheikh's accounts, as the official channel lists them in its posts. k = icon (BRANDS in icons.js, or a Lucide name), s = short label. */
 export const LINKS = [
   { t: "قناة الشيخ الرسمية على تيليجرام", s: "تيليجرام", k: "telegram", h: TG_CHANNEL },
-  { t: "قناة تسجيلات الدروس", s: "تسجيلات الدروس", k: "telegram", h: TG_CHANNEL_2 },
-  { t: "القناة الثانية لتسجيلات الدروس", s: "تسجيلات الدروس ٢", k: "telegram", h: TG_CHANNEL_3 },
+  { t: "قناة تسجيلات الدروس", s: "التسجيلات", k: "telegram", h: TG_CHANNEL_2 },
+  { t: "القناة الثانية لتسجيلات الدروس", s: "التسجيلات ٢", k: "telegram", h: TG_CHANNEL_3 },
   { t: "قناة يوتيوب", s: "يوتيوب", k: "youtube", h: YT_CHANNEL },
   { t: "حساب الشيخ على إكس (تويتر)", s: "إكس", k: "x-twitter", h: "https://x.com/njde8" },   // the owner, 2026-12-04
   { t: "حساب الشيخ على تيك توك", s: "تيك توك", k: "tiktok", h: "https://www.tiktok.com/@njde8388nt3" },   // «هذا حساب الشيخ» (official channel, 2026-10)

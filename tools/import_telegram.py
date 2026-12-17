@@ -30,6 +30,8 @@ def tidy(t):
     t = re.sub(r'(?<![\w\u0621-\u064A])(و?)(' + '|'.join(HAMZA) + r')(?![\w\u0621-\u064A])', lambda m: m.group(1) + HAMZA[m.group(2)], t)
     t = re.sub(r'داوو?ُ?د', 'داود', t)
     t = t.replace('#', '').strip()
+    m = re.match(r'^\[\s*التعليق على سلسلة رسائل الإمام المجدد[^\]]*\]\s*\d+\s*/\s*(\d+)\s*«\s*(.+?)\s*»\s*$', t)   # «[ … ] 03 / 08 « فضل الإسلام »»
+    if m: t = f'التعليق على «{m.group(2)}» من رسائل الإمام المجدد محمد بن عبد الوهاب رحمه الله، المجلس {int(m.group(1))}'
     m = re.fullmatch(r'\[\s*([^\[\]]+?)\s*\]', t)
     if m: t = m.group(1)
     if '«' in t: t = re.sub(r'«\s+', '«', t); t = re.sub(r'\s+»', '»', t)   # (some posts open with »: left for the spelling list)

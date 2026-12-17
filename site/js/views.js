@@ -29,7 +29,7 @@ const dlLink = (src, title) => {
 };
 
 export function seriesTile(s, i = 0) {
-  return `<a class="stile" href="${href.series(s.id)}" style="--i:${i}" aria-label="${esc(s.title)}، ${counted(s.count, "lesson")}">${art(s)}
+  return `<a class="stile" href="${href.series(s.id)}" style="--i:${i}" aria-label="${esc(s.title)}، ${counted(s.count, "lesson")}، ${secOfSeries(s).title}${hours(s.seconds) ? "، " + hours(s.seconds) : ""}">${art(s)}
     <span class="stile-m" aria-hidden="true"><span>${secOfSeries(s).title}</span>${hours(s.seconds) ? `<span>${hours(s.seconds)}</span>` : ""}</span></a>`;
 }
 export const tiles = (list, cls = "") => `<div class="stiles${cls ? " " + cls : ""}">${list.map(seriesTile).join("")}</div>`;
@@ -258,7 +258,7 @@ function lessonPage(id) {
   return mkPage({
     nav: s.sec, path: href.lesson(l.id), band: bandHtml, html, wire: { t: "lesson", id: l.id, next: next ? href.lesson(next.id) : "" }, ogType: "article",
     image: l.kind === "video" ? `https://i.ytimg.com/vi/${safeYt(l.id)}/hqdefault.jpg` : OG_DEFAULT,
-    title: withSite(clip(title, 90)), description: desc,
+    title: withSite(info.all.some(x => x !== l && clip(fullTitle(x), 90) === clip(title, 90)) ? title : clip(title, 90)), description: desc,   // long titles clipped, unless that makes two alike
     jsonld: [c.ld, { "@context": "https://schema.org", ...ld, name: title, description: desc, inLanguage: "ar",
       ...(l.date ? (l.kind === "video" ? { uploadDate: when } : l.pd ? { datePublished: when } : { dateCreated: when }) : {}), ...(l.duration ? { duration: isoDur(l.duration) } : {}),
       author: { "@type": "Person", name: FULL_NAME, url: SITE + (state.bio ? href.about() : "/") }, isPartOf: { "@type": "CreativeWorkSeries", name: s.title, url: SITE + href.series(s.id) } }],

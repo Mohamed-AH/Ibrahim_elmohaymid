@@ -1,8 +1,8 @@
 # موقع فضيلة الشيخ الدكتور إبراهيم بن صالح المحيميد
 
-An Arabic (right-to-left) static website that organises the lessons, lectures and talks of الشيخ د. إبراهيم بن صالح المحيميد حفظه الله into an audio archive. It is a fork of [yahyaaljabri](https://github.com/Mohamed-AH/yahyaaljabri): same engine, design system, hosting and tests; different content and colours (Madinah green and African sand).
+An Arabic (right-to-left) static website that organises the lessons, lectures and talks of الشيخ د. إبراهيم بن صالح المحيميد حفظه الله into an audio archive. It is a fork of [yahyaaljabri](https://github.com/Mohamed-AH/yahyaaljabri): same engine, design system, hosting and tests; different content and its own look («Riwaq»: arches, indigo and terracotta).
 
-The material comes from three Telegram channels: [t.me/mohaymid](https://t.me/mohaymid) (official), [t.me/alnfjeizpzofcj](https://t.me/alnfjeizpzofcj) and [t.me/Ibrahim_elmohaymid_cours](https://t.me/Ibrahim_elmohaymid_cours) (recordings), plus a [YouTube channel](https://www.youtube.com/channel/UCfrMyVMyuIGMiGBzs98rYRw). Today the site holds 1,114 lessons in 30 series. **Preview stage:** the audio is not hosted yet (lesson pages link to the Telegram post) and search engines are asked to stay away.
+The material comes from three Telegram channels: [t.me/mohaymid](https://t.me/mohaymid) (official), [t.me/alnfjeizpzofcj](https://t.me/alnfjeizpzofcj) and [t.me/Ibrahim_elmohaymid_cours](https://t.me/Ibrahim_elmohaymid_cours) (recordings), plus a [YouTube channel](https://www.youtube.com/channel/UCfrMyVMyuIGMiGBzs98rYRw). Today the site holds 1,095 lessons in 48 series, all playing from our own audio storage. **Preview stage:** search engines are asked to stay away until the Sheikh approves (`PUBLIC=1` opens it).
 
 ## Deploy the preview (Cloudflare, once)
 
@@ -44,7 +44,7 @@ MEDIA_JSON=tests/fixtures/media.json node scripts/build.mjs && node tests/player
 ## Still to do
 
 - The Sheikh's opinion on the preview; then «الموقع الرسمي», a domain, `PUBLIC=1` in the build.
-- R2 bucket + `tools/fetch_audio.py` so lessons play on the site (docs/audio-hosting.md), then the daily Telegram sync (`.github/workflows-parked/telegram-sync.yml`, docs/telegram-sync.md).
+- The daily Telegram sync (`.github/workflows-parked/telegram-sync.yml`, docs/telegram-sync.md).
 - YouTube import: add the secret `YOUTUBE_API_KEY`, move `youtube-sync.yml` back to `.github/workflows/`.
 - Export of the private «التفسير الموضوعي» group; review of the series names and the 130 left-out recordings with the team.
 - Bio (`site/data/bio.json`), lesson schedule (`SCHEDULE` in `site/js/core.js`).
