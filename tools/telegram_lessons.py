@@ -234,6 +234,25 @@ def lesson_no(s):
 
 MG_GENERIC = 'مجلس من دروس مركز المهاجرين والأنصار بمدغشقر'
 
+# Lessons the Sheikh gave in Africa or to its students (owner 2026-12-20: «his africa lessons as a separate section»): the post
+# names the place, the centre or the translation. (place, pattern) — first match wins; the place names the lesson's series in
+# the «دروس أفريقيا» section (tools/import_telegram.py). «الجزائري», «الموريتاني» (a person's name) do not count.
+AFRICA = [
+    ('مدغشقر',   r'مدغشقر|ماجنكا|مهاجنقا|المال[يا]شية|الملغاشية|المهاجرين\s*و\s*ال[أا]نصار'),
+    ('السنغال',  r'السي?نيغال|السنغال|دكار|داكار|الولوفي'),
+    ('موريتانيا', r'موريتانيا|[أا]?نواكشوط|شنقيط'),
+    ('غينيا',    r'غيني|كو?ناكري|بيساو'),
+    ('الجزائر',  r'الجزائر(?!ي)'),
+    ('أفريقيا',  r'[أإا]فريقيا|[أإا]فارقة|السودان|إثيوبيا|اثيوبيا|ملاوي|مالاوي|كينيا|تنزانيا|نيجيريا|النيجر\b|تشاد|الكاميرون|ساحل العاج|'
+                 r'بوركينا|توغو|غانا|جزر القمر|الصومال|جيبوتي|[أا]وغندا|الكونغو|الغابون|موزمبيق|باماكو|Madagas|S[ée]n[ée]gal|Afrique'),
+]
+AFRICA_RE = [(place, re.compile(p)) for place, p in AFRICA]
+
+
+def africa_place(text):
+    """The African country a post places its lesson in ('أفريقيا' when it names only the continent), else ''."""
+    return next((place for place, rx in AFRICA_RE if rx.search(text)), '')
+
 
 def tag_title(tag):
     """A Madagascar lesson's audio title tag when it names the lesson («المجلس الخامس تفسير سوره البقرة»), lightly tidied;
@@ -418,6 +437,7 @@ def merge_same_title(lessons):
             a, b = (o, l) if (o['kind'] == 'audio_file', o['duration_exact']) >= (l['kind'] == 'audio_file', l['duration_exact']) else (l, o)
             a['posts'] = a['posts'] + b['posts']
             a['alt_copy'] = b['id']
+            a['africa'] = a.get('africa') or b.get('africa', '')
             if a is l:
                 out[out.index(o)] = l; seen[k] = l
             continue
@@ -445,7 +465,7 @@ def merge_video_copies(lessons):
                       and abs(k['duration_min'] - l['duration_min']) * 60 <= (5 if k['kind'] == 'video_file' else 15)
                       and same_subject(k, l)), None)
         if o:
-            o['posts'] = o['posts'] + l['posts']; o.setdefault('alt_copy', l['id'])
+            o['posts'] = o['posts'] + l['posts']; o.setdefault('alt_copy', l['id']); o['africa'] = o.get('africa') or l.get('africa', '')
             if not o['title'] and l['title']:
                 o['title'], o['title_source'] = l['title'], l['title_source']
                 o['flags'] = [f for f in o['flags'] if f != 'no title']
@@ -497,6 +517,7 @@ def merge_copies(lessons):
         if twin:
             twin['posts'] += [p for p in l['posts'] if p not in twin['posts']]
             twin.setdefault('copies', []).append(l['id'])
+            twin['africa'] = twin.get('africa') or l.get('africa', '')
             if not twin.get('duration_min') and l.get('duration_min'):
                 twin['duration_min'], twin['duration_exact'] = l['duration_min'], l['duration_exact']
             if l.get('index') and not twin.get('index'):
@@ -714,6 +735,7 @@ def main():
             'have_file': not str(main_post.get('file', '')).startswith('('),
             'flags': flags,
             'caption': caps[0][:300] if caps else (good_ann[1][:300] if good_ann else ''),
+            'africa': africa_place(blob + ' ' + clean(tag)),
         })
     lessons = merge_video_copies(merge_same_title(lessons))
     apply_indexes(lessons)

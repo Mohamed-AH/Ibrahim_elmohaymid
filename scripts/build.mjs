@@ -84,7 +84,8 @@ write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 // Preview stage (until the Sheikh approves the site and it has its own domain): ask search engines to stay away. PUBLIC=1 opens it.
 write("robots.txt", process.env.PUBLIC ? `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n` : "User-agent: *\nDisallow: /\n");
 const flat = SECTIONS.filter(s => s.id !== "books" && isFlat(s.id) && DB.series.some(x => x.sec === s.id));
-const moved = { misc: "lectures" };   // series merged into another (old links keep working)
+const moved = { misc: "lectures",   // series merged into another (old links keep working)
+  "durar-bahiyya": "af-durar-bahiyya", "qawaid-4": "af-qawaid-4" };   // books taught in Africa, moved to «دروس أفريقيا» (2026-12-20)
 /* a lesson hidden as a copy of another ("same_as" in data/telegram_overrides.json) sends its old link to the one kept */
 const copies = Object.entries((() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "data/telegram_overrides.json"), "utf8")); } catch { return {}; } })())
   .filter(([a, o]) => o && o.publish === false && typeof o.same_as === "string" && !byId[a] && byId[o.same_as]).map(([a, o]) => `${href.lesson(a)} ${href.lesson(o.same_as)} 301`);
