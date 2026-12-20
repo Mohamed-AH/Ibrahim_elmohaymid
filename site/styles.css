@@ -658,3 +658,51 @@ body{line-height:1.85}
   .band-hero .stats li{padding:0 14px}
   .art-t{font-size:17px}
 }
+
+/* ───────── Books and articles (2026-12-20): data/writings.json -> /books/, /articles/, /article/<id>/ ───────── */
+/* book covers: the same arched doorway as the series covers, in the cover palette, with the mark at the keystone */
+.book{border-radius:18px;box-shadow:var(--shadow);animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
+.book .cover{margin:16px 16px 0;aspect-ratio:4/5;border-radius:999px 999px 14px 14px;background-color:#1e2d5c;background-color:var(--c);background-image:var(--pattern-w);background-size:34px;
+  flex-direction:column;gap:6px;padding:52px 18px 20px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.14)}
+.book .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.32))}
+.cover-s{position:absolute;top:18px;right:50%;margin-right:-13px;width:26px;height:26px;color:var(--brass);z-index:1}
+.book .cover-t{position:relative;z-index:1;font-family:var(--kufi);font-size:19px;line-height:1.55}
+.cover-n{position:relative;z-index:1;color:#fff;font-size:13px;opacity:.88}
+.book-b .btns{gap:8px}
+.book-b .btn small{font-size:12px;opacity:.8;margin-inline-start:2px}
+.book-b .btns.many{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.book-b .btns.many .btn{justify-content:center;padding:4px 8px;font-size:13.5px}
+.book-b .btns.many .btn small{display:none}
+.bk-group{margin-bottom:14px}
+.bk-note{display:flex;gap:8px;align-items:flex-start;margin:-6px 0 16px;color:var(--mute);font-size:15px}
+.bk-note .ic{flex:none;margin-top:5px;color:var(--link)}
+/* a link card between the two pages */
+.wr-link{display:flex;align-items:center;gap:14px;margin:6px 0 26px;padding:14px 20px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);transition:border-color .2s}
+.wr-link:hover{border-color:var(--brass)}
+.wr-link>.ic:first-child{color:var(--link);flex:none}
+.wr-link span{display:flex;flex-direction:column;flex:1;min-width:0}
+.wr-link strong{font-family:var(--kufi);font-weight:700;font-size:17px}
+.wr-link small{color:var(--mute);font-size:14px}
+.acards+.wr-link{margin-top:30px}
+/* article cards */
+.acards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.acard{display:flex;flex-direction:column;gap:8px;padding:20px 22px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);border-top:3px solid var(--brass);
+  transition:transform .25s,border-color .25s;animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
+.acard:hover{transform:translateY(-2px);border-color:var(--brass)}
+.acard h3,.acard h2{font-size:18px;line-height:1.6}
+.acard p{color:var(--mute);font-size:15.5px;line-height:1.85;margin:0}
+.acard .d{margin-top:auto;display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-size:13.5px}
+/* the reading page */
+.essay{max-width:740px;margin:0 auto}
+.essay-body p{font-size:19px;line-height:2.15;margin:0 0 14px}
+.essay-src{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--line);color:var(--mute);font-size:15px}
+.essay-tools{margin:20px 0 0;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:space-between}
+.essay-share,.essay-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.essay-share>span{font-family:var(--kufi);color:var(--mute)}
+.essay-share .sh{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;padding:0}
+.essay-share .sh .ic{position:absolute;top:50%;left:50%;margin:-10px 0 0 -10px}
+.essay-share .sh:hover{border-color:var(--brass);color:var(--link)}
+.essay-more{max-width:none;margin-top:44px}
+@media (max-width:640px){.essay-body p{font-size:17.5px;line-height:2.05}.acards{grid-template-columns:1fr}.book .cover{margin:10px 10px 0;padding:40px 10px 14px}.book .cover-t{font-size:15px}}
+@media print{.top,.bottom,.dock,.foot,.crumb,.essay-tools,.essay-more,.scrim,.drawer{display:none!important}.band{background:none!important;color:#000}.essay{max-width:none}body{background:#fff;color:#000}}
+@media (prefers-reduced-motion:reduce){.book,.acard{animation:none}}

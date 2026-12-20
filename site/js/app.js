@@ -97,6 +97,18 @@ function wire(p, byNavigation) {
   else if (w.t === "series") wireSeries(w.id);
   else if (w.t === "search") wireSearch();
   else if (w.t === "lesson") wireLesson(w, byNavigation);
+  else if (w.t === "article") wireArticle();
+}
+
+// An article page: the phone's own share sheet (when there is one), copy the link, print. No third-party script.
+function wireArticle() {
+  const msg = app.querySelector("#essay-msg"), sh = app.querySelector("[data-share]"), url = location.origin + location.pathname;
+  if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => navigator.share({ title: sh.dataset.title, url }).catch(() => {})); }
+  app.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+  app.querySelector("[data-copy]")?.addEventListener("click", () => {
+    const done = ok => { if (msg) { msg.textContent = ok ? "تم نسخ الرابط" : url; if (ok) setTimeout(() => { msg.textContent = ""; }, 2500); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); else done(false);
+  });
 }
 
 function wireHome() {
@@ -409,9 +421,10 @@ paintTheme();
 /* ───────── Boot ───────── */
 const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 const hasBio = !!document.querySelector('a[href="/about/"]');   // the build links /about/ only when data/bio.json exists: no 404 request while the bio is dormant
-Promise.all([getJSON("/catalogue.json"), getJSON("/data/library.json"), hasBio ? getJSON("/data/bio.json") : null, getJSON("/data/announcements.json")]).then(([cat, lib, bio, ann]) => {
+const hasArticles = !!document.querySelector('a[href="/articles/"]');   // the same for the articles (the footer links them when there are any)
+Promise.all([getJSON("/catalogue.json"), getJSON("/data/library.json"), hasBio ? getJSON("/data/bio.json") : null, getJSON("/data/announcements.json"), hasArticles ? getJSON("/data/articles.json") : null]).then(([cat, lib, bio, ann, articles]) => {
   if (!cat) throw new Error("no catalogue");
-  init(cat, lib || {}, bio);
+  init(cat, lib || {}, bio, null, articles);
   setAnnouncements(ann);
   const legacy = () => { if (location.hash.startsWith("#/")) { history.replaceState(null, "", hashToPath(location.hash)); return true; } return false; };   // old shared links (#/watch/ID …)
   legacy();

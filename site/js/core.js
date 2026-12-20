@@ -45,7 +45,7 @@ export const SECTIONS = [
   { id: "khutab",   title: "الخطب",            icon: "scroll-text",  desc: "خطب الجمعة والمناسبات." },
   { id: "lectures", title: "المحاضرات",        icon: "mic-vocal",    desc: "محاضرات وكلمات وفوائد وتوجيهات، والدورات العلمية." },
   { id: "duroos",   title: "الدروس المرئية",   icon: "video",        desc: "الدروس المرئية من قناة الشيخ على يوتيوب." },
-  { id: "books",    title: "الكتب",            icon: "book-open",    desc: "مؤلفات الشيخ للقراءة والتحميل." },
+  { id: "books",    title: "الكتب",            icon: "book-open",    desc: "مؤلفات الشيخ ورسائله وتفريغات دروسه، للقراءة والتحميل." },
 ];
 const UNIT = {};   // numbered-lesson label per series
 /* a series' own description on its page (else its section's) */
@@ -61,7 +61,7 @@ export const COVER_PALETTE = ["#1e2d5c", "#a63f17", "#1f6b4a", "#7a4a12", "#3b2a
 export const PAGE = 60;
 
 /* ───────── Data (filled by init) ─────────  lookup tables have no prototype: "__proto__" is not an id */
-export const state = { DB: null, bio: null, ann: [] };
+export const state = { DB: null, bio: null, ann: [], articles: [] };
 export const byId = Object.create(null), seriesById = Object.create(null), secById = Object.create(null);
 
 /* Make our own R2 copy (tools/mirror_media.py -> data/media.json) the primary link and keep the original as src_alt / url_alt.
@@ -83,13 +83,13 @@ export function applyMedia(lib = {}, media = null) {
 /* Library files that add to library.json (lessons imported from other sources, e.g. data/makkah.json). */
 export const mergeLibraries = (...libs) => libs.filter(Boolean).reduce((a, b) => ({ ...a, ...b, series: [...(a.series || []), ...(b.series || [])], lessons: [...(a.lessons || []), ...(b.lessons || [])], books: [...(a.books || []), ...(b.books || [])] }), {});
 
-export function init(cat, lib = {}, bio = null, media = null) {
+export function init(cat, lib = {}, bio = null, media = null, articles = null) {
   lib = applyMedia(lib, media);
   SECTIONS.forEach(s => secById[s.id] = s);
   const DB = {
     series: [...cat.series, ...(lib.series || [])].map(s => ({ ...s, sec: s.sec || "duroos", unit: s.unit || UNIT[s.id], description: s.description || SERIES_DESC[s.id] })),
     lessons: [...cat.lessons, ...(lib.lessons || [])].map((l, o) => ({ ...l, kind: l.kind || "video", date: l.date || "", duration: l.duration || 0, o })),
-    books: lib.books || [], updated: cat.updated,
+    books: lib.books || [], bookGroups: Array.isArray(lib.bookGroups) ? lib.bookGroups : [], updated: cat.updated,
   };
   DB.series.forEach(s => seriesById[s.id] = s);
   DB.lessons = DB.lessons.filter(l => seriesById[l.series]).sort((a, b) => b.date.localeCompare(a.date) || a.o - b.o);   // dated newest-first, undated last
@@ -119,6 +119,7 @@ export function init(cat, lib = {}, bio = null, media = null) {
   });
   DB.series = DB.series.filter(s => s.count > 0);
   state.DB = DB;
+  state.articles = cleanArticles(articles); for (const k of Object.keys(articleById)) delete articleById[k]; state.articles.forEach(a => articleById[a.id] = a);   // the Sheikh's articles (data/articles.json)
   state.bio = bio && typeof bio === "object" && (bio.summary || (Array.isArray(bio.sections) && bio.sections.length)) ? bio : null;   // optional: supplied by the Sheikh's team
   return DB;
 }
@@ -142,6 +143,7 @@ export const NOUNS = {
   lesson: ["درس واحد", "درسان", "دروس", "درسًا", "درس"], series: ["سلسلة واحدة", "سلسلتان", "سلاسل", "سلسلة", "سلسلة"],
   result: ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"], hour: ["ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة"],
   item: ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"], book: ["كتاب واحد", "كتابان", "كتب", "كتابًا", "كتاب"],
+  article: ["مقال واحد", "مقالان", "مقالات", "مقالًا", "مقال"], file: ["ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف"],
 };
 export const counted = (n, noun) => {
   const [one, two, few, many, sing] = NOUNS[noun], r = n % 100;
@@ -209,7 +211,7 @@ export const isFlat = secId => seriesIn(secId).length === 1;   // a section with
 
 /* ───────── URLs (real paths, root-relative) ───────── */
 export const href = {
-  schedule: () => "/schedule/", home: () => "/", library: () => "/library/", books: () => "/books/", about: () => "/about/", announcements: () => "/announcements/", documents: () => "/tazkiyat/", contact: () => "/contact/",
+  schedule: () => "/schedule/", home: () => "/", library: () => "/library/", books: () => "/books/", articles: () => "/articles/", article: id => `/article/${encodeURIComponent(id)}/`, about: () => "/about/", announcements: () => "/announcements/", documents: () => "/tazkiyat/", contact: () => "/contact/",
   series: id => `/series/${encodeURIComponent(id)}/`,
   lesson: id => `/lesson/${encodeURIComponent(id)}/`,
   search: (qs = "") => "/search/" + qs,
@@ -220,6 +222,27 @@ export { seriesIn };
 /* The weekly lesson schedule (from the team's «جدول…» poster, when there is one). day: 0 = Saturday … 6 = Friday, -1 = daily;
    series: the series on the site; match: picks one mosque's lessons inside a shared series. Empty: no schedule page. */
 export const SCHEDULE = { title: "", year: "", from: "", items: [] };
+
+/* ───────── The Sheikh's articles ─────────  data/articles.json (tools/import_writings.py, from his signed posts in the official channel)
+   -> { articles: [{ id, title, body, date, tg?, source? }] }, newest first. Everything is whitelisted and length-capped; the body is
+   plain text, one line = one paragraph (parseBody). Nothing here is HTML. */
+export const articleById = Object.create(null);
+const CLIP = (v, n) => String(v ?? "").normalize("NFC").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+  .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+export function cleanArticles(raw) {
+  const given = raw && typeof raw === "object" && Array.isArray(raw.articles) ? raw.articles : [], seen = new Set(), out = [];
+  for (const x of given) {
+    if (!x || typeof x !== "object" || !/^[a-z0-9][a-z0-9-]{1,59}$/.test(String(x.id)) || seen.has(x.id)) continue;
+    const title = CLIP(x.title, 200).replace(/\n/g, " "), body = CLIP(x.body, 20000);
+    if (!title || !body) continue;
+    seen.add(x.id);
+    const source = CLIP(x.source, 300).replace(/\n/g, " "), tg = /^https:\/\/t\.me\/[A-Za-z0-9_]{4,32}\/\d+$/.test(String(x.tg)) ? String(x.tg) : "";
+    out.push({ id: x.id, title, body, ...(/^\d{4}-\d\d-\d\d$/.test(String(x.date)) ? { date: String(x.date) } : {}), ...(source ? { source } : {}), ...(tg ? { tg } : {}) });
+  }
+  return out;
+}
+/* body text -> paragraphs (blank lines ignored) */
+export const parseBody = text => String(text ?? "").split("\n").map(l => l.trim()).filter(Boolean);
 
 /* Scholars' recommendations and written advice (files in site/docs/), when the team supplies them. Empty: no page. */
 export const DOCS = { tazkiyat: [], wasaya: [] };
