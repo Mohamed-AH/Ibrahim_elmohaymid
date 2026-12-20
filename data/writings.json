@@ -1,0 +1,515 @@
+{
+ "_about": "The Sheikh's books, articles and transcripts, chosen by hand from his official Telegram channel (t.me/mohaymid). tools/import_writings.py reads this file and the channel export (data/telegram/mohaymid.jsonl) and writes site/data/books.json + site/data/articles.json. Books are PDFs (hosted with tools/fetch_docs.py; only hosted ones are published); articles are the text of the post itself. Only posts that name the Sheikh as author (or as the speaker of a transcript) belong here; see docs/writings.md.",
+ "groups": [
+  {
+   "id": "author",
+   "title": "مؤلفات الشيخ"
+  },
+  {
+   "id": "articles",
+   "title": "مقالات الشيخ"
+  },
+  {
+   "id": "sharh",
+   "title": "شروح وتعليقات"
+  },
+  {
+   "id": "tafrigh",
+   "title": "تفريغات الدروس والمحاضرات",
+   "note": "من تقييد طلاب الشيخ وطالباته، ولم يراجعها الشيخ؛ فمن وجد فيها خطأ فلا ينسبه إلى الشيخ."
+  }
+ ],
+ "books": [
+  {
+   "id": "khawarij-asr",
+   "group": "author",
+   "title": "القصة الكاملة لخوارج عصرنا",
+   "desc": "استقراء لأكثر من ألفي كتاب ورسالة ومقال لمنظري خوارج العصر.",
+   "files": [
+    {
+     "tg": "mohaymid/9388"
+    }
+   ]
+  },
+  {
+   "id": "usul-khawarij",
+   "group": "author",
+   "title": "أصول وصفات وأفعال الخوارج المتقدمين وموازنتها بأصول الجماعات الخارجية المعاصرة",
+   "desc": "جماعة الإخوان المسلمين، تنظيم القاعدة، تنظيم داعش.",
+   "files": [
+    {
+     "tg": "mohaymid/7883"
+    }
+   ]
+  },
+  {
+   "id": "tuhfat-al-muwahhidin",
+   "group": "author",
+   "title": "تحفة الموحدين بإسقاط شبهة وجوب إقامة دولة الخلافة عند الخوارج المعاصرين",
+   "desc": "رسالة.",
+   "files": [
+    {
+     "tg": "mohaymid/6399"
+    }
+   ]
+  },
+  {
+   "id": "inkar-alani",
+   "group": "articles",
+   "title": "الإنكار العلني على الحكام والأمراء بين الجواز والمنع",
+   "files": [
+    {
+     "tg": "mohaymid/542"
+    }
+   ]
+  },
+  {
+   "id": "ya-shabab-al-islam",
+   "group": "articles",
+   "title": "يا شباب الإسلام إني لكم من الناصحين، لا تموتوا ميتة الجاهلية",
+   "files": [
+    {
+     "tg": "mohaymid/3084"
+    }
+   ]
+  },
+  {
+   "id": "khal-al-bayat",
+   "group": "articles",
+   "title": "التعليق على مقالتي السابقة بخصوص خلع البيعات",
+   "files": [
+    {
+     "tg": "mohaymid/3154"
+    }
+   ]
+  },
+  {
+   "id": "sharh-usul-sitta",
+   "group": "sharh",
+   "title": "شرح الأصول الستة",
+   "files": [
+    {
+     "tg": "mohaymid/3785"
+    }
+   ]
+  },
+  {
+   "id": "wajibuna",
+   "group": "sharh",
+   "title": "تعليق على متن «واجبنا نحو ما أمرنا الله به»",
+   "files": [
+    {
+     "tg": "mohaymid/5526"
+    }
+   ]
+  },
+  {
+   "id": "tisa-usul-bida",
+   "group": "sharh",
+   "title": "تسعة أصول عظيمة في فهم البدعة وضابطها وكيفية الرد عليها",
+   "files": [
+    {
+     "tg": "mohaymid/15899",
+     "label": "بالعربية"
+    },
+    {
+     "tg": "mohaymid/16736",
+     "label": "English",
+     "lang": "en"
+    }
+   ],
+   "note": "الترجمة الإنجليزية لم يراجعها الشيخ."
+  },
+  {
+   "id": "qawaid-dua",
+   "group": "sharh",
+   "title": "قواعد في الدعاء",
+   "desc": "تفريغ كلمة.",
+   "note": "راجع الشيخ هذا التفريغ، وما خالف فيه الصوتيةَ فالمعتمد ما في التفريغ.",
+   "files": [
+    {
+     "tg": "mohaymid/13505"
+    }
+   ]
+  },
+  {
+   "id": "tafsir-mawdui",
+   "group": "tafrigh",
+   "title": "الفوائد المفرغة من مجالس التفسير الموضوعي لآيات الذكر الحكيم",
+   "files": [
+    {
+     "tg": "mohaymid/7806",
+     "label": "المجلس ٣١"
+    },
+    {
+     "tg": "mohaymid/7879",
+     "label": "المجلس ٣٢"
+    },
+    {
+     "tg": "mohaymid/8014",
+     "label": "المجلس ٣٣"
+    },
+    {
+     "tg": "mohaymid/8050",
+     "label": "المجلس ٣٤"
+    },
+    {
+     "tg": "mohaymid/8095",
+     "label": "المجلس ٣٥"
+    },
+    {
+     "tg": "mohaymid/8415",
+     "label": "المجلس ٣٩"
+    },
+    {
+     "tg": "mohaymid/8504",
+     "label": "المجلس ٤٠"
+    },
+    {
+     "tg": "mohaymid/8525",
+     "label": "المجلس ٤١"
+    },
+    {
+     "tg": "mohaymid/8576",
+     "label": "المجلس ٤٢"
+    },
+    {
+     "tg": "mohaymid/8620",
+     "label": "المجلس ٤٣"
+    },
+    {
+     "tg": "mohaymid/8959",
+     "label": "المجلس ٤٤"
+    },
+    {
+     "tg": "mohaymid/10945",
+     "label": "المجلس ٤٧"
+    },
+    {
+     "tg": "mohaymid/11083",
+     "label": "المجلس ٤٩"
+    },
+    {
+     "tg": "mohaymid/11166",
+     "label": "المجلس ٥٠"
+    },
+    {
+     "tg": "mohaymid/11235",
+     "label": "المجلس ٥٢"
+    },
+    {
+     "tg": "mohaymid/11379",
+     "label": "المجلس ٥٣"
+    },
+    {
+     "tg": "mohaymid/11519",
+     "label": "المجلس ٥٤"
+    },
+    {
+     "tg": "mohaymid/11591",
+     "label": "المجلس ٥٥"
+    },
+    {
+     "tg": "mohaymid/11686",
+     "label": "المجلس ٥٦"
+    },
+    {
+     "tg": "mohaymid/11848",
+     "label": "المجلس ٥٧"
+    },
+    {
+     "tg": "mohaymid/11934",
+     "label": "المجلس ٥٨"
+    },
+    {
+     "tg": "mohaymid/12016",
+     "label": "المجلس ٥٩"
+    },
+    {
+     "tg": "mohaymid/12097",
+     "label": "المجلس ٦٠"
+    },
+    {
+     "tg": "mohaymid/12257",
+     "label": "المجلس ٦١"
+    },
+    {
+     "tg": "mohaymid/12299",
+     "label": "المجلس ٦٢"
+    },
+    {
+     "tg": "mohaymid/12746",
+     "label": "المجلس ٦٤"
+    },
+    {
+     "tg": "mohaymid/13701",
+     "label": "المجلس ٦٥"
+    },
+    {
+     "tg": "mohaymid/15199",
+     "label": "المجلس ٦٦"
+    },
+    {
+     "tg": "mohaymid/15275",
+     "label": "المجلس ٦٧"
+    }
+   ]
+  },
+  {
+   "id": "majalis-ramadan",
+   "group": "tafrigh",
+   "title": "القراءة والتعليق على مجالس شهر رمضان",
+   "files": [
+    {
+     "tg": "mohaymid/12953",
+     "label": "المجلس الأول"
+    },
+    {
+     "tg": "mohaymid/12957",
+     "label": "المجلس الثاني"
+    },
+    {
+     "tg": "mohaymid/13132",
+     "label": "المجلس الثالث"
+    },
+    {
+     "tg": "mohaymid/13136",
+     "label": "المجلس الرابع"
+    },
+    {
+     "tg": "mohaymid/13140",
+     "label": "المجلس الخامس"
+    }
+   ]
+  },
+  {
+   "id": "wahy-bukhari",
+   "group": "tafrigh",
+   "title": "التعليق على أحاديث كتاب الوحي من مختصر صحيح البخاري",
+   "files": [
+    {
+     "tg": "mohaymid/17987"
+    }
+   ]
+  },
+  {
+   "id": "kitab-al-ilm",
+   "group": "tafrigh",
+   "title": "رؤوس أقلام من فوائد المجلس الأول في التعليق على كتاب العلم من صحيح البخاري",
+   "files": [
+    {
+     "tg": "mohaymid/12600"
+    }
+   ]
+  },
+  {
+   "id": "khawarij-asr-liqa-1",
+   "group": "tafrigh",
+   "title": "التعليق على «القصة الكاملة لخوارج عصرنا»: المحاضرة الأولى",
+   "files": [
+    {
+     "tg": "mohaymid/8097"
+    }
+   ]
+  },
+  {
+   "id": "usul-al-sunnah",
+   "group": "tafrigh",
+   "title": "أصول السنة وأهمية رسالة الإمام أحمد وصحة ثبوتها له وأهمية تعلم العقيدة",
+   "files": [
+    {
+     "tg": "mohaymid/7988"
+    }
+   ]
+  },
+  {
+   "id": "aqidat-al-sufyanayn",
+   "group": "tafrigh",
+   "title": "الفوائد من التعليق على شرح عقيدة السفيانين",
+   "files": [
+    {
+     "tg": "mohaymid/8248"
+    }
+   ]
+  },
+  {
+   "id": "sira-makkiyya",
+   "group": "tafrigh",
+   "title": "الفوائد من مجالس السيرة النبوية: المرحلة المكية",
+   "files": [
+    {
+     "tg": "mohaymid/8259"
+    }
+   ]
+  },
+  {
+   "id": "hudhud",
+   "group": "tafrigh",
+   "title": "الفوائد العقدية والإيمانية والوعظية من قصة سليمان عليه السلام مع الهدهد",
+   "files": [
+    {
+     "tg": "mohaymid/8063",
+     "label": "الجزء الأول"
+    },
+    {
+     "tg": "mohaymid/8185",
+     "label": "الجزء الثاني"
+    }
+   ]
+  },
+  {
+   "id": "mawaqif-sahabiyat",
+   "group": "tafrigh",
+   "title": "مواقف مشرفة للصحابيات",
+   "desc": "تفريغ محاضرة.",
+   "files": [
+    {
+     "tg": "mohaymid/7649"
+    }
+   ]
+  },
+  {
+   "id": "shaban",
+   "group": "tafrigh",
+   "title": "وقفات مع شهر شعبان",
+   "desc": "تفريغ كلمة.",
+   "files": [
+    {
+     "tg": "mohaymid/8891"
+    }
+   ]
+  },
+  {
+   "id": "ramadan-ahadith",
+   "group": "tafrigh",
+   "title": "فوائد إيمانية من أحاديث شهر رمضان",
+   "files": [
+    {
+     "tg": "mohaymid/9074"
+    }
+   ]
+  },
+  {
+   "id": "mustajaddat",
+   "group": "tafrigh",
+   "title": "فقه التعامل مع المستجدات العصرية",
+   "desc": "تفريغ محاضرة.",
+   "files": [
+    {
+     "tg": "mohaymid/10971"
+    }
+   ]
+  },
+  {
+   "id": "adhkar",
+   "group": "tafrigh",
+   "title": "فوائد عقدية وإيمانية من أذكار الصباح والمساء",
+   "desc": "تفريغ محاضرة.",
+   "files": [
+    {
+     "tg": "mohaymid/11011"
+    }
+   ]
+  },
+  {
+   "id": "khilaf-shaykhayn",
+   "group": "tafrigh",
+   "title": "فوائد من قصة الخلاف الذي وقع بين الشيخين وانتصار النبي ﷺ لأبي بكر رضي الله عنه",
+   "desc": "تفريغ كلمة.",
+   "files": [
+    {
+     "tg": "mohaymid/12602"
+    }
+   ]
+  },
+  {
+   "id": "hawd",
+   "group": "tafrigh",
+   "title": "وقفات إيمانية مع حديث حوض النبي ﷺ",
+   "desc": "تفريغ كلمة.",
+   "files": [
+    {
+     "tg": "mohaymid/12818"
+    }
+   ]
+  },
+  {
+   "id": "hadiqat-fulan",
+   "group": "tafrigh",
+   "title": "خمس عشرة فائدة من حديث «اسق حديقة فلان»",
+   "desc": "تفريغ كلمة.",
+   "files": [
+    {
+     "tg": "mohaymid/17944"
+    }
+   ]
+  }
+ ],
+ "articles": [
+  {
+   "id": "tuhmat-al-irja",
+   "tg": "mohaymid/5430",
+   "title": "الرد على تهمة الإرجاء التي يقذف بها خوارج عصرنا وقعديتهم علماء السنة"
+  },
+  {
+   "id": "qul-hadhihi-sabili",
+   "tg": "mohaymid/7091",
+   "title": "قيود الدعوة إلى الله في قوله تعالى: «قل هذه سبيلي»"
+  },
+  {
+   "id": "rihla-akhira",
+   "tg": "mohaymid/9590",
+   "title": "واقعة من رحلتي الأخيرة"
+  },
+  {
+   "id": "itam-al-taam",
+   "tg": "mohaymid/9813",
+   "title": "حديث لم يثبت في فضل إطعام الطعام، ومقام الخلة"
+  },
+  {
+   "id": "qadiyaniyya",
+   "tg": "mohaymid/9883",
+   "title": "شبهة سقيمة لفرقة القاديانية يبطلها التاريخ"
+  },
+  {
+   "id": "inhiraf-al-tawhid",
+   "tg": "mohaymid/10084",
+   "title": "سرد تاريخي لبداية الانحراف في توحيد رب العالمين عند هذه الأمة"
+  },
+  {
+   "id": "al-mahdi",
+   "tg": "mohaymid/10212",
+   "title": "ثلاثة أجوبة عن الاشتغال بوقت ظهور المهدي"
+  },
+  {
+   "id": "adiya-mujarraba",
+   "tg": "mohaymid/10394",
+   "title": "تنبيهات في ظاهرة الأدعية الملفقة «المجرَّبة»"
+  },
+  {
+   "id": "arwah-ahl-al-qibla",
+   "tg": "mohaymid/10401",
+   "title": "قاعدة الشرع المستمرة: الحفاظ على أرواح أهل القبلة"
+  },
+  {
+   "id": "ghayat-al-rusul",
+   "tg": "mohaymid/10726",
+   "title": "الغاية التي بعث بها الرسل وثمرتها"
+  },
+  {
+   "id": "tamakuba",
+   "tg": "mohaymid/11195",
+   "title": "قصة الجني تماكوبا"
+  },
+  {
+   "id": "nawadir-al-ilm",
+   "tg": "mohaymid/11240",
+   "title": "من نوادر العلم: رد على طلب المدد من غير الله"
+  },
+  {
+   "id": "al-ashr-al-awakhir",
+   "tg": "mohaymid/13239",
+   "title": "تخصيص عبادات معينة بعدد معين في العشر الأواخر"
+  }
+ ]
+}
