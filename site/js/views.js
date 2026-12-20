@@ -104,7 +104,7 @@ function home() {
     ${hasDocs() ? `${head2("التزكيات والوصايا", more(href.documents(), "عرض الكل"))}<div class="posters strip">${docsHome()}</div>` : ""}
     ${bio ? `<section class="about-teaser" aria-labelledby="ab-h"><h2 id="ab-h">عن الشيخ</h2>${bio.summary ? `<p>${esc(bio.summary)}</p>` : ""}<a class="btn" href="${href.about()}">اقرأ المزيد ${ic("chevron-left", 16)}</a></section>` : ""}
     ${head2("السلاسل", more(href.library(), "كل الأقسام"))}${tiles(top)}
-    ${state.articles.length ? `${head2("من مقالات الشيخ", more(href.articles(), "كل المقالات"))}<div class="acards">${state.articles.slice(0, 3).map(articleCard).join("")}</div>` : ""}
+    ${state.articles.length ? `${head2("من مقالات الشيخ", more(href.articles(), "كل المقالات"))}<div class="acards">${state.articles.slice(0, 3).map((a, i) => articleCard(a, i)).join("")}</div>` : ""}
     ${head2("أحدث الدروس", more(href.search(), "الكل"))}${eps(latest)}`;
   return mkPage({
     nav: "home", path: "/", band: bandHtml, bandCls: "band-hero", html, wire: { t: "home" },
@@ -345,7 +345,7 @@ function articlePage(id) {
     <div class="essay-tools"><div class="essay-share" role="group" aria-label="مشاركة المقال"><span>مشاركة:</span><button type="button" class="sh" data-share hidden aria-label="مشاركة" title="مشاركة" data-title="${esc(a.title)}">${ic("share-2", 20)}</button>${shareTo(a).map(([k, n, h]) => `<a class="sh" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="مشاركة على ${n}" title="${n}">${brand(k, 20)}</a>`).join("")}</div>
       <div class="essay-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} نسخ الرابط</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} طباعة</button><span class="muted" id="essay-msg" role="status"></span></div></div>
   </article>
-  ${others.length ? `<section class="essay-more">${head2("مقالات أخرى", more(href.articles(), "كل المقالات"))}<div class="acards">${others.map(articleCard).join("")}</div></section>` : ""}`;
+  ${others.length ? `<section class="essay-more">${head2("مقالات أخرى", more(href.articles(), "كل المقالات"))}<div class="acards">${others.map((a, i) => articleCard(a, i)).join("")}</div></section>` : ""}`;
   return mkPage({
     nav: "articles", path: href.article(a.id), wire: { t: "article" }, ogType: "article",
     band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("file-text", 34)}</span>`, esc(dg(a.title)), `${NAME_FULL}${a.date ? "، " + fmtDate(a.date) : ""}`),
