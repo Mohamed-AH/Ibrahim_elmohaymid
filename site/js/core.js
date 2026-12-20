@@ -41,7 +41,7 @@ export const SECTIONS = [
   { id: "aqeedah",  title: "العقيدة",          icon: "book-open",    desc: "التعليق على كتب العقيدة: رسائل الإمام محمد بن عبد الوهاب وأصول اعتقاد أهل السنة للالكائي وغيرها، والرد على الخوارج." },
   { id: "fiqh",     title: "الفقه",            icon: "file-text",    desc: "دروس في الفقه وأحكامه." },
   { id: "sira",     title: "السيرة",           icon: "compass",      desc: "دروس السيرة النبوية." },
-  { id: "africa",   title: "دروس أفريقيا",     icon: "globe",        desc: "دروس الشيخ لطلاب العلم في أفريقيا: مركز المهاجرين والأنصار بمدغشقر، ودروس مترجمة إلى الفرنسية." },
+  { id: "africa",   title: "دروس أفريقيا",     icon: "globe",        desc: "دروس الشيخ ومحاضراته في أفريقيا ولطلاب العلم فيها: مركز المهاجرين والأنصار بمدغشقر، والسنغال، وموريتانيا، وغينيا، ودروس مترجمة إلى الفرنسية." },
   { id: "khutab",   title: "الخطب",            icon: "scroll-text",  desc: "خطب الجمعة والمناسبات." },
   { id: "lectures", title: "المحاضرات",        icon: "mic-vocal",    desc: "محاضرات وكلمات وفوائد وتوجيهات، والدورات العلمية." },
   { id: "duroos",   title: "الدروس المرئية",   icon: "video",        desc: "الدروس المرئية من قناة الشيخ على يوتيوب." },
@@ -52,7 +52,9 @@ const UNIT = {};   // numbered-lesson label per series
 const SERIES_DESC = {
   madagascar: "دروس الشيخ لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية.",
   "juz-amma": "مجالس التفسير الموضوعي لجزء عم لطلاب مركز المهاجرين والأنصار بمدغشقر، مع الترجمة إلى اللغة الملغاشية.",
-  fr: "دروس الشيخ مع الترجمة إلى اللغة الفرنسية.",   // «Traduction par le frère Majid Abou Al-Qassim» in each post
+  fr: "دروس الشيخ مع الترجمة إلى اللغة الفرنسية.",
+  "af-lectures": "محاضرات الشيخ وكلماته في أفريقيا ولأهلها: موريتانيا وغينيا والجزائر وغيرها، ومشاهداته في الدعوة إلى التوحيد هناك.",
+  "af-qawaid-4": "التعليق على القواعد الأربع بمسجد الإمام مالك في داكار، مع الترجمة إلى اللغة الولوفية.",   // «Traduction par le frère Majid Abou Al-Qassim» in each post
   "bulugh-es": "مجالس كتاب النكاح من بلوغ المرام، مع الترجمة إلى اللغة الإسبانية.",
 };
 /* Series covers: a fixed colour per series (COVER) or one from the palette by position. All pass AA with white text. */

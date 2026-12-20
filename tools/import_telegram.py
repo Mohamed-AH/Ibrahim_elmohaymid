@@ -50,6 +50,28 @@ def tidy(t):
     return re.sub(r'\s+', ' ', t).strip()
 
 
+# Africa lessons (owner 2026-12-20: «the sheikh needs his africa lessons as a separate section»): a lesson whose post places it in
+# Africa (telegram_lessons.africa_place: Madagascar, Senegal, Mauritania, Guinea …) leaves its book's series for the same book's
+# series in «دروس أفريقيا»: af-<series id>, titled with the place («التعليق على رياض الصالحين بمدغشقر»), or «في أفريقيا» when its
+# lessons come from several countries. Talks and one-off clips go to af-lectures. Override "africa": false keeps a lesson where it is.
+AF_TALKS = {'lectures', 'misc', 'fatawa', 'dawrat'}
+meta['af-lectures'] = ('محاضرات وكلمات في أفريقيا', 'africa')
+af_places = collections.defaultdict(set)
+for l in lessons:
+    o = overrides.get(l['id'], {})
+    sid = o.get('series') or l['series']
+    if l.get('africa') and o.get('africa', True): af_places['af-lectures' if sid in AF_TALKS else 'af-' + sid].add(l['africa'])
+def to_africa(sid):
+    if sid in AF_TALKS: return 'af-lectures'
+    new = 'af-' + sid
+    if new not in meta:
+        ps = af_places[new]
+        where = 'في أفريقيا' if len(ps) != 1 or 'أفريقيا' in ps else 'ب' + next(iter(ps))   # بمدغشقر، بالسنغال
+        base = meta[sid][0]
+        m = re.match(r'^(.*?)\s*(\([^()]*هـ\))$', base)          # «… (١٤٤٧هـ)»: the place goes before the year
+        meta[new] = ((f'{m.group(1)} {where} {m.group(2)}' if m else f'{base} {where}'), 'africa')
+    return new
+
 out_lessons, skipped = [], collections.Counter()
 for l in lessons:
     o = overrides.get(l['id'], {})
@@ -62,6 +84,8 @@ for l in lessons:
         meta[l['series']] = (l['series_title'], meta.get(l['series'].rsplit('-', 1)[0], ('', 'lectures'))[1])
     if l['series'] in meta and l.get('series_title') and l['series_title'] != meta[l['series']][0] and '(' in l['series_title']:
         meta[l['series']] = (l['series_title'], meta[l['series']][1])
+    if l.get('africa') and o.get('africa', True) and l['series'] in meta and meta[l['series']][1] != 'africa':
+        l['series'] = to_africa(l['series'])
     if not publish or l['series'] not in meta:
         skipped['flagged' if l['flags'] else 'excluded'] += 1
         continue
@@ -72,7 +96,7 @@ for l in lessons:
         'src': '',                                   # filled by tools/mirror_media.py once the audio is in R2
         'tg': l['posts'][0], 'hd': hd, 'date': l.get('recorded') or l['date'],   # the recorder's date in the file's tag, else the post's
         'rec': 1 if l.get('recorded') else None,
-        'n': l.get('lesson_number') if l['series'] not in UNNUMBERED else None,   # numbered book series: the series page sorts by it   # numbered book series: the series page can sort by it
+        'n': l.get('lesson_number') if l['series'].removeprefix('af-') not in UNNUMBERED else None,   # numbered book series: the series page sorts by it   # numbered book series: the series page can sort by it
         'duration': int(round(l['duration_min'] * 60)) if l.get('duration_min') and l.get('duration_exact') else 0,
     }.items() if v not in ('', None) or k == 'src'})
 
