@@ -53,7 +53,7 @@ export function row(l, opts = {}) {
     <span class="tt"><span class="t">${esc(mainTitle(l, !opts.noSection))}</span><span class="s">${sub}${pg?.done ? `<span class="mk">${ic("circle-check", 14)} تم الاستماع</span>` : ""}</span></span>
     ${l.duration ? `<span class="d">${dur(l.duration)}</span>` : ""}${pg && !pg.done && pg.p > 0 ? `<span class="pgb" style="--p:${Math.round(Math.min(1, pg.p) * 100)}%" title="استمعت إلى جزء منه"></span>` : ""}</a>`;
 }
-const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
+const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${s.id === "articles" ? href.articles() : href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
 const tile = (s, n) => `<a class="tile" href="${href.section(s)}"><span class="tile-ic">${ic(s.icon, 24)}</span>
     <span class="tile-b"><strong>${s.title}</strong><span>${s.desc}</span></span><span class="tile-n">${fmtNum(n)}</span></a>`;
 /* announcement posters: a strip on the home page, a grid on /announcements/ */
@@ -98,13 +98,13 @@ function home() {
     ${feat}`, "hero");
   const html = `
     <div id="dj-live"></div>
-    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}</nav>
+    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}${state.articles.length ? chip({ id: "articles", title: "مقالات الشيخ", icon: "file-text" }, state.articles.length, vis.length) : ""}</nav>
     ${SCHEDULE.items.length ? `${head2("جدول الدروس الأسبوعي", more(href.schedule(), "الجدول وإعلانه"))}${scheduleTable()}` : ""}
     ${state.ann.length ? `${head2("إعلانات الدروس", more(href.announcements(), "كل الإعلانات"))}<div class="posters strip">${state.ann.slice(0, 6).map((a, i) => poster(a, i)).join("")}</div>` : ""}
     ${hasDocs() ? `${head2("التزكيات والوصايا", more(href.documents(), "عرض الكل"))}<div class="posters strip">${docsHome()}</div>` : ""}
     ${bio ? `<section class="about-teaser" aria-labelledby="ab-h"><h2 id="ab-h">عن الشيخ</h2>${bio.summary ? `<p>${esc(bio.summary)}</p>` : ""}<a class="btn" href="${href.about()}">اقرأ المزيد ${ic("chevron-left", 16)}</a></section>` : ""}
     ${head2("السلاسل", more(href.library(), "كل الأقسام"))}${tiles(top)}
-    ${state.articles.length ? `${head2("من مقالات الشيخ", more(href.articles(), "كل المقالات"))}<div class="acards">${state.articles.slice(0, 3).map(articleCard).join("")}</div>` : ""}
+    ${state.articles.length ? `${head2("من مقالات الشيخ", more(href.articles(), "كل المقالات"))}<div class="acards">${state.articles.slice(0, 3).map((a, i) => articleCard(a, i)).join("")}</div>` : ""}
     ${head2("أحدث الدروس", more(href.search(), "الكل"))}${eps(latest)}`;
   return mkPage({
     nav: "home", path: "/", band: bandHtml, bandCls: "band-hero", html, wire: { t: "home" },
@@ -345,7 +345,7 @@ function articlePage(id) {
     <div class="essay-tools"><div class="essay-share" role="group" aria-label="مشاركة المقال"><span>مشاركة:</span><button type="button" class="sh" data-share hidden aria-label="مشاركة" title="مشاركة" data-title="${esc(a.title)}">${ic("share-2", 20)}</button>${shareTo(a).map(([k, n, h]) => `<a class="sh" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="مشاركة على ${n}" title="${n}">${brand(k, 20)}</a>`).join("")}</div>
       <div class="essay-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} نسخ الرابط</button><button type="button" class="btn sm" data-print>${ic("printer", 15)} طباعة</button><span class="muted" id="essay-msg" role="status"></span></div></div>
   </article>
-  ${others.length ? `<section class="essay-more">${head2("مقالات أخرى", more(href.articles(), "كل المقالات"))}<div class="acards">${others.map(articleCard).join("")}</div></section>` : ""}`;
+  ${others.length ? `<section class="essay-more">${head2("مقالات أخرى", more(href.articles(), "كل المقالات"))}<div class="acards">${others.map((a, i) => articleCard(a, i)).join("")}</div></section>` : ""}`;
   return mkPage({
     nav: "articles", path: href.article(a.id), wire: { t: "article" }, ogType: "article",
     band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("file-text", 34)}</span>`, esc(dg(a.title)), `${NAME_FULL}${a.date ? "، " + fmtDate(a.date) : ""}`),
@@ -560,6 +560,7 @@ export function chromeBottom(nav) {
   const vis = navItems(), extra = ["lectures", "khutab", "books"].map(id => vis.find(s => s.id === id)).filter(Boolean)[0];
   const items = [{ id: "home", t: "الرئيسية", i: "house", h: "/" }, { id: "library", t: "الأقسام", i: "layout-grid", h: href.library() }, { id: "search", t: "بحث", i: "search", h: href.search(), mid: true }];
   if (SCHEDULE.items.length) items.push({ id: "schedule", t: "الجدول", i: "calendar-days", h: href.schedule() });
+  else if (state.articles.length) items.push({ id: "articles", t: "المقالات", i: "file-text", h: href.articles() });
   else if (extra) items.push({ id: extra.id, t: extra.t.replace("الدروس ", ""), i: extra.i, h: extra.h });
   return `${dock()}<nav class="bottom" id="bottom" aria-label="التنقل السريع">${items.map(x => `<a class="bn${x.mid ? " mid" : ""}" href="${x.h}" data-nav="${x.id}"${nav === x.id ? ' aria-current="page"' : ""}><span class="bn-i">${ic(x.i, x.mid ? 24 : 22)}</span><span>${x.t}</span></a>`).join("")}
     <a class="bn" href="#" role="button" data-nav="more" id="bn-more"><span class="bn-i">${ic("menu", 22)}</span><span>المزيد</span></a></nav>`;
