@@ -63,7 +63,7 @@ export const COVER_PALETTE = ["#1e2d5c", "#a63f17", "#1f6b4a", "#7a4a12", "#3b2a
 export const PAGE = 60;
 
 /* ───────── Data (filled by init) ─────────  lookup tables have no prototype: "__proto__" is not an id */
-export const state = { DB: null, bio: null, ann: [], articles: [] };
+export const state = { DB: null, bio: null, ann: [], articles: [], tweets: [] };
 export const byId = Object.create(null), seriesById = Object.create(null), secById = Object.create(null);
 
 /* Make our own R2 copy (tools/mirror_media.py -> data/media.json) the primary link and keep the original as src_alt / url_alt.
@@ -145,7 +145,7 @@ export const NOUNS = {
   lesson: ["درس واحد", "درسان", "دروس", "درسًا", "درس"], series: ["سلسلة واحدة", "سلسلتان", "سلاسل", "سلسلة", "سلسلة"],
   result: ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"], hour: ["ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة"],
   item: ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"], book: ["كتاب واحد", "كتابان", "كتب", "كتابًا", "كتاب"],
-  article: ["مقال واحد", "مقالان", "مقالات", "مقالًا", "مقال"], file: ["ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف"],
+  article: ["مقال واحد", "مقالان", "مقالات", "مقالًا", "مقال"], tweet: ["تغريدة واحدة", "تغريدتان", "تغريدات", "تغريدة", "تغريدة"], file: ["ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف"],
 };
 export const counted = (n, noun) => {
   const [one, two, few, many, sing] = NOUNS[noun], r = n % 100;
@@ -213,7 +213,7 @@ export const isFlat = secId => seriesIn(secId).length === 1;   // a section with
 
 /* ───────── URLs (real paths, root-relative) ───────── */
 export const href = {
-  schedule: () => "/schedule/", home: () => "/", library: () => "/library/", books: () => "/books/", articles: () => "/articles/", article: id => `/article/${encodeURIComponent(id)}/`, about: () => "/about/", announcements: () => "/announcements/", documents: () => "/tazkiyat/", contact: () => "/contact/",
+  schedule: () => "/schedule/", home: () => "/", library: () => "/library/", books: () => "/books/", articles: () => "/articles/", article: id => `/article/${encodeURIComponent(id)}/`, tweets: () => "/tweets/", tweet: id => `/tweet/${encodeURIComponent(id)}/`, about: () => "/about/", announcements: () => "/announcements/", documents: () => "/tazkiyat/", contact: () => "/contact/",
   series: id => `/series/${encodeURIComponent(id)}/`,
   lesson: id => `/lesson/${encodeURIComponent(id)}/`,
   search: (qs = "") => "/search/" + qs,
@@ -241,6 +241,23 @@ export function cleanArticles(raw) {
     const source = CLIP(x.source, 300).replace(/\n/g, " "), tg = /^https:\/\/t\.me\/[A-Za-z0-9_]{4,32}\/\d+$/.test(String(x.tg)) ? String(x.tg) : "";
     out.push({ id: x.id, title, body, ...(/^\d{4}-\d\d-\d\d$/.test(String(x.date)) ? { date: String(x.date) } : {}), ...(source ? { source } : {}), ...(tg ? { tg } : {}) });
   }
+  return out;
+}
+/* ───────── The Sheikh's tweets ─────────  data/tweets.json (tools/import_tweets.py: his account x.com/njde8, from the X archive and the
+   tweets the official channel reposts) -> { tweets: [{ id, body, date, x?, tg?, media?, aka? }] }, newest first. id is the tweet's own
+   number (or "tg<post>" for a repost with no tweet link); aka an older id whose link redirects here. Plain text, whitelisted. */
+export const tweetById = Object.create(null);
+export function setTweets(raw) {
+  const given = raw && typeof raw === "object" && Array.isArray(raw.tweets) ? raw.tweets : [], seen = new Set(), out = [];
+  for (const x of given) {
+    if (!x || typeof x !== "object" || !/^(?:\d{6,25}|tg\d{1,9})$/.test(String(x.id)) || seen.has(x.id)) continue;
+    const body = CLIP(x.body, 25000); if (!body) continue;
+    seen.add(x.id);
+    const xu = /^https:\/\/x\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{6,25}$/.test(String(x.x)) ? String(x.x) : "", tg = /^https:\/\/t\.me\/[A-Za-z0-9_]{4,32}\/\d+$/.test(String(x.tg)) ? String(x.tg) : "";
+    out.push({ id: x.id, body, ...(/^\d{4}-\d\d-\d\d$/.test(String(x.date)) ? { date: String(x.date) } : {}), ...(xu ? { x: xu } : {}), ...(tg ? { tg } : {}),
+      ...(x.media === "photo" || x.media === "video" ? { media: x.media } : {}), ...(/^tg\d{1,9}$/.test(String(x.aka)) ? { aka: String(x.aka) } : {}) });
+  }
+  state.tweets = out; for (const k of Object.keys(tweetById)) delete tweetById[k]; out.forEach(t => tweetById[t.id] = t);
   return out;
 }
 /* body text -> paragraphs (blank lines ignored) */

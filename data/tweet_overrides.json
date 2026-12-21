@@ -1,0 +1,4 @@
+{
+ "_about": "Decisions on single tweets (tools/import_tweets.py). Key: the tweet id from the review sheet (or tg<post id>). {\"publish\": true} publishes a held tweet, {\"publish\": false} hides one; \"note\" says why.",
+ "_example": {"publish": false, "note": "مثال"}
+}
