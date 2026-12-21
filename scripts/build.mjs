@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
+import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,10 +27,11 @@ const LIB = hosted ? (ls => ({ ...ALL, lessons: ls, series: (ALL.series || []).f
 if (hosted) console.log(`${(ALL.lessons || []).length - LIB.lessons.length} lessons wait for hosted audio (SHOW_UNHOSTED=1 shows them)`);
 init(readJSON("catalogue.json"), LIB, readJSON("data/bio.json", true), MEDIA, readJSON("data/articles.json", true));
 const DB = state.DB;
-setAnnouncements(readJSON("data/announcements.json", true));   // posters whose end date has passed are left out
+setAnnouncements(readJSON("data/announcements.json", true));
+setTweets(readJSON("data/tweets.json", true));   // the Sheikh's tweets (tools/import_tweets.py)   // posters whose end date has passed are left out
 
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s) && !/[\\/]data[\\/]media\.json$/.test(s) && !/[\\/]data[\\/](makkah|books|articles)\.json$/.test(s) });   // the manifest stays out of dist: the merged library below carries the mirrored links
+fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s) && !/[\\/]data[\\/]media\.json$/.test(s) && !/[\\/]data[\\/](makkah|books|articles|tweets)\.json$/.test(s) });   // the manifest stays out of dist: the merged library below carries the mirrored links
 
 const shell = fs.readFileSync(path.join(SRC, "shell.html"), "utf8");
 const fill = (tpl, map) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => map[k]);   // single pass: page content is never re-scanned for placeholders
@@ -41,6 +42,7 @@ const render = p => fill(shell, { HEAD: headHtml(p), TOP: chromeTop(p.nav), MAIN
   TAIL: p.path === "/" ? LIVE_TAG : "" });
 const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));
+if (state.tweets.length) write("data/tweets.json", JSON.stringify({ tweets: state.tweets }));   // loaded only when the footer links /tweets/
 if (state.articles.length) write("data/articles.json", JSON.stringify({ articles: state.articles }));   // the browser loads it only when the footer links /articles/   // the one library file browsers load: all sources merged, mirrored links applied
 { /* CSP: allow audio only from the hosts our own copies live on (MEDIA_BASE of tools/fetch_audio.py) */
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { const u = new URL(m.url); return u.protocol === "https:" ? u.origin : ""; } catch { return ""; } }).filter(Boolean))].sort();
@@ -52,6 +54,7 @@ if (state.articles.length) write("data/articles.json", JSON.stringify({ articles
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.articles.length) { routes.push(href.articles()); for (const a of state.articles) routes.push(href.article(a.id)); }
+if (state.tweets.length) { routes.push(href.tweets()); for (const t of state.tweets) routes.push(href.tweet(t.id)); }
 if (state.bio) routes.push("/about/");
 if (state.ann.length) routes.push("/announcements/");   // no page (and no sitemap entry) while there are no posters
 if (hasDocs()) routes.push("/tazkiyat/");
@@ -96,6 +99,7 @@ const moved = { misc: "lectures",   // series merged into another (old links kee
 const copies = Object.entries((() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "data/telegram_overrides.json"), "utf8")); } catch { return {}; } })())
   .filter(([a, o]) => o && o.publish === false && typeof o.same_as === "string" && !byId[a] && byId[o.same_as]).map(([a, o]) => `${href.lesson(a)} ${href.lesson(o.same_as)} 301`);
 write("_redirects", [...flat.map(s => `/section/${s.id}/ ${href.section(s)} 301`),
+  ...state.tweets.filter(t => t.aka).map(t => `${href.tweet(t.aka)} ${href.tweet(t.id)} 301`),   // a repost first published under its Telegram number, matched later to its tweet
   ...Object.entries(moved).filter(([a, b]) => !seriesById[a] && seriesById[b]).map(([a, b]) => `${href.series(a)} ${href.series(b)} 301`), ...copies].join("\n") + "\n");
 
 console.log(`built ${routes.length + 1} pages (${indexable.length} in sitemap) in ${Date.now() - t0} ms -> dist/` + (bad ? `  [${bad} FAILED]` : ""));

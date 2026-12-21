@@ -1,5 +1,5 @@
 /* Browser app. Pages arrive pre-rendered (scripts/build.mjs); this script wires them up and handles client-side navigation. */
-import { CONTACT_MSG, counted, init, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
+import { CONTACT_MSG, counted, init, setAnnouncements, setTweets, norm, fmtNum, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
 import { resolve, searchResults, seriesInfo, seriesList, listenOrder, moreBtn, SERIES_PAGE, ogTitle, coverColor, speedLabel, SPEEDS } from "./views.js";
 
 const $ = s => document.querySelector(s);
@@ -19,7 +19,7 @@ function applyMeta(p) {
 }
 function markNav(nav) {
   document.querySelectorAll("[data-nav]").forEach(a => {
-    const on = a.dataset.nav === nav;
+    const on = a.dataset.nav === nav || a.dataset.also === nav;   // the bottom bar's «كتابات» covers the tweets too
     a.classList.toggle("on", on && !a.classList.contains("bn"));
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
@@ -98,6 +98,7 @@ function wire(p, byNavigation) {
   else if (w.t === "search") wireSearch();
   else if (w.t === "lesson") wireLesson(w, byNavigation);
   else if (w.t === "article") wireArticle();
+  else if (w.t === "tweets") wireTweets();
 }
 
 // An article page: the phone's own share sheet (when there is one), copy the link, print. No third-party script.
@@ -105,10 +106,41 @@ function wireArticle() {
   const msg = app.querySelector("#essay-msg"), sh = app.querySelector("[data-share]"), url = location.origin + location.pathname;
   if (sh && navigator.share) { sh.hidden = false; sh.addEventListener("click", () => navigator.share({ title: sh.dataset.title, url }).catch(() => {})); }
   app.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+  const say = (ok, alt) => { if (msg) { msg.textContent = ok || alt; if (ok) setTimeout(() => { msg.textContent = ""; }, 2500); } };
+  app.querySelector("[data-copytext]")?.addEventListener("click", () => {   // a tweet: its text and its link, to paste anywhere
+    const text = [...app.querySelectorAll(".essay-body p")].map(p => p.textContent).join("\n") + "\n\n" + url;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => say("تم نسخ النص"), () => say("", "تعذّر النسخ")); else say("", "تعذّر النسخ");
+  });
   app.querySelector("[data-copy]")?.addEventListener("click", () => {
     const done = ok => { if (msg) { msg.textContent = ok ? "تم نسخ الرابط" : url; if (ok) setTimeout(() => { msg.textContent = ""; }, 2500); } };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); else done(false);
   });
+}
+
+/* The tweets feed: 30 cards at a time («عرض المزيد») and a search box over their text. All cards are in the page (no JS: all shown). */
+const TW_PAGE = 30;
+function wireTweets() {
+  const cards = [...app.querySelectorAll("#tweets .tweet")], tools = app.querySelector(".tw-tools"), q = app.querySelector("#twq"), count = app.querySelector("#tw-count"), wrap = app.querySelector("#tw-more-wrap");
+  if (!cards.length || !wrap) return;
+  const text = cards.map(c => norm(c.querySelector(".tw-body").textContent));
+  let shown = TW_PAGE, hits = cards.map((_, i) => i);
+  const paint = () => {
+    const on = new Set(hits.slice(0, shown));
+    cards.forEach((c, i) => { c.hidden = !on.has(i); });
+    const left = hits.length - shown;
+    wrap.innerHTML = left > 0 ? moreBtn(left) : "";
+    if (count) count.textContent = q && q.value.trim() ? (hits.length ? counted(hits.length, "tweet") : "لا توجد تغريدة بهذه الكلمات") : "";
+  };
+  wrap.addEventListener("click", e => { if (e.target.closest("#more")) { const first = hits[shown]; shown += TW_PAGE; paint(); cards[first]?.querySelector("a")?.focus(); } });
+  if (tools && q) {
+    tools.hidden = false;
+    q.addEventListener("input", debounce(() => {
+      const words = norm(cleanQuery(q.value)).split(/\s+/).filter(Boolean);
+      hits = cards.map((_, i) => i).filter(i => words.every(w => text[i].includes(w)));
+      shown = TW_PAGE; paint();
+    }));
+  }
+  paint();
 }
 
 function wireHome() {
@@ -421,10 +453,12 @@ paintTheme();
 /* ───────── Boot ───────── */
 const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 const hasBio = !!document.querySelector('a[href="/about/"]');   // the build links /about/ only when data/bio.json exists: no 404 request while the bio is dormant
-const hasArticles = !!document.querySelector('a[href="/articles/"]');   // the same for the articles (the footer links them when there are any)
-Promise.all([getJSON("/catalogue.json"), getJSON("/data/library.json"), hasBio ? getJSON("/data/bio.json") : null, getJSON("/data/announcements.json"), hasArticles ? getJSON("/data/articles.json") : null]).then(([cat, lib, bio, ann, articles]) => {
+const hasArticles = !!document.querySelector('a[href="/articles/"]');
+const hasTweets = !!document.querySelector('a[href="/tweets/"]');   // the same for the tweets   // the same for the articles (the footer links them when there are any)
+Promise.all([getJSON("/catalogue.json"), getJSON("/data/library.json"), hasBio ? getJSON("/data/bio.json") : null, getJSON("/data/announcements.json"), hasArticles ? getJSON("/data/articles.json") : null, hasTweets ? getJSON("/data/tweets.json") : null]).then(([cat, lib, bio, ann, articles, tweets]) => {
   if (!cat) throw new Error("no catalogue");
   init(cat, lib || {}, bio, null, articles);
+  setTweets(tweets);
   setAnnouncements(ann);
   const legacy = () => { if (location.hash.startsWith("#/")) { history.replaceState(null, "", hashToPath(location.hash)); return true; } return false; };   // old shared links (#/watch/ID …)
   legacy();

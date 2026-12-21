@@ -3,7 +3,7 @@
 import {
   SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, TG_CHANNEL, LINKS, CONTACT_MSG, socials, SECTIONS, COVER, COVER_PALETTE, PAGE, MAXQ,
   state, byId, seriesById, secById, ic, esc, fmtNum, counted, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
-  DOCS, hasDocs, CONTACT, SCHEDULE, articleById, parseBody, brand, todayRiyadh, kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, lang, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
+  DOCS, hasDocs, CONTACT, SCHEDULE, articleById, tweetById, parseBody, brand, todayRiyadh, kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, lang, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
 } from "./core.js";
 
 const OG_DEFAULT = SITE + "/og/default.png";
@@ -53,7 +53,7 @@ export function row(l, opts = {}) {
     <span class="tt"><span class="t">${esc(mainTitle(l, !opts.noSection))}</span><span class="s">${sub}${pg?.done ? `<span class="mk">${ic("circle-check", 14)} تم الاستماع</span>` : ""}</span></span>
     ${l.duration ? `<span class="d">${dur(l.duration)}</span>` : ""}${pg && !pg.done && pg.p > 0 ? `<span class="pgb" style="--p:${Math.round(Math.min(1, pg.p) * 100)}%" title="استمعت إلى جزء منه"></span>` : ""}</a>`;
 }
-const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${s.id === "articles" ? href.articles() : href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
+const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${s.id === "articles" ? href.articles() : s.id === "tweets" ? href.tweets() : href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
 const tile = (s, n) => `<a class="tile" href="${href.section(s)}"><span class="tile-ic">${ic(s.icon, 24)}</span>
     <span class="tile-b"><strong>${s.title}</strong><span>${s.desc}</span></span><span class="tile-n">${fmtNum(n)}</span></a>`;
 /* announcement posters: a strip on the home page, a grid on /announcements/ */
@@ -98,13 +98,14 @@ function home() {
     ${feat}`, "hero");
   const html = `
     <div id="dj-live"></div>
-    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}${state.articles.length ? chip({ id: "articles", title: "مقالات الشيخ", icon: "file-text" }, state.articles.length, vis.length) : ""}</nav>
+    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}${state.articles.length ? chip({ id: "articles", title: "مقالات الشيخ", icon: "file-text" }, state.articles.length, vis.length) : ""}${state.tweets.length ? chip({ id: "tweets", title: "تغريدات الشيخ", icon: "message-square-quote" }, state.tweets.length, vis.length + 1) : ""}</nav>
     ${SCHEDULE.items.length ? `${head2("جدول الدروس الأسبوعي", more(href.schedule(), "الجدول وإعلانه"))}${scheduleTable()}` : ""}
     ${state.ann.length ? `${head2("إعلانات الدروس", more(href.announcements(), "كل الإعلانات"))}<div class="posters strip">${state.ann.slice(0, 6).map((a, i) => poster(a, i)).join("")}</div>` : ""}
     ${hasDocs() ? `${head2("التزكيات والوصايا", more(href.documents(), "عرض الكل"))}<div class="posters strip">${docsHome()}</div>` : ""}
     ${bio ? `<section class="about-teaser" aria-labelledby="ab-h"><h2 id="ab-h">عن الشيخ</h2>${bio.summary ? `<p>${esc(bio.summary)}</p>` : ""}<a class="btn" href="${href.about()}">اقرأ المزيد ${ic("chevron-left", 16)}</a></section>` : ""}
     ${head2("السلاسل", more(href.library(), "كل الأقسام"))}${tiles(top)}
     ${state.articles.length ? `${head2("من مقالات الشيخ", more(href.articles(), "كل المقالات"))}<div class="acards">${state.articles.slice(0, 3).map((a, i) => articleCard(a, i)).join("")}</div>` : ""}
+    ${state.tweets.length ? `${head2("من تغريدات الشيخ", more(href.tweets(), "كل التغريدات"))}<div class="tweets strip">${state.tweets.slice(0, 3).map((t, i) => tweetCard(t, i, 220)).join("")}</div>` : ""}
     ${head2("أحدث الدروس", more(href.search(), "الكل"))}${eps(latest)}`;
   return mkPage({
     nav: "home", path: "/", band: bandHtml, bandCls: "band-hero", html, wire: { t: "home" },
@@ -331,7 +332,7 @@ function articlesPage() {
   return mkPage({
     nav: "articles", path: href.articles(),
     band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("file-text", 34)}</span>`, "مقالات الشيخ", `مقالات ${NAME_FULL} وتغريداته العلمية كما نشرتها قناته الرسمية، ${counted(list.length, "article")}.`),
-    html: `<div class="acards">${list.map((a, i) => articleCard(a, i, "h2")).join("")}</div>${state.DB.books.length ? `<a class="wr-link" href="${href.books()}">${ic("book-open", 22)}<span><strong>الكتب والرسائل</strong><small>مؤلفات الشيخ ومقالاته المطولة وتفريغات دروسه بصيغة PDF</small></span>${ic("chevron-left", 18)}</a>` : ""}`,
+    html: `${wtabs("articles")}<div class="acards">${list.map((a, i) => articleCard(a, i, "h2")).join("")}</div>${state.DB.books.length ? `<a class="wr-link" href="${href.books()}">${ic("book-open", 22)}<span><strong>الكتب والرسائل</strong><small>مؤلفات الشيخ ومقالاته المطولة وتفريغات دروسه بصيغة PDF</small></span>${ic("chevron-left", 18)}</a>` : ""}`,
     title: withSite("مقالات الشيخ"), description: `مقالات ${NAME_FULL} للقراءة: في التوحيد والسنة والرد على الخوارج والبدع، ومن رحلاته الدعوية في أفريقيا.`, jsonld: [c.ld],
   });
 }
@@ -352,6 +353,62 @@ function articlePage(id) {
     html, title: withSite(a.title), description: excerpt(a, 160),
     jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Article", headline: a.title, description: excerpt(a, 200), url, mainEntityOfPage: url, inLanguage: "ar", isAccessibleForFree: true,
       ...(a.date ? { datePublished: a.date } : {}), author: { "@type": "Person", name: FULL_NAME, honorificPrefix: "الشيخ", url: SITE + "/" }, publisher: { "@type": "Organization", name: OFFICIAL_NAME, url: SITE + "/" } }],
+  });
+}
+
+/* ───────── The Sheikh's tweets (his account on X, data/tweets.json: tools/import_tweets.py) ─────────
+   A feed of cards (/tweets/) beside the articles, each tweet with its own page (/tweet/<id>/) for sharing. Nothing is loaded
+   from X: the text is ours, the card links to the original. */
+const X_URL = (LINKS.find(l => l.k === "x-twitter") || {}).h || "";
+/* «المقالات | التغريدات»: one tap between the two kinds of writing (only when both exist) */
+const wtabs = cur => state.articles.length && state.tweets.length ? `<nav class="wtabs" aria-label="كتابات الشيخ">${[["articles", "المقالات", "file-text", href.articles(), state.articles.length], ["tweets", "التغريدات", "message-square-quote", href.tweets(), state.tweets.length]]
+  .map(([id, t, i, h, n]) => `<a href="${h}"${cur === id ? ' aria-current="page"' : ""}>${ic(i, 18)}<span>${t}</span><small>${fmtNum(n)}</small></a>`).join("")}</nav>` : "";
+const tweetLead = t => clip(parseBody(t.body).join(" "), 90);
+const mediaNote = (t, link = true) => t.media ? `<p class="tw-media">${ic(t.media === "video" ? "video" : "image", 16)} ${t.media === "video" ? "مع التغريدة مقطع مرئي" : "مع التغريدة صورة"}${link && (t.x || t.tg) ? `، <a href="${esc(t.x || t.tg)}" target="_blank" rel="noopener">${t.x ? "شاهدها على إكس" : "شاهدها على تيليجرام"}</a>` : ""}</p>` : "";
+/* a tweet card: the whole text (cut after `cut` characters, with a link to its page), its date (its own link), the original */
+export const tweetCard = (t, i = 0, cut = 700) => {
+  const ps = parseBody(t.body), long = t.body.length > cut;
+  let left = cut; const shown = long ? ps.reduce((a, p) => { if (left > 0) { a.push(p.length > left ? clip(p, left) : p); left -= p.length; } return a; }, []) : ps;
+  return `<article class="tweet" style="--i:${Math.min(i, 12)}" data-tw="${esc(t.id)}">
+    <div class="tw-body">${shown.map(p => `<p>${esc(p)}</p>`).join("")}${long ? `<a class="tw-more" href="${href.tweet(t.id)}">أكمل القراءة ${ic("chevron-left", 15)}</a>` : ""}</div>
+    ${mediaNote(t, false)}
+    <footer class="tw-f"><a class="tw-d" href="${href.tweet(t.id)}" aria-label="رابط التغريدة${t.date ? "، " + fmtDate(t.date) : ""}">${ic("link", 14)} ${t.date ? fmtDate(t.date) : "رابط التغريدة"}</a>
+      ${t.x ? `<a class="tw-x" href="${esc(t.x)}" target="_blank" rel="noopener" aria-label="التغريدة على إكس">${brand("x-twitter", 15)}<span>على إكس</span></a>` : t.tg ? `<a class="tw-x" href="${esc(t.tg)}" target="_blank" rel="noopener" aria-label="التغريدة في قناة الشيخ على تيليجرام">${brand("telegram", 15)}<span>على تيليجرام</span></a>` : ""}</footer>
+  </article>`;
+};
+function tweetsPage() {
+  const list = state.tweets; if (!list.length) return null;
+  const c = crumbs([{ t: "التغريدات" }]);
+  return mkPage({
+    nav: "tweets", path: href.tweets(), wire: { t: "tweets" },
+    band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("message-square-quote", 34)}</span>`, "تغريدات الشيخ", `فوائد ${NAME_FULL} وتنبيهاته من حسابه على إكس (تويتر)، ${counted(list.length, "tweet")}، الأحدث أولًا.`),
+    html: `${wtabs("tweets")}
+      <div class="tw-tools" hidden>${searchBox("ابحث في التغريدات…", "", "twq")}<p class="muted" id="tw-count" role="status"></p></div>
+      <div class="tweets" id="tweets">${list.map((t, i) => tweetCard(t, i)).join("")}</div>
+      <div class="more-wrap" id="tw-more-wrap"></div>
+      ${X_URL ? `<a class="wr-link" href="${esc(X_URL)}" target="_blank" rel="noopener">${brand("x-twitter", 22)}<span><strong>حساب الشيخ على إكس</strong><small>لمتابعة تغريداته أولًا بأول</small></span>${ic("chevron-left", 18)}</a>` : ""}`,
+    title: withSite("تغريدات الشيخ"), description: `تغريدات ${NAME_FULL} من حسابه على إكس: فوائد في التوحيد والسنة، وتنبيهات على البدع، ومن رحلاته الدعوية في أفريقيا.`, jsonld: [c.ld],
+  });
+}
+function tweetPage(id) {
+  const t = tweetById[id]; if (!t) return null;
+  const c = crumbs([{ t: "التغريدات", h: href.tweets() }, { t: tweetLead(t).slice(0, 40) + (tweetLead(t).length > 40 ? "…" : "") }]), url = SITE + href.tweet(t.id), e = encodeURIComponent;
+  const i = state.tweets.indexOf(t), others = [...state.tweets.slice(i + 1, i + 3), ...state.tweets.slice(Math.max(0, i - 1), i)].slice(0, 3);
+  const share = [["whatsapp", "واتساب", `https://wa.me/?text=${e(tweetLead(t) + "\n" + url)}`], ["telegram", "تيليجرام", `https://t.me/share/url?url=${e(url)}&text=${e(tweetLead(t))}`], ["x-twitter", "إكس", t.x ? `https://x.com/intent/retweet?tweet_id=${e(t.x.split("/").pop())}` : `https://x.com/intent/post?text=${e(tweetLead(t))}&url=${e(url)}`]];
+  const html = `<article class="essay tweet-page" data-tid="${esc(t.id)}">
+    <div class="essay-body">${parseBody(t.body).map(p => `<p>${esc(p)}</p>`).join("")}</div>
+    ${mediaNote(t)}
+    <p class="essay-src">من تغريدات الشيخ على حسابه في إكس (تويتر)${t.date ? `، ${fmtDate(t.date)}` : ""}.${t.x ? ` <a href="${esc(t.x)}" target="_blank" rel="noopener">عرض التغريدة على إكس</a>` : ""}${t.tg ? ` <a href="${esc(t.tg)}" target="_blank" rel="noopener">${t.x ? "وفي" : "نشرتها"} قناة الشيخ على تيليجرام</a>` : ""}</p>
+    <div class="essay-tools"><div class="essay-share" role="group" aria-label="مشاركة التغريدة"><span>مشاركة:</span><button type="button" class="sh" data-share hidden aria-label="مشاركة" title="مشاركة" data-title="${esc(tweetLead(t))}">${ic("share-2", 20)}</button>${share.map(([k, n, h]) => `<a class="sh" href="${esc(h)}" target="_blank" rel="noopener noreferrer" aria-label="${k === "x-twitter" && t.x ? "إعادة النشر على إكس" : "مشاركة على " + n}" title="${n}">${brand(k, 20)}</a>`).join("")}</div>
+      <div class="essay-acts"><button type="button" class="btn sm" data-copy>${ic("link", 15)} نسخ الرابط</button><button type="button" class="btn sm" data-copytext>${ic("file-text", 15)} نسخ النص</button><span class="muted" id="essay-msg" role="status"></span></div></div>
+  </article>
+  ${others.length ? `<section class="essay-more">${head2("تغريدات أخرى", more(href.tweets(), "كل التغريدات"))}<div class="tweets">${others.map((x, k) => tweetCard(x, k, 320)).join("")}</div></section>` : ""}`;
+  return mkPage({
+    nav: "tweets", path: href.tweet(t.id), wire: { t: "article" }, ogType: "article",
+    band: pageBand(c, `<span class="sec-ic" aria-hidden="true">${ic("message-square-quote", 34)}</span>`, "تغريدة للشيخ", `${NAME_FULL}${t.date ? "، " + fmtDate(t.date) : ""}`),
+    html, title: withSite(clip(tweetLead(t), 70)), description: clip(parseBody(t.body).join(" "), 160),
+    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "SocialMediaPosting", headline: clip(tweetLead(t), 100), articleBody: t.body.slice(0, 5000), url, mainEntityOfPage: url, inLanguage: "ar",
+      ...(t.date ? { datePublished: t.date } : {}), ...(t.x ? { sharedContent: { "@type": "WebPage", url: t.x } } : {}), author: { "@type": "Person", name: FULL_NAME, honorificPrefix: "الشيخ", url: SITE + "/", ...(X_URL ? { sameAs: [X_URL] } : {}) } }],
   });
 }
 
@@ -506,6 +563,8 @@ export function resolve(pathname, params = new URLSearchParams()) {
   else if (segs.length === 1 && a === "books") p = booksPage();
   else if (segs.length === 1 && a === "articles") p = articlesPage();
   else if (segs.length === 2 && a === "article") p = articlePage(b);
+  else if (segs.length === 1 && a === "tweets") p = tweetsPage();
+  else if (segs.length === 2 && a === "tweet") p = tweetPage(b);
   else if (segs.length === 1 && a === "about") p = aboutPage();
   else if (segs.length === 1 && a === "announcements") p = announcementsPage();
   else if (segs.length === 1 && a === "schedule" && SCHEDULE.items.length) p = schedulePage();
@@ -524,6 +583,7 @@ export function resolve(pathname, params = new URLSearchParams()) {
 const navItems = () => {
   const items = [...visible().map(s => ({ id: s.id, t: s.title, i: s.icon, h: href.section(s), n: s.id === "books" ? 0 : sectionCount(s.id) }))];
   if (state.articles.length) items.splice(items.findIndex(x => x.id === "books") + 1 || items.length, 0, { id: "articles", t: "المقالات", i: "file-text", h: href.articles(), n: state.articles.length });   // beside الكتب
+  if (state.tweets.length) items.splice((items.findIndex(x => x.id === "articles") + 1 || items.findIndex(x => x.id === "books") + 1) || items.length, 0, { id: "tweets", t: "التغريدات", i: "message-square-quote", h: href.tweets(), n: state.tweets.length });   // beside المقالات
   if (state.bio) items.push({ id: "about", t: "عن الشيخ", i: "book-marked", h: href.about() });
   return items;
 };
@@ -560,14 +620,16 @@ export function chromeBottom(nav) {
   const vis = navItems(), extra = ["lectures", "khutab", "books"].map(id => vis.find(s => s.id === id)).filter(Boolean)[0];
   const items = [{ id: "home", t: "الرئيسية", i: "house", h: "/" }, { id: "library", t: "الأقسام", i: "layout-grid", h: href.library() }, { id: "search", t: "بحث", i: "search", h: href.search(), mid: true }];
   if (SCHEDULE.items.length) items.push({ id: "schedule", t: "الجدول", i: "calendar-days", h: href.schedule() });
+  else if (state.articles.length && state.tweets.length) items.push({ id: "articles", t: "كتابات", i: "file-text", h: href.articles(), also: "tweets" });   // opens the articles, with a tab to the tweets
   else if (state.articles.length) items.push({ id: "articles", t: "المقالات", i: "file-text", h: href.articles() });
+  else if (state.tweets.length) items.push({ id: "tweets", t: "التغريدات", i: "message-square-quote", h: href.tweets() });
   else if (extra) items.push({ id: extra.id, t: extra.t.replace("الدروس ", ""), i: extra.i, h: extra.h });
-  return `${dock()}<nav class="bottom" id="bottom" aria-label="التنقل السريع">${items.map(x => `<a class="bn${x.mid ? " mid" : ""}" href="${x.h}" data-nav="${x.id}"${nav === x.id ? ' aria-current="page"' : ""}><span class="bn-i">${ic(x.i, x.mid ? 24 : 22)}</span><span>${x.t}</span></a>`).join("")}
+  return `${dock()}<nav class="bottom" id="bottom" aria-label="التنقل السريع">${items.map(x => `<a class="bn${x.mid ? " mid" : ""}" href="${x.h}" data-nav="${x.id}"${x.also ? ` data-also="${x.also}"` : ""}${nav === x.id || (x.also && nav === x.also) ? ' aria-current="page"' : ""}><span class="bn-i">${ic(x.i, x.mid ? 24 : 22)}</span><span>${x.t}</span></a>`).join("")}
     <a class="bn" href="#" role="button" data-nav="more" id="bn-more"><span class="bn-i">${ic("menu", 22)}</span><span>المزيد</span></a></nav>`;
 }
 /* Footer: a dark band like the header (star mark and name, the site's pages, the Sheikh's accounts, contact). */
 export const footer = () => {
-  const pages = [{ t: "كل الأقسام", h: href.library() }, ...(state.DB.books.length ? [{ t: "الكتب والرسائل", h: href.books() }] : []), ...(state.articles.length ? [{ t: "مقالات الشيخ", h: href.articles() }] : []), ...(SCHEDULE.items.length ? [{ t: "جدول الدروس", h: href.schedule() }] : []), ...(state.ann.length ? [{ t: "إعلانات الدروس", h: href.announcements() }] : []),
+  const pages = [{ t: "كل الأقسام", h: href.library() }, ...(state.DB.books.length ? [{ t: "الكتب والرسائل", h: href.books() }] : []), ...(state.articles.length ? [{ t: "مقالات الشيخ", h: href.articles() }] : []), ...(state.tweets.length ? [{ t: "تغريدات الشيخ", h: href.tweets() }] : []), ...(SCHEDULE.items.length ? [{ t: "جدول الدروس", h: href.schedule() }] : []), ...(state.ann.length ? [{ t: "إعلانات الدروس", h: href.announcements() }] : []),
     ...(state.bio ? [{ t: "عن الشيخ", h: href.about() }] : []), ...(hasDocs() ? [{ t: "التزكيات والوصايا", h: href.documents() }] : []), { t: "البحث", h: href.search() }];
   return `<footer class="foot band"><div class="wrap foot-in">
   <div class="foot-id">
