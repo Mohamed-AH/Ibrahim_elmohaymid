@@ -4,6 +4,7 @@ import {
   SITE, NAME, NAME_FULL, OFFICIAL_PRE, FULL_NAME, ROLE, OFFICIAL_NAME, YT_CHANNEL, TG_CHANNEL, LINKS, CONTACT_MSG, socials, SECTIONS, COVER, COVER_PALETTE, PAGE, MAXQ,
   state, byId, seriesById, secById, ic, esc, fmtNum, counted, fmtYear, ldate, dur, isoDur, hours, dg, cleanQuery, oneOf, safeUrl, safeYt, safeLang, safeDecode, jsonLd,
   DOCS, hasDocs, CONTACT, SCHEDULE, articleById, parseBody, brand, todayRiyadh, kindIcon, useLabel, label, mainTitle, fullTitle, secOfSeries, secOfLesson, seriesOrder, lang, thumb, STAR, match, sectionCount, visible, isFlat, seriesIn, href, fmtDate,
+  tweetById, tweetYears,
 } from "./core.js";
 
 const OG_DEFAULT = SITE + "/og/default.png";
@@ -355,6 +356,62 @@ function articlePage(id) {
   });
 }
 
+/* ───────── The Sheikh's X posts that he approved (site/data/tweets.json, from the review Worker's «نشر») ─────────
+   Pages: /tweets/ (the newest, and the years), /tweets/<Hijri year>/ (that year's), /tweet/<id>/ (one post, for sharing).
+   These pages are not drawn in the browser (their data is not loaded there): app.js leaves links to them to the browser. */
+const X_POST = id => `https://x.com/njde8/status/${encodeURIComponent(id)}`;
+const hyLabel = y => `${fmtNum(y)} هـ`;
+/* plain text -> paragraphs, with its https links as links (shown short); everything else escaped */
+const tweetText = text => String(text).split("\n").map(l => l.trim()).filter(Boolean).map(line => `<p>${line.split(/(https:\/\/[^\s]+)/).map((part, i) => {
+  if (i % 2 === 0) return esc(part);
+  const core = part.replace(/[.,،؛:!?)»]+$/, ""), tail = part.slice(core.length), u = safeUrl(core);
+  return u === "#" ? esc(part) : `<a href="${esc(u)}" target="_blank" rel="nofollow noopener noreferrer" dir="ltr">${esc(clip(core.replace(/^https:\/\/(www\.)?/, ""), 40))}</a>${esc(tail)}`;
+}).join("")}</p>`).join("");
+const tweetMedia = t => t.media.length ? `<div class="tw-m n${t.media.length}">${t.media.map(m => m.type === "video"
+  ? `<video controls preload="none" playsinline poster="${esc(m.poster)}" src="${esc(m.src)}"${m.dur ? ` aria-label="مقطع مرئي، ${dur(m.dur)}"` : ""}></video>`
+  : `<a href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="صورة من التغريدة" loading="lazy" decoding="async"${m.w && m.h ? ` width="${m.w}" height="${m.h}"` : ""}></a>`).join("")}</div>` : "";
+export const tweetCard = (t, i = 0, own = false) => `<article class="tw" id="t-${esc(t.id)}" style="--i:${Math.min(i, 12)}">${tweetText(t.text)}${tweetMedia(t)}
+  ${t.quote ? `<p class="tw-q"><a href="${esc(t.quote)}" target="_blank" rel="noopener">${ic("external-link", 14)} التغريدة المقتبسة على إكس</a></p>` : ""}
+  <div class="tw-f">${own ? `<span>${ic("calendar", 14)} ${fmtDate(t.date)}</span>` : `<a href="${href.tweet(t.id)}">${ic("calendar", 14)} ${fmtDate(t.date)}</a>`}<a href="${X_POST(t.id)}" target="_blank" rel="noopener">${brand("x-twitter", 14)} على إكس</a></div></article>`;
+const yearChips = (cur = 0) => `<nav class="chips tw-years" aria-label="التغريدات بالسنة الهجرية">${tweetYears().map((y, i) => `<a class="chip" style="--i:${i}" href="${href.tweetYear(y)}"${y === cur ? ' aria-current="page"' : ""}><span>${hyLabel(y)}</span><small>${fmtNum(state.tweets.filter(t => t.hy === y).length)}</small></a>`).join("")}</nav>`;
+const TW_ICON = `<span class="sec-ic" aria-hidden="true">${ic("message-square-text", 34)}</span>`;
+const TW_NEWEST = 30;
+function tweetsPage() {
+  const list = state.tweets; if (!list.length) return null;
+  const c = crumbs([{ t: "التغريدات" }]), years = tweetYears();
+  return mkPage({
+    nav: "tweets", path: href.tweets(),
+    band: pageBand(c, TW_ICON, "تغريدات الشيخ", `ما اختاره ${NAME_FULL} من تغريداته في حسابه على إكس، ${counted(list.length, "tweet")}.`),
+    html: `${years.length > 1 ? yearChips() : ""}${head2("أحدث التغريدات")}<div class="tws">${list.slice(0, TW_NEWEST).map((t, i) => tweetCard(t, i)).join("")}</div>
+      ${list.length > TW_NEWEST && years.length ? `<p class="tw-more">${more(href.tweetYear(years[0]), "تغريدات سنة " + hyLabel(years[0]))}</p>` : ""}`,
+    title: withSite("تغريدات الشيخ"), description: `تغريدات ${NAME_FULL} في التوحيد والسنة والدعوة، كما اختارها من حسابه على إكس.`, jsonld: [c.ld],
+  });
+}
+function tweetYearPage(y) {
+  const year = parseInt(y, 10), list = state.tweets.filter(t => t.hy === year);
+  if (!list.length || String(year) !== y) return null;
+  const c = crumbs([{ t: "التغريدات", h: href.tweets() }, { t: hyLabel(year) }]);
+  return mkPage({
+    nav: "tweets", path: href.tweetYear(year),
+    band: pageBand(c, TW_ICON, `تغريدات سنة ${hyLabel(year)}`, counted(list.length, "tweet")),
+    html: `${yearChips(year)}<div class="tws">${list.map((t, i) => tweetCard(t, i)).join("")}</div>`,
+    title: withSite(`تغريدات الشيخ سنة ${hyLabel(year)}`), description: `تغريدات ${NAME_FULL} سنة ${hyLabel(year)}.`, jsonld: [c.ld],
+  });
+}
+function tweetPage(id) {
+  const t = tweetById[id]; if (!t) return null;
+  const c = crumbs([{ t: "التغريدات", h: href.tweets() }, { t: hyLabel(t.hy), h: href.tweetYear(t.hy) }, { t: fmtDate(t.date) }]), url = SITE + href.tweet(t.id);
+  const pic = t.media.find(m => m.type === "photo"), summary = clip(t.text.replace(/https:\/\/\S+/g, ""), 160) || "تغريدة للشيخ";
+  return mkPage({
+    nav: "tweets", path: href.tweet(t.id), ogType: "article", ...(pic ? { image: pic.src } : {}),
+    band: pageBand(c, TW_ICON, "تغريدة للشيخ", `${NAME_FULL}، ${fmtDate(t.date)}`),
+    html: `<div class="tws one">${tweetCard(t, 0, true)}</div><p class="tw-more">${more(href.tweets(), "كل التغريدات")}</p>`,
+    title: withSite(clip(summary, 70)), description: summary,
+    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "SocialMediaPosting", headline: clip(summary, 110), articleBody: t.text, url, mainEntityOfPage: url, datePublished: t.at, inLanguage: "ar", sameAs: X_POST(t.id),
+      author: { "@type": "Person", name: FULL_NAME, honorificPrefix: "الشيخ", url: SITE + "/" } }],
+  });
+}
+
 function announcementsPage() {
   const c = crumbs([{ t: "الإعلانات" }]), list = state.ann;
   return mkPage({
@@ -506,6 +563,9 @@ export function resolve(pathname, params = new URLSearchParams()) {
   else if (segs.length === 1 && a === "books") p = booksPage();
   else if (segs.length === 1 && a === "articles") p = articlesPage();
   else if (segs.length === 2 && a === "article") p = articlePage(b);
+  else if (segs.length === 1 && a === "tweets") p = tweetsPage();
+  else if (segs.length === 2 && a === "tweets") p = tweetYearPage(b);
+  else if (segs.length === 2 && a === "tweet") p = tweetPage(b);
   else if (segs.length === 1 && a === "about") p = aboutPage();
   else if (segs.length === 1 && a === "announcements") p = announcementsPage();
   else if (segs.length === 1 && a === "schedule" && SCHEDULE.items.length) p = schedulePage();
@@ -524,6 +584,7 @@ export function resolve(pathname, params = new URLSearchParams()) {
 const navItems = () => {
   const items = [...visible().map(s => ({ id: s.id, t: s.title, i: s.icon, h: href.section(s), n: s.id === "books" ? 0 : sectionCount(s.id) }))];
   if (state.articles.length) items.splice(items.findIndex(x => x.id === "books") + 1 || items.length, 0, { id: "articles", t: "المقالات", i: "file-text", h: href.articles(), n: state.articles.length });   // beside الكتب
+  if (state.tweets.length) items.splice(items.findIndex(x => x.id === "articles") + 1 || items.length, 0, { id: "tweets", t: "التغريدات", i: "message-square-text", h: href.tweets(), n: state.tweets.length });   // beside المقالات
   if (state.bio) items.push({ id: "about", t: "عن الشيخ", i: "book-marked", h: href.about() });
   return items;
 };
@@ -567,7 +628,7 @@ export function chromeBottom(nav) {
 }
 /* Footer: a dark band like the header (star mark and name, the site's pages, the Sheikh's accounts, contact). */
 export const footer = () => {
-  const pages = [{ t: "كل الأقسام", h: href.library() }, ...(state.DB.books.length ? [{ t: "الكتب والرسائل", h: href.books() }] : []), ...(state.articles.length ? [{ t: "مقالات الشيخ", h: href.articles() }] : []), ...(SCHEDULE.items.length ? [{ t: "جدول الدروس", h: href.schedule() }] : []), ...(state.ann.length ? [{ t: "إعلانات الدروس", h: href.announcements() }] : []),
+  const pages = [{ t: "كل الأقسام", h: href.library() }, ...(state.DB.books.length ? [{ t: "الكتب والرسائل", h: href.books() }] : []), ...(state.articles.length ? [{ t: "مقالات الشيخ", h: href.articles() }] : []), ...(state.tweets.length ? [{ t: "تغريدات الشيخ", h: href.tweets() }] : []), ...(SCHEDULE.items.length ? [{ t: "جدول الدروس", h: href.schedule() }] : []), ...(state.ann.length ? [{ t: "إعلانات الدروس", h: href.announcements() }] : []),
     ...(state.bio ? [{ t: "عن الشيخ", h: href.about() }] : []), ...(hasDocs() ? [{ t: "التزكيات والوصايا", h: href.documents() }] : []), { t: "البحث", h: href.search() }];
   return `<footer class="foot band"><div class="wrap foot-in">
   <div class="foot-id">

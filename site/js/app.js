@@ -51,8 +51,11 @@ function contactForm() {
 /* ───────── Router ───────── */
 let navigated = false;   // true after the first client-side navigation: enables autoplay for audio lessons the user clicked on
 export function go(url) { history.pushState(null, "", url); route(false); }
+/* the tweets pages are pre-rendered only (their data is not loaded in the browser): always a full page load */
+const SERVER_ONLY = /^\/(tweets|tweet)\//;
 function route(initial) {
   setDrawer(false);
+  if (SERVER_ONLY.test(location.pathname)) { if (!initial) location.reload(); else markNav("tweets"); return; }
   const u = new URL(location.href), p = resolve(u.pathname, u.searchParams);
   const hydrated = initial && app.dataset.route === p.path && p.status === 200;
   if (!hydrated) { app.innerHTML = p.html; app.dataset.route = p.path; applyMeta(p); }
@@ -74,7 +77,7 @@ document.addEventListener("click", e => {
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   if ((a.target && a.target !== "_self") || a.hasAttribute("download") || a.origin !== location.origin) return;
   if (a.getAttribute("href") === "#") return;
-  if (!a.pathname.endsWith("/")) return;                      // files (.pdf, .json …) and the 404 page: normal navigation
+  if (!a.pathname.endsWith("/") || SERVER_ONLY.test(a.pathname)) return;   // files (.pdf, .json …), the 404 page and the tweets pages: normal navigation
   e.preventDefault();
   if (a.href === location.href) { scrollTo(0, 0); return; }
   go(a.pathname + a.search);

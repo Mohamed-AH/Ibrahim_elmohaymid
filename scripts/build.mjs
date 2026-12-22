@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
+import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,9 +28,21 @@ if (hosted) console.log(`${(ALL.lessons || []).length - LIB.lessons.length} less
 init(readJSON("catalogue.json"), LIB, readJSON("data/bio.json", true), MEDIA, readJSON("data/articles.json", true));
 const DB = state.DB;
 setAnnouncements(readJSON("data/announcements.json", true));   // posters whose end date has passed are left out
+/* The Sheikh's X posts that he kept (site/data/tweets.json, written by the review Worker's «نشر», review/README.md). Their pictures
+   and videos play from our R2 copies (tools/fetch_tweet_media.py records them in media.json, like the audio): a post whose media are
+   not copied yet waits, like an unhosted lesson. SHOW_UNHOSTED=1 keeps X's own links (for a local look only: the CSP blocks them). */
+{
+  const raw = process.env.TWEETS_JSON ? JSON.parse(fs.readFileSync(path.resolve(process.env.TWEETS_JSON), "utf8")) : readJSON("data/tweets.json", true), keepX = !!process.env.SHOW_UNHOSTED;   // TWEETS_JSON=<file>: tests
+  const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : keepX ? u : "";
+  const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { return new URL(m.url).origin; } catch { return ""; } }).filter(o => o.startsWith("https://")))];
+  const ok = new RegExp("^(" + [...hosts, ...(keepX ? ["https://pbs.twimg.com", "https://video.twimg.com"] : [])].map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")/");
+  const given = raw && Array.isArray(raw.tweets) ? raw.tweets : [];
+  setTweets({ tweets: given.map(t => ({ ...t, media: (Array.isArray(t && t.media) ? t.media : []).map(m => m && m.type === "video" ? { ...m, src: ours(m.src), poster: ours(m.poster) } : m && { ...m, src: ours(m.src) }) })) }, hosts.length || keepX ? ok : /^$/);
+  if (given.length) console.log(`${state.tweets.length} approved tweets published` + (given.length > state.tweets.length ? `, ${given.length - state.tweets.length} wait for their pictures or videos (tools/fetch_tweet_media.py)` : ""));
+}
 
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s) && !/[\\/]data[\\/]media\.json$/.test(s) && !/[\\/]data[\\/](makkah|books|articles)\.json$/.test(s) });   // the manifest stays out of dist: the merged library below carries the mirrored links
+fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s) && !/[\\/]data[\\/]media\.json$/.test(s) && !/[\\/]data[\\/](makkah|books|articles|tweets)\.json$/.test(s) });   // the manifest stays out of dist: the merged library below carries the mirrored links
 
 const shell = fs.readFileSync(path.join(SRC, "shell.html"), "utf8");
 const fill = (tpl, map) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => map[k]);   // single pass: page content is never re-scanned for placeholders
@@ -45,13 +57,15 @@ if (state.articles.length) write("data/articles.json", JSON.stringify({ articles
 { /* CSP: allow audio only from the hosts our own copies live on (MEDIA_BASE of tools/fetch_audio.py) */
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { const u = new URL(m.url); return u.protocol === "https:" ? u.origin : ""; } catch { return ""; } }).filter(Boolean))].sort();
   const hf = path.join(OUT, "_headers");
-  fs.writeFileSync(hf, fs.readFileSync(hf, "utf8").replace(/media-src ([^;]*)/, (_, cur) => "media-src " + [...new Set([...cur.trim().split(/\s+/), ...hosts])].join(" ")));   // keeps the hosts _headers already lists (the 24-hour channel)
+  const add = (dir, extra) => t => t.replace(new RegExp(dir + " ([^;]*)"), (_, cur) => dir + " " + [...new Set([...cur.trim().split(/\s+/), ...extra])].join(" "));
+  fs.writeFileSync(hf, [add("media-src", hosts), add("img-src", state.tweets.length ? hosts : [])].reduce((t, f) => f(t), fs.readFileSync(hf, "utf8")));   // keeps the hosts _headers already lists (the 24-hour channel); pictures of the tweets come from our media host
 }
 
 /* routes */
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.articles.length) { routes.push(href.articles()); for (const a of state.articles) routes.push(href.article(a.id)); }
+if (state.tweets.length) { routes.push(href.tweets()); for (const y of tweetYears()) routes.push(href.tweetYear(y)); for (const t of state.tweets) routes.push(href.tweet(t.id)); }
 if (state.bio) routes.push("/about/");
 if (state.ann.length) routes.push("/announcements/");   // no page (and no sitemap entry) while there are no posters
 if (hasDocs()) routes.push("/tazkiyat/");
