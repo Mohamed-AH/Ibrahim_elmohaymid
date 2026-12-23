@@ -61,6 +61,21 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
 2. When you like: `git pull && python tools/fetch_tweet_media.py` (same `.env` as `tools/fetch_audio.py`), then commit
    `site/data/media.json`, so the approved tweets' pictures and videos show on the site instead of linking to X.
 
+## Statistics («الإحصاءات», owner)
+
+Every page of the site sends one small batch, when the page is hidden, to `/e` on the site itself (`worker/stats.js`, binding
+`STATS` in `../wrangler.jsonc`: this same D1 database). Counted: visits (new or returning browser) and where they came from
+(Google, WhatsApp, X, Telegram, a shared link …), the tweets pages seen, each tweet opened, copied or shared and how
+(WhatsApp, X, Telegram, link, picture, the phone's own share), and the words searched in the tweets (and those that found nothing).
+Links shared from the tweets pages carry `?s=wa` (or `x`, `tg`, `link`, `more`, `copy`), so a visit from a share is counted as
+such, and the page takes the parameter off the address. No cookies, IP addresses or identifiers: one count per Riyadh day and key,
+only known kinds, at most five per visit for a key; rows older than 400 days are dropped. The table `stats` is made on first use.
+`STATS=0 node scripts/build.mjs` builds the site without it. The tab reads `/api/stats?days=7|30|90|365`.
+
+Each page view costs one Worker request and up to 40 D1 row writes (usually under 10): the free plan's 100,000 writes a day cover
+about 10,000 page views a day. Countries and devices: Cloudflare → Analytics & Logs → Web Analytics → add mohaymid.com, then
+build with `CF_BEACON_TOKEN=<its token>` (the security policy already allows its script).
+
 ## A newer export
 
 `python3 -I tools/tweets_merge.py path/to/export.json`, then `python3 -I tools/tweets_topics.py` and `python3 -I tools/tweets_score.py`,

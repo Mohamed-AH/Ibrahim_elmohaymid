@@ -166,6 +166,19 @@ const r2 = (await db.reviews(2026))["20260000002"];
 t("the owner rewords and re-topics (unknown topics dropped)", w.status === 200 && r2.text === "نص أوضح" && JSON.stringify(r2.topics) === '["fiqh"]');
 /* ---------- the owner's «التقدم» and «المراجعون» ---------- */
 w = await as("/api/progress", ck); t("progress: owner only", w.status === 403);
+{ /* «الإحصاءات»: the site's /e (worker/stats.js) writes counts to this database; the owner reads them */
+  const { collect, parse } = await import("../worker/stats.js");
+  const ev = e => new Request("https://mohaymid.com/e", { method: "POST", headers: { origin: "https://mohaymid.com" }, body: JSON.stringify({ e }) });
+  const sid = (await data.year(2026).catch(() => []))[0]?.id || "2134763357903134866";
+  await collect(ev([["visit", "new"], ["from", "wa"], ["page", "tweets"], ["open", sid], ["open", sid], ["share", "wa"], ["shared", sid], ["search", "صيام عاشوراء"], ["search0", "كلمة لا توجد"], ["evil", "x"], ["page", "../etc"], ["open", "not-an-id"]]), { STATS: DB });
+  await collect(ev([["open", sid]]), { STATS: DB });
+  await collect(new Request("https://mohaymid.com/e", { method: "POST", headers: { origin: "https://evil.example" }, body: JSON.stringify({ e: [["open", sid]] }) }), { STATS: DB });
+  t("/e: only known kinds and keys", !parse(JSON.stringify({ e: [["evil", "x"], ["page", "<script>"]] })) && parse(JSON.stringify({ e: Array(9).fill(["open", sid]) })).get("open\u0001" + sid) === 5);
+  w = await as("/api/stats", ck); t("stats: owner only", w.status === 403);
+  w = await as("/api/stats?days=7", ack); const sj = await w.json();
+  t("stats: totals, sources, top tweets with their words, searches", w.status === 200 && sj.days === 7 && sj.total.open === 3 && sj.total.visit === 1 && sj.from[0][0] === "wa" && sj.open[0][0] === sid && sj.open[0][1] === 3
+    && typeof sj.text === "object" && sj.search[0][0] === "صيام عاشوراء" && sj.search0.length === 1 && !sj.total.evil && sj.daily.some(r => r.kind === "visit"), JSON.stringify(sj).slice(0, 400));
+}
 w = await as("/api/progress", ack); const pj = await w.json();
 t("progress: per year, per reviewer, two weeks, latest choices", w.status === 200 && pj.years.length === 2 && pj.reviewers.some(r => r.by === "tg:" + SHEIKH && r.approved >= 1 && r.last)
   && pj.days.length >= 1 && pj.recent.length >= 1 && pj.recent.every(r => typeof r.text === "string") && /^\d{4}-\d\d-\d\d$/.test(pj.since), JSON.stringify(pj).slice(0, 400));

@@ -12,6 +12,7 @@
      GET|POST /api/publish   (owner) commit the choices        POST /api/bot  (owner) register the bot's webhook
      GET  /api/progress  (owner) kept / left out / left, per year and per reviewer, the last 14 days, the latest choices
      GET|POST /api/people, DELETE /api/people/:tg   (owner) the bot's reviewers (plus the REVIEWERS secret) and who asked
+     GET  /api/stats?days=7|30|90|365   (owner) the site's anonymous counts («الإحصاءات»; worker/stats.js on the site collects them)
      GET  /fonts/naskh.woff2, /fonts/kufi.woff2   the page's two fonts (the site's own, site/fonts/ on main), cached a year
 
    Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
@@ -70,6 +71,28 @@ async function font(name, env, fetcher) {
   const r = await fetcher(base + file, { cf: { cacheTtl: 2592000, cacheEverything: true } }).catch(() => null);
   if (!r || !r.ok) return new Response("font unavailable", { status: 502, headers: { ...SEC, "cache-control": "no-store" } });
   return new Response(r.body, { headers: { ...SEC, "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } });
+}
+
+/* «الإحصاءات» (owner): the site's anonymous counts (worker/stats.js writes them to this database) for the last N days: totals,
+   visits and shares per day, the top keys of each kind, and the words of the tweets in the top lists (read from tweets/ on main) */
+const STATS_SCHEMA = "CREATE TABLE IF NOT EXISTS stats (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, key))";
+export async function stats(DB, data, d) {
+  const days = [7, 30, 90, 365].includes(Number(d)) ? Number(d) : 30;
+  const since = new Date(Date.now() + 3 * 3600e3 - (days - 1) * 86400e3).toISOString().slice(0, 10);
+  await DB.prepare(STATS_SCHEMA).run();
+  const [{ results: rows = [] }, { results: daily = [] }] = await Promise.all([
+    DB.prepare("SELECT kind, key, SUM(n) AS n FROM stats WHERE day >= ? GROUP BY kind, key ORDER BY n DESC").bind(since).all(),
+    DB.prepare("SELECT day, kind, SUM(n) AS n FROM stats WHERE day >= ? AND kind IN ('visit', 'page', 'open', 'shared', 'copy') GROUP BY day, kind ORDER BY day").bind(since).all(),
+  ]);
+  const by = {}; for (const r of rows) (by[r.kind] ||= []).push([r.key, r.n]);
+  const top = (k, n = 15) => (by[k] || []).slice(0, n);
+  const ids = new Set([...top("open"), ...top("shared"), ...top("copy")].map(([id]) => id)), text = {};
+  const years = new Set([...ids].map(id => new Date(Number(BigInt(id) >> 22n) + 1288834974657).getUTCFullYear()));   // a tweet id carries its time
+  for (const y of years) for (const t of await data.year(y).catch(() => [])) if (ids.has(t.id)) text[t.id] = String(t.text || "").slice(0, 220);
+  const topics = (await data.topics().catch(() => ({ topics: [] }))).topics || [];
+  return { days, since, daily, total: Object.fromEntries(Object.entries(by).map(([k, l]) => [k, l.reduce((a, [, n]) => a + n, 0)])),
+    visit: by.visit || [], from: by.from || [], page: top("page", 40), open: top("open"), shared: top("shared"), copy: top("copy"), share: by.share || [],
+    search: top("search", 30), search0: top("search0", 30), text, topics: topics.map(x => ({ key: x.key, t: x.t })) };
 }
 
 export async function handle(req, env, { fetcher = fetch } = {}) {
@@ -144,6 +167,7 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
         reviewers: pr.reviewers.map(r => ({ ...r, name: names[r.by] || "" })), days: pr.days,
         recent: pr.recent.map(r => ({ ...r, name: names[r.by] || "", text: (texts[r.id] || "").slice(0, 160) })) });
     }
+    if (path === "/api/stats" && req.method === "GET") return json(await stats(env.DB, data, p.get("days")));
     if (path === "/api/people" && req.method === "GET") {
       const fixed = String(env.REVIEWERS || "").split(/[,\s]+/).filter(x => /^\d{3,15}$/.test(x));
       return json({ people: await db.people(), fixed, knocks: await db.knocks() });

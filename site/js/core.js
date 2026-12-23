@@ -159,7 +159,7 @@ const hijriFull = new Intl.DateTimeFormat(HIJRI, { day: "numeric", month: "long"
 const hijriYear = new Intl.DateTimeFormat(HIJRI, { year: "numeric", timeZone: "UTC" });
 const at = d => new Date(d + "T12:00:00Z");
 export const fmtDate = d => d ? hijriFull.format(at(d)) : "";
-const HM = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
+export const HM = ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"];
 // `hd` = Hijri date taken from the source ("1433-3-2", "1427-3" or just "1426"); otherwise convert the Gregorian `date`.
 const fmtHijri = hd => { const [y, m, d] = hd.split("-").map(Number); return [d ? fmtNum(d) : "", m ? HM[m - 1] : "", fmtNum(y), "هـ"].filter(Boolean).join(" "); };
 export const ldate = l => l.hd ? fmtHijri(l.hd) : l.date ? (l.pd ? "تاريخ النشر: " : "") + fmtDate(l.date) : "";   // pd: a re-post, the date is the post's (owner 2026-12-17)
@@ -253,7 +253,14 @@ export const parseBody = text => String(text ?? "").split("\n").map(l => l.trim(
    feat, quote?, media: [{ type: "photo", src } | { type: "video", src, poster, dur } | { type, x: true } (not copied yet: link to X)] }],
    topics: [{ key, t }] }. Everything is whitelisted again here; the text is plain (one line = one paragraph). */
 export const tweetById = Object.create(null);
-const hijriY = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { year: "numeric", timeZone: "Asia/Riyadh" });
+const hijriYMD = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
+/* [Hijri year, month 1-12, day] of a YYYY-MM-DD day (Umm al-Qura) */
+export const hijriParts = day => { const p = Object.fromEntries(hijriYMD.formatToParts(new Date(day + "T12:00:00Z")).map(x => [x.type, x.value])); return [parseInt(p.year, 10) || 0, parseInt(p.month, 10) || 0, parseInt(p.day, 10) || 0]; };
+/* a day number (days since 1970 in Riyadh): «فائدة اليوم» changes with it, the same for every visitor that day */
+export const dayNo = (day = todayRiyadh()) => Math.floor(Date.parse(day + "T00:00:00Z") / 86400e3);
+/* tweets search: norm() plus the common prefixes (و ف ب ك ل، ال) taken off each word, so «والصلاة» finds «الصلاة» and «صلاة» */
+export const twStem = w => { w = norm(w); for (const p of ["وال", "فال", "بال", "كال", "لل", "ال"]) if (w.startsWith(p) && w.length - p.length >= 2) return w.slice(p.length); return /^[وفبل]/.test(w) && w.length > 3 ? w.slice(1) : w; };
+export const twTerms = q => cleanQuery(q).split(/\s+/).map(twStem).filter(w => w.length > 1).slice(0, 8);
 export const riyadhDay = iso => new Date(Date.parse(iso) + 3 * 3600e3).toISOString().slice(0, 10);
 export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) {
   const given = raw && typeof raw === "object" && Array.isArray(raw.tweets) ? raw.tweets : [], seen = new Set(), out = [];
@@ -269,8 +276,9 @@ export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) 
     if (!text && !media.length) continue;
     seen.add(String(x.id));
     const day = riyadhDay(x.at), quote = /^https:\/\/x\.com\/i\/status\/\d{5,25}$/.test(String(x.quote)) ? String(x.quote) : "";
-    out.push({ id: String(x.id), at: String(x.at), date: day, hy: parseInt(hijriY.format(new Date(day + "T12:00:00Z")), 10) || 0, text, media,
-      topics: (Array.isArray(x.topics) ? x.topics : []).filter(k => keys.has(k)).slice(0, 3), feat: x.feat === true, ...(quote ? { quote } : {}) });
+    const [hy, hm, hd] = hijriParts(day);
+    out.push({ id: String(x.id), at: String(x.at), date: day, hy, hm, hd, text, media,
+      topics: (Array.isArray(x.topics) ? x.topics : []).filter(k => keys.has(k)).slice(0, 3), feat: x.feat === true, ...(x.daily === true ? { daily: true } : {}), ...(quote ? { quote } : {}) });
   }
   return { topics: topics.filter(k => out.some(t => t.topics.includes(k.key))), tweets: out.sort((a, b) => b.at.localeCompare(a.at)) };
 }
