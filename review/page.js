@@ -1,63 +1,97 @@
-/* The review page: one small HTML document (about 10 KB over the wire), its CSS and script inline, no fonts, no third-party
-   anything. Made for an older reader on a slow phone connection: large text, one post per screen, two big buttons, every choice
-   saved at once and kept on the phone until it reaches the server (retried by itself when the connection comes back).
-   Pictures load in X's small size; a video loads only when tapped. The owner also gets «كل التغريدات» (the sheikhmaher review
-   desk: a year at a time, filters, search, sort, change any choice, reword, change topics) and «النشر» (commit the choices).
+/* The review page: one small HTML document (under 25 KB, about 7 KB over the wire), its CSS and script inline, no third-party
+   anything. Made for an older reader on a slow phone connection: a light page with large text and high contrast, two big
+   buttons, every choice saved at once and kept on the phone until it reaches the server (retried by itself when the connection
+   comes back). Two ways to read, remembered on the device: «واحدة واحدة» (one tweet with the next two shown under it and the
+   last choices, each can be changed) and «قائمة» (a list of tweets, each with its own buttons; the default on wide screens).
+   Fonts: the site's own Noto Naskh Arabic (reading text, 400 only) and Reem Kufi (headings, buttons, numbers, 700 only),
+   about 60 KB once, served from this Worker at /fonts/ and kept by the browser for a year; the page shows at once in the
+   phone's own font while they load. Pictures load in X's small size; a video loads only when tapped. The owner also gets
+   «كل التغريدات» (the sheikhmaher review desk: a year at a time, filters, search, sort, change any choice, reword, change
+   topics) and «النشر» (commit the choices).
 
    The script below is plain ES2017 for old phones, written without backticks or "${" so it can live in this template. */
 
+const AR_RANGE = "U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF";
+export const FONTS = { "naskh.woff2": "site/fonts/noto-naskh-arabic-arabic-400-normal.woff2", "kufi.woff2": "site/fonts/reem-kufi-arabic-700-normal.woff2" };
+
 const CSS = String.raw`
-:root{--bg:#f3ead9;--card:#fffaf0;--ink:#1d1b16;--mute:#5d564a;--line:#d9ccb3;--keep:#1f6b4a;--hide:#8c2f39;--ind:#16224a;--acc:#a63f17}
-@media (prefers-color-scheme:dark){:root{--bg:#10162e;--card:#18203f;--ink:#f3ead9;--mute:#c9bfae;--line:#2c3763;--keep:#2f8f64;--hide:#b04450;--ind:#0b1024}}
+@font-face{font-family:RNaskh;src:url(/fonts/naskh.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:${AR_RANGE}}
+@font-face{font-family:RKufi;src:url(/fonts/kufi.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:${AR_RANGE}}
+:root{--bg:#f5f2eb;--card:#fff;--ink:#1b1a17;--mute:#5a5549;--line:#e2dacb;--soft:#efe9de;--keep:#1d6b48;--keep-s:#e3f1e9;--hide:#9a2f3b;--hide-s:#f8e7e9;--ind:#16224a;--ind-s:#e7ebf5;--acc:#a63f17;--acc-s:#f8e9df;--r:1.25rem;--sh:0 1px 2px #16224a0f,0 12px 32px -18px #16224a40;--k:RKufi,"Segoe UI",Tahoma,sans-serif;color-scheme:light}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 20px/1.7 "Noto Naskh Arabic","Geeza Pro","Traditional Arabic","Segoe UI",Tahoma,sans-serif}
-header{background:var(--ind);color:#fff;padding:.6rem 1rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
-header h1{font-size:1.15rem;margin:0;flex:1}
-header nav{display:flex;gap:.4rem}
-header nav button{font:inherit;font-size:.95rem;background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:.6rem;padding:.25rem .7rem;min-height:44px}
-header nav button[aria-pressed=true]{background:#fff;color:var(--ind)}
-main{max-width:46rem;margin:0 auto;padding:1rem 1rem 13rem}
-.bar{height:.7rem;background:var(--line);border-radius:1rem;overflow:hidden;margin:.3rem 0 .2rem}.bar i{display:block;height:100%;background:var(--keep);width:0}
-.prog{color:var(--mute);font-size:1.05rem;display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;align-items:center}
-select,input[type=search],input[type=password]{font:inherit;font-size:1.05rem;padding:.35rem .6rem;border:2px solid var(--line);border-radius:.6rem;background:var(--card);color:var(--ink);min-height:48px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1.1rem 1.2rem;margin-top:.8rem}
-.date{color:var(--mute);font-size:1rem;margin-bottom:.4rem}
-.text{font-size:1.45rem;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
-.media{margin-top:.8rem;display:grid;gap:.4rem;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
-.media button{padding:0;border:0;background:var(--line);border-radius:.7rem;overflow:hidden;position:relative;min-height:8rem;cursor:pointer;font:inherit;color:#fff}
-.media img{display:block;width:100%;height:auto;max-height:26rem;object-fit:contain;background:#0001}
-.media .play{position:absolute;inset:auto 0 0 0;background:#000a;padding:.4rem;font-size:1.1rem}
-.media video{width:100%;max-height:28rem;border-radius:.7rem;background:#000}
-.note{color:var(--mute);font-size:1rem;margin-top:.5rem}
-.acts{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1px solid var(--line);padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom))}
-.acts .in{max-width:46rem;margin:0 auto}
-.row{display:flex;gap:.6rem}.row+.row{margin-top:.55rem}
-.big{flex:1;font:inherit;font-size:1.6rem;font-weight:700;min-height:4.6rem;border:0;border-radius:1rem;color:#fff;cursor:pointer}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 20px/1.75 RNaskh,"Noto Naskh Arabic","Geeza Pro","Traditional Arabic",Tahoma,serif}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.hin{max-width:72rem;margin:0 auto;padding:.5rem 1rem;display:flex;gap:.6rem 1rem;align-items:center;flex-wrap:wrap}
+.brand{display:flex;gap:.65rem;align-items:center;flex:1;min-width:13rem}.brand svg{width:2.4rem;height:2.4rem;color:var(--ind);flex:none}
+.brand b{display:block;font:700 1.15rem/1.35 var(--k);color:var(--ind)}.brand small{display:block;font-size:.85rem;line-height:1.5;color:var(--mute)}
+.seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:.25rem;gap:.2rem}
+.seg button{border:0;background:transparent;border-radius:999px;padding:0 1rem;min-height:44px;font:700 .95rem var(--k);color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ind);box-shadow:0 1px 3px #16224a2e}
+.out{border:0;background:transparent;color:var(--mute);text-decoration:underline;min-height:44px;font-size:.95rem}
+main{max-width:46rem;margin:0 auto;padding:1rem 1rem 14rem}body.mode-list main{max-width:72rem;padding-bottom:3rem}
+.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.panel{padding:1rem 1.2rem}
+.stats{display:flex;align-items:flex-end;gap:1.6rem;flex-wrap:wrap}.stats>div{min-width:6rem}
+.num{display:block;font:700 2rem/1.15 var(--k);color:var(--ind)}.lbl{color:var(--mute);font-size:1rem}
+.ctl{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-inline-start:auto}
+select,input[type=search],input[type=password]{font-size:1.05rem;padding:.25rem .8rem;border:1.5px solid var(--line);border-radius:.8rem;background:var(--card);min-height:48px}
+.bar{height:.6rem;background:var(--soft);border-radius:999px;overflow:hidden;margin-top:.9rem}.bar i{display:block;height:100%;width:0;background:var(--keep);border-radius:999px;transition:width .3s}
+.sync{font-size:.95rem;color:var(--mute);margin-top:.45rem;min-height:1.6em}.sync.warn{color:var(--acc);font-family:var(--k);font-weight:700}
+.card{padding:1.15rem 1.3rem;margin-top:1rem}
+.meta{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.6rem}
+.chip{font-size:.9rem;line-height:1.7;padding:0 .75rem;border-radius:999px;background:var(--soft);color:var(--mute)}
+.chip.feat{background:var(--acc-s);color:var(--acc);font-family:var(--k);font-weight:700}.chip.tp{background:var(--ind-s);color:var(--ind)}
+.text{font-size:1.5rem;line-height:2.05;white-space:pre-wrap;overflow-wrap:anywhere}
+.media{margin-top:.9rem;display:grid;gap:.4rem;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}
+.media button{padding:0;border:0;background:var(--soft);border-radius:.9rem;overflow:hidden;position:relative;min-height:8rem;color:#fff}
+.media img{display:block;width:100%;height:auto;max-height:26rem;object-fit:contain}
+.media .play{position:absolute;inset:auto 0 0 0;background:#000000b3;padding:.35rem;font-size:1.05rem}
+.media video{width:100%;max-height:28rem;border-radius:.9rem;background:#000}.media .full{grid-column:1/-1}
+.foot{margin-top:.7rem;font-size:.9rem}.foot a,.note{color:var(--mute)}.note{font-size:1rem}
+.acts{position:fixed;inset:auto 0 0 0;background:#fffffff5;border-top:1px solid var(--line);box-shadow:0 -10px 30px -20px #16224a59;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom))}
+body.mode-list .acts{display:none}.acts .in{max-width:46rem;margin:0 auto}
+.row{display:flex;gap:.6rem}.row+.row{margin-top:.55rem}.card .row{margin-top:1rem}
+.big{flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;font:700 1.55rem var(--k);min-height:4.4rem;border:0;border-radius:1.1rem;color:#fff}
+.big svg{width:1.5rem;height:1.5rem;flex:none}.card .big{font-size:1.25rem;min-height:3.7rem}
 .keep{background:var(--keep)}.hide{background:var(--hide)}
-.sm{flex:1;font:inherit;font-size:1.15rem;min-height:3.2rem;border:2px solid var(--line);border-radius:.8rem;background:var(--card);color:var(--ink);cursor:pointer}
-button:disabled{opacity:.45}button:focus-visible,select:focus-visible,input:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
-.sync{font-size:.95rem;color:var(--mute);text-align:center;margin-top:.45rem;min-height:1.4em}.sync.warn{color:var(--acc);font-weight:700}
-.toast{position:fixed;top:4.5rem;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ind);color:#fff;padding:.6rem 1.2rem;border-radius:2rem;font-size:1.25rem;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
-.done{text-align:center;font-size:1.3rem;padding:2rem 1rem}
-.list .item{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.7rem .9rem;margin-top:.6rem}
-.list .item p{margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.05rem}
-.list .meta{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;color:var(--mute);font-size:.9rem}
-.badge{border-radius:1rem;padding:0 .6rem;font-size:.85rem;color:#fff}
-.list .set{display:flex;gap:.4rem;margin-top:.4rem}.list .set button{font:inherit;font-size:.95rem;min-height:40px;border-radius:.6rem;border:2px solid var(--line);background:transparent;color:var(--ink);padding:0 .7rem}
-.list .set button[aria-pressed=true],.list .set button.on{border-color:var(--keep);background:var(--keep);color:#fff;font-weight:700}
-.list .item.approved{border-inline-start:6px solid var(--keep)}.list .item.skipped{border-inline-start:6px solid var(--hide);opacity:.75}
-.badge.approved{background:var(--keep)}.badge.skipped{background:var(--hide)}.badge.pending{background:#7a6f5c}.badge.feat{background:var(--acc)}.badge.sens{background:#b5651d}.badge.ed{background:#5b4a8a}
-.tp{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.4rem}.tchip{display:inline-flex;align-items:center;gap:.2rem;font-size:.9rem;padding:0 .2rem 0 .6rem;border-radius:1rem;background:#1f6b4a22}.tchip.sug{background:transparent;border:1px dashed var(--line)}
-.tchip .x{min-height:32px;min-width:32px;border:0;background:transparent;color:inherit;font-size:1.1rem;cursor:pointer}.tp select{min-height:36px;font-size:.95rem}
-.list textarea{width:100%;min-height:8rem;font:inherit;font-size:1.05rem;line-height:1.8;padding:.5rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink)}
-.media button.full{grid-column:1/-1}
-.filters{display:flex;gap:.5rem;flex-wrap:wrap}.filters input{flex:1;min-width:10rem}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem 1.2rem;margin-top:.8rem}
-.panel button.go{font:inherit;font-size:1.2rem;font-weight:700;min-height:3.4rem;border:0;border-radius:.8rem;background:var(--acc);color:#fff;padding:0 1.4rem;cursor:pointer}
-a{color:inherit}.hidden{display:none!important}.mt{margin-top:.5rem}.wide{width:100%;margin-top:.8rem}.panel h2{margin-top:0;font-size:1.3rem}
-header .out{font:inherit;font-size:.9rem;background:transparent;color:#fff;border:0;text-decoration:underline;min-height:44px}
-.login{max-width:24rem;margin:3rem auto;padding:1.5rem}.login label{display:block;font-size:1.2rem;margin-bottom:.4rem}.login input{width:100%}
+.sm{flex:1;font-size:1.1rem;min-height:3.1rem;border:1.5px solid var(--line);border-radius:.9rem;background:var(--card)}
+button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.h2{font:700 1.05rem var(--k);color:var(--mute);margin:1.6rem .3rem 0}
+.peek .card{box-shadow:none;padding:.8rem 1.1rem;margin-top:.6rem;background:#fffc}
+.peek .text{font-size:1.15rem;line-height:1.95;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.peek .meta{margin-bottom:.2rem}
+.r{display:flex;align-items:center;gap:.6rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:.35rem .9rem .35rem .4rem;margin-top:.5rem}
+.r .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05rem}
+.pill{flex:none;font:700 .85rem/1.9 var(--k);padding:0 .7rem;border-radius:999px}
+.approved>.pill,.state.approved{background:var(--keep-s);color:var(--keep)}.skipped>.pill,.state.skipped{background:var(--hide-s);color:var(--hide)}
+.lnk{border:0;background:transparent;color:var(--ind);text-decoration:underline;min-height:44px;padding:0 .7rem;font-size:1.05rem}
+.state{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:1rem;padding:.2rem 1rem .2rem .3rem;border-radius:1rem;font:700 1.1rem var(--k)}
+.card.approved{border-color:#9ccab4}.card.skipped{border-color:#e3b3b9}.card.skipped .text,.card.skipped .media{opacity:.55}
+.grid{display:grid;gap:0 1rem;align-items:start}@media (min-width:1000px){.grid{grid-template-columns:1fr 1fr}}
+.toast{position:fixed;top:5rem;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ind);color:#fff;padding:.5rem 1.3rem;border-radius:999px;font:700 1.15rem var(--k);opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}.toast.on{opacity:1}
+.done{text-align:center;padding:2.4rem 1.2rem;font-size:1.3rem}.done .sm{flex:none;padding:0 1.4rem;margin-top:.8rem}
+.wide{width:100%;margin-top:1rem}.hidden{display:none!important}a{color:inherit}
+.login{max-width:25rem;margin:3rem auto;padding:1.6rem}.login label{display:block;font:700 1.2rem var(--k);margin-bottom:.5rem}.login input{width:100%}
 .login .big{width:100%;margin-top:1rem;background:var(--ind)}.err{color:var(--hide);font-weight:700;margin-top:.6rem}
+`;
+
+/* only on the owner's page: the desk's list, filters and the publish panel */
+const DESK_CSS = String.raw`
+.filters{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}.filters input{flex:1;min-width:10rem}.filters .sm[aria-pressed=true]{border-color:var(--ind);background:var(--ind);color:#fff}
+.list .item{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:.8rem 1rem;margin-top:.7rem;box-shadow:var(--sh)}
+.list .item p{margin:.3rem 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.1rem;line-height:1.9}
+.list .meta{align-items:center;gap:.5rem;color:var(--mute);font-size:.9rem;margin:0}
+.badge{border-radius:999px;padding:0 .65rem;font:700 .8rem/1.9 var(--k);color:#fff}
+.badge.approved{background:var(--keep)}.badge.skipped{background:var(--hide)}.badge.pending{background:#7a6f5c}.badge.feat{background:var(--acc)}.badge.sens{background:#b5651d}.badge.ed{background:#5b4a8a}
+.list .item.approved{border-inline-start:5px solid var(--keep)}.list .item.skipped{border-inline-start:5px solid var(--hide)}.list .item.skipped p{opacity:.65}
+.set{display:flex;gap:.4rem;margin-top:.5rem}.set button{font-size:.95rem;min-height:42px;border-radius:.7rem;border:1.5px solid var(--line);background:transparent;padding:0 .9rem}
+.set button.on{border-color:var(--keep);background:var(--keep);color:#fff;font-family:var(--k);font-weight:700}
+.tp{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.4rem}.tchip{display:inline-flex;align-items:center;gap:.2rem;font-size:.9rem;padding:0 .2rem 0 .7rem;border-radius:999px;background:var(--ind-s);color:var(--ind)}.tchip.sug{background:transparent;border:1px dashed var(--line);color:var(--mute)}
+.tchip .x{min-height:32px;min-width:32px;border:0;background:transparent;font-size:1.1rem}.tp select{min-height:36px;font-size:.95rem}
+.list textarea{width:100%;min-height:8rem;font-size:1.1rem;line-height:1.9;padding:.6rem;border:1.5px solid var(--line);border-radius:.8rem;background:var(--bg)}
+.panel+.panel{margin-top:1rem}.panel h2{margin:0 0 .4rem;font:700 1.25rem var(--k);color:var(--ind)}
+button.go{font:700 1.2rem var(--k);min-height:3.4rem;border:0;border-radius:.9rem;background:var(--acc);color:#fff;padding:0 1.5rem}
 `;
 
 const SCRIPT = String.raw`
@@ -84,6 +118,8 @@ const SCRIPT = String.raw`
   var toastT;
   function toast(t) { var e = $("#toast"); e.textContent = t; e.className = "toast on"; clearTimeout(toastT); toastT = setTimeout(function () { e.className = "toast"; }, 1400); }
   window.RV.toast = toast;
+  var ICON = { approved: $("#keep svg"), skipped: $("#hide svg") };
+  var ico = function (s) { return ICON[s].cloneNode(true); };
 
   /* ---------- choices waiting to reach the server (kept on the phone) ---------- */
   var pending = store.get("rv-q", []), sending = false, wait = 2000, authLost = false;
@@ -108,15 +144,15 @@ const SCRIPT = String.raw`
   addEventListener("online", function () { wait = 2000; flush(); });
   function choose(p, status) { pending = pending.filter(function (c) { return c.id !== p.id; }); pending.push({ id: p.id, year: p.year, status: status }); store.set("rv-q", pending); flush(); }
 
-  /* ---------- one tweet at a time ---------- */
+  /* ---------- the queue ---------- */
   var year = store.get("rv-year", 0), queue = [], cur = null, history = [], seen = {}, after = "", resume = store.get("rv-at-" + year, ""), loading = null, years = [], endReached = false, topicName = {};
-  var done = 0, total = 0;
+  var done = 0, total = 0, mode = store.get("rv-mode", "") || (window.matchMedia && matchMedia("(min-width:900px)").matches ? "list" : "one"), items = [], chosen = {};
   function counts() {
     var ys = years.filter(function (y) { return !year || y.year === year; });
     total = 0; var d = 0; ys.forEach(function (y) { total += y.count; d += y.approved + y.skipped; }); done = d;
     redraw();
   }
-  function redraw() { $("#bar").style.width = (total ? Math.round(100 * done / total) : 0) + "%"; $("#left").textContent = "بقي " + AR(Math.max(0, total - done)) + " من " + AR(total); }
+  function redraw() { $("#bar").style.width = (total ? Math.round(100 * done / total) : 0) + "%"; $("#ndone").textContent = AR(done); $("#nleft").textContent = AR(Math.max(0, total - done)); }
   function loadState() {
     return api("GET", "/api/state").then(function (j) {
       years = j.years; j.topics.forEach(function (t) { topicName[t.key] = t.t; }); window.RV.topics = j.topics; window.RV.years = j.years;
@@ -125,10 +161,10 @@ const SCRIPT = String.raw`
       if (window.RV.onState) window.RV.onState(j);
     });
   }
-  function more() {
+  function more(n) {
     if (loading) return loading;
     var where = after ? "&after=" + after : resume ? "&from=" + resume : "";
-    loading = api("GET", "/api/next?n=8&year=" + year + where).then(function (j) {
+    loading = api("GET", "/api/next?n=" + (n || 8) + "&year=" + year + where).then(function (j) {
       loading = null; resume = "";
       var fresh = j.list.filter(function (p) { return !seen[p.id] && !pending.some(function (c) { return c.id === p.id; }); });
       if (j.list.length) after = j.list[j.list.length - 1].id;
@@ -138,6 +174,8 @@ const SCRIPT = String.raw`
     }, function (e) { loading = null; throw e; });
     return loading;
   }
+
+  /* ---------- one tweet ---------- */
   function mediaView(p) {
     if (!p.media.length) return null;
     var box = el("div", { "class": "media" });
@@ -153,59 +191,109 @@ const SCRIPT = String.raw`
     });
     return box;
   }
+  function chips(p) {
+    var c = [el("span", { "class": "chip", text: day(p.date) })];
+    if (p.feat) c.push(el("span", { "class": "chip feat", text: "★ من المختارة" }));
+    p.sug.forEach(function (k) { c.push(el("span", { "class": "chip tp", text: topicName[k] || k })); });
+    if (p.replyTo) c.push(el("span", { "class": "chip", text: "ردٌّ على @" + p.replyTo }));
+    if (p.quote) c.push(el("span", { "class": "chip", text: "تقتبس تغريدة أخرى" }));
+    return el("div", { "class": "meta" }, c);
+  }
+  function card(p, tail, cls) {
+    return el("article", { "class": "card" + (cls ? " " + cls : ""), "data-id": p.id }, [chips(p), el("div", { "class": "text", dir: "auto", text: p.text || "(بدون نص)" }),
+      cls === "peek" ? null : mediaView(p), cls === "peek" ? null : el("div", { "class": "foot" }, [el("a", { href: "https://x.com/i/status/" + p.id, target: "_blank", rel: "noopener noreferrer", text: "عرضها في إكس" })]), tail]);
+  }
+  var SAID = { approved: "احتفظتم بها", skipped: "استبعدتموها" };
+  function finished(box, retry) {
+    box.innerHTML = "";
+    var left = total > done && Object.keys(seen).length;
+    box.appendChild(el("div", { "class": "card done" }, [
+      el("p", { text: total <= done ? "انتهت المراجعة" + (year ? " لهذه السنة" : "") + "، جزاكم الله خيرًا." : "لا توجد تغريدات أخرى الآن." }),
+      left ? el("button", { type: "button", "class": "sm", text: "عرض التغريدات المؤجّلة", onclick: function () { seen = {}; after = ""; resume = ""; endReached = false; retry(); } }) : null]));
+  }
   function render() {
-    var box = $("#post"); box.innerHTML = "";
+    var box = $("#post");
     $("#keep").disabled = $("#hide").disabled = $("#later").disabled = !cur;
     $("#undo").disabled = !history.length;
-    if (!cur) {
-      var later = Object.keys(seen).length && total > done;
-      box.appendChild(el("div", { "class": "card done" }, [
-        el("p", { text: total <= done ? "انتهت المراجعة" + (year ? " لهذه السنة" : "") + "، جزاكم الله خيرًا." : "لا توجد تغريدات أخرى الآن." }),
-        later ? el("button", { type: "button", "class": "sm", text: "عرض التغريدات المؤجّلة", onclick: function () { seen = {}; after = ""; resume = ""; endReached = false; next(); } }) : null,
-      ]));
-      return;
-    }
-    var tags = [cur.feat ? "⭐ من المختارة" : "", cur.replyTo ? "↩️ ردٌّ على @" + cur.replyTo : "", cur.sug.length ? "الموضوع: " + cur.sug.map(function (k) { return topicName[k] || k; }).join("، ") : ""].filter(Boolean).join(" · ");
-    box.appendChild(el("article", { "class": "card" }, [
-      el("div", { "class": "date", text: "📅 " + day(cur.date) }),
-      el("div", { "class": "text", dir: "auto", text: cur.text || "(بدون نص)" }),
-      mediaView(cur),
-      cur.quote ? el("p", { "class": "note", text: "↪️ هذه التغريدة تقتبس تغريدة أخرى." }) : null,
-      tags ? el("p", { "class": "note", text: tags }) : null,
-    ]));
+    if (!cur) { finished(box, next); side(); return; }
+    box.innerHTML = ""; box.appendChild(card(cur));
     store.set("rv-at-" + year, cur.id);
-    scrollTo(0, 0);
+    side(); scrollTo(0, 0);
+  }
+  function side() {   // the next two, and the last three choices (each can be changed)
+    var pk = $("#peek"), rc = $("#recent"), nx = cur ? queue.slice(0, 2) : [], last = history.slice(-3).reverse();
+    pk.innerHTML = ""; rc.innerHTML = "";
+    if (nx.length) { pk.appendChild(el("h2", { "class": "h2", text: "التالية" })); nx.forEach(function (p) { pk.appendChild(card(p, null, "peek")); }); }
+    if (last.length) rc.appendChild(el("h2", { "class": "h2", text: "آخر ما اخترتم" }));
+    last.forEach(function (h) {
+      rc.appendChild(el("div", { "class": "r " + h.s }, [el("span", { "class": "pill", text: SAID[h.s] }), el("span", { "class": "t", dir: "auto", text: h.p.text || "(بدون نص)" }),
+        el("button", { type: "button", "class": "lnk", text: "تغيير", onclick: function () { reopen(h.p); } })]));
+    });
+  }
+  function reopen(p) {
+    history = history.filter(function (h) { return h.p.id !== p.id; });
+    choose(p, "pending"); done--; redraw();
+    if (cur) queue.unshift(cur);
+    cur = p; render(); toast("أعيدت للمراجعة");
   }
   function next() {
     cur = queue.shift() || null;
-    if (cur || endReached) { render(); if (queue.length < 4 && !endReached) more().catch(function () {}); return; }
+    if (cur || endReached) { render(); if (queue.length < 4 && !endReached) more().then(side, function () {}); return; }
     $("#post").innerHTML = ""; $("#post").appendChild(el("p", { "class": "note", text: "جارٍ التحميل…" }));
     more().then(next, function (e) { $("#post").innerHTML = ""; $("#post").appendChild(el("div", { "class": "card done" }, [el("p", { text: e.auth ? "انتهت مدة الدخول، أعيدوا فتح الصفحة." : "تعذّر الاتصال. تحققوا من الإنترنت." }), el("button", { type: "button", "class": "sm", text: "إعادة المحاولة", onclick: next })])); });
   }
   function decide(status) {
     if (!cur) return;
-    choose(cur, status); history.push(cur); done++; redraw();
-    toast(status === "approved" ? "✅ احتفظتم بها" : "✖️ استبعدتموها");
+    choose(cur, status); history.push({ p: cur, s: status }); done++; redraw();
+    toast(status === "approved" ? "✓ احتفظتم بها" : "✕ استبعدتموها");
     next();
   }
   $("#keep").addEventListener("click", function () { decide("approved"); });
   $("#hide").addEventListener("click", function () { decide("skipped"); });
-  $("#later").addEventListener("click", function () { if (cur) { toast("⏭ أُجّلت"); next(); } });
-  $("#undo").addEventListener("click", function () {
-    var p = history.pop(); if (!p) return;
-    choose(p, "pending"); done--; redraw();
-    if (cur) queue.unshift(cur);
-    cur = p; render(); toast("↩️ تم التراجع");
-  });
+  $("#later").addEventListener("click", function () { if (cur) { toast("أُجّلت"); next(); } });
+  $("#undo").addEventListener("click", function () { var h = history[history.length - 1]; if (h) reopen(h.p); });
+
+  /* ---------- a list, each tweet with its own buttons ---------- */
+  function acts(p) {
+    var s = chosen[p.id];
+    if (s) return el("div", { "class": "state " + s }, [el("span", { text: (s === "approved" ? "✓ " : "✕ ") + SAID[s] }),
+      el("button", { type: "button", "class": "lnk", text: "تراجع", onclick: function () {
+        choose(p, "pending"); delete chosen[p.id]; history = history.filter(function (h) { return h.p.id !== p.id; }); done--; redraw(); swap(p); } })]);
+    var b = function (st, cls, label) { return el("button", { type: "button", "class": "big " + cls, onclick: function () {
+      choose(p, st); chosen[p.id] = st; history.push({ p: p, s: st }); done++; redraw(); swap(p); } }, [ico(st), el("span", { text: label })]); };
+    return el("div", { "class": "row" }, [b("approved", "keep", "احتفظ"), b("skipped", "hide", "استبعد")]);
+  }
+  function lcard(p) { return card(p, acts(p), chosen[p.id]); }
+  function swap(p) { var o = document.querySelector("#list [data-id='" + p.id + "']"); if (o) o.replaceWith(lcard(p)); }
+  function fill(first) {
+    var box = $("#list"), mb = $("#lnext");
+    var add = function () { var n = queue.splice(0); items = items.concat(n); n.forEach(function (p) { box.appendChild(lcard(p)); });
+      if (!items.length) finished(box, function () { fill(true); }); mb.classList.toggle("hidden", endReached || !items.length); mb.disabled = false; };
+    if (first) { box.innerHTML = ""; items = []; }
+    if (queue.length >= 10 || endReached) { add(); return; }
+    mb.disabled = true; if (first) box.appendChild(el("p", { "class": "note", text: "جارٍ التحميل…" }));
+    more(12).then(function () { if (first) box.innerHTML = ""; add(); }, function (e) { mb.disabled = false; if (first) box.innerHTML = ""; toast(e.auth ? "انتهت مدة الدخول" : "تعذّر الاتصال"); });
+  }
+  $("#lnext").addEventListener("click", function () { fill(false); });
+
+  function setMode(m) {
+    mode = m; store.set("rv-mode", m);
+    document.body.classList.toggle("mode-list", m === "list");
+    $("#one").classList.toggle("hidden", m !== "one"); $("#many").classList.toggle("hidden", m !== "list");
+    document.querySelectorAll("[data-mode]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === m)); });
+    if (m === "list") { if (cur) queue.unshift(cur); cur = null; fill(true); }
+    else { queue = items.filter(function (p) { return !chosen[p.id]; }).concat(queue); items = []; chosen = {}; $("#list").innerHTML = ""; next(); }
+  }
+  document.querySelectorAll("[data-mode]").forEach(function (b) { b.addEventListener("click", function () { if (b.getAttribute("data-mode") !== mode) setMode(b.getAttribute("data-mode")); }); });
   $("#year").addEventListener("change", function () {
     year = parseInt(this.value, 10) || 0; store.set("rv-year", year);
-    queue = []; cur = null; seen = {}; endReached = false; after = ""; resume = store.get("rv-at-" + year, "");
-    counts(); next();
+    queue = []; cur = null; items = []; chosen = {}; seen = {}; endReached = false; after = ""; resume = store.get("rv-at-" + year, "");
+    counts(); if (mode === "list") fill(true); else next();
   });
 
   syncLine(); flush();
   loadState().catch(function () {});
-  next();
+  setMode(mode);
 })();
 `;
 
@@ -316,21 +404,29 @@ const DESK = String.raw`
 `;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const head = (nonce, title) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>${esc(title)}</title><style nonce="${nonce}">${CSS}</style></head>`;
+/* the site's mark: an arch of the Madinah arcades with a star at its keystone (STAR in site/js/core.js) */
+const MARK = `<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 37V18a13 13 0 0 1 26 0v19"/><path d="M13 37V20a7 7 0 0 1 14 0v17"/><path d="M4 37h32"/></g><path d="M20 3l1.6 3.4L25 8l-3.4 1.6L20 13l-1.6-3.4L15 8l3.4-1.6z" fill="currentColor"/></svg>`;
+const ICON_KEEP = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+const ICON_HIDE = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+const head = (nonce, title, css = CSS) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#ffffff"><title>${esc(title)}</title><link rel="preload" href="/fonts/naskh.woff2" as="font" type="font/woff2" crossorigin><style nonce="${nonce}">${css}</style></head>`;
+const brand = `<div class="brand">${MARK}<div><b>مراجعة التغريدات</b><small>فضيلة الشيخ د. إبراهيم بن صالح المحيميد</small></div></div>`;
 
 export function reviewPage({ nonce, admin, signOut }) {
-  return `${head(nonce, "مراجعة التغريدات")}<body data-admin="${admin ? 1 : 0}">
-<header><h1>مراجعة تغريدات الشيخ</h1>${admin ? `<nav aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</header>
+  return `${head(nonce, "مراجعة التغريدات", admin ? CSS + DESK_CSS : CSS)}<body data-admin="${admin ? 1 : 0}">
+<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
 <main>
 <section id="v-review">
-  <div class="prog"><span id="left">…</span><label>السنة: <select id="year"><option value="0">كل السنوات</option></select></label></div>
-  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
-  <div id="post" aria-live="polite"></div>
+  <div class="panel"><div class="stats"><div><span class="num" id="ndone">…</span><span class="lbl">تمت مراجعتها</span></div><div><span class="num" id="nleft">…</span><span class="lbl">باقية</span></div>
+    <div class="ctl"><select id="year" aria-label="السنة"><option value="0">كل السنوات</option></select>
+    <div class="seg" role="group" aria-label="طريقة العرض"><button type="button" data-mode="one" aria-pressed="false">واحدة واحدة</button><button type="button" data-mode="list" aria-pressed="false">قائمة</button></div></div></div>
+    <div class="bar" aria-hidden="true"><i id="bar"></i></div><div class="sync" id="sync" aria-live="polite"></div></div>
+  <div id="one"><div id="post" aria-live="polite"></div><div class="peek" id="peek"></div><div id="recent"></div></div>
+  <div id="many" class="hidden"><div class="grid" id="list"></div><button type="button" class="sm wide hidden" id="lnext">عرض المزيد</button></div>
 </section>
 ${admin ? `<section id="v-all" class="hidden">
   <div class="filters"><select id="lyear" aria-label="السنة"></select><select id="lsort" aria-label="الترتيب"><option value="feat">المختارة أولًا</option><option value="sens">الحساسة أولًا</option><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option><option value="liked">الأكثر إعجابًا</option></select><select id="ltopic" aria-label="الموضوع"><option value="">كل الموضوعات</option><option value="none">بلا موضوع</option></select></div>
-  <div class="filters mt"><input type="search" id="lq" placeholder="ابحث في النص" aria-label="ابحث في النص"></div>
-  <div class="filters mt"><button type="button" class="sm" data-st="pending">لم تُراجع</button><button type="button" class="sm" data-st="approved">محفوظة</button><button type="button" class="sm" data-st="skipped">مستبعدة</button><button type="button" class="sm" data-st="all">الكل</button></div>
+  <div class="filters"><input type="search" id="lq" placeholder="ابحث في النص" aria-label="ابحث في النص"></div>
+  <div class="filters"><button type="button" class="sm" data-st="pending">لم تُراجع</button><button type="button" class="sm" data-st="approved">محفوظة</button><button type="button" class="sm" data-st="skipped">مستبعدة</button><button type="button" class="sm" data-st="all">الكل</button></div>
   <p class="note" id="lcount"></p><div class="list" id="items"></div><button type="button" class="sm hidden wide" id="lmore">المزيد</button>
 </section>
 <section id="v-pub" class="hidden">
@@ -340,17 +436,16 @@ ${admin ? `<section id="v-all" class="hidden">
 </section>` : ""}
 </main>
 <div class="acts" id="acts"><div class="in">
-  <div class="row"><button type="button" class="big keep" id="keep" disabled>✅ احتفظ</button><button type="button" class="big hide" id="hide" disabled>✖️ استبعد</button></div>
-  <div class="row"><button type="button" class="sm" id="undo" disabled>↩️ تراجع</button><button type="button" class="sm" id="later" disabled>⏭ لاحقًا</button></div>
-  <div class="sync" id="sync" aria-live="polite"></div>
+  <div class="row"><button type="button" class="big keep" id="keep" disabled>${ICON_KEEP}<span>احتفظ</span></button><button type="button" class="big hide" id="hide" disabled>${ICON_HIDE}<span>استبعد</span></button></div>
+  <div class="row"><button type="button" class="sm" id="undo" disabled>↩ تراجع</button><button type="button" class="sm" id="later" disabled>لاحقًا ←</button></div>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 <script nonce="${nonce}">${SCRIPT}</script>${admin ? `<script nonce="${nonce}">${DESK}</script>` : ""}</body></html>`;
 }
 
 export function loginPage({ nonce, error }) {
-  return `${head(nonce, "الدخول: مراجعة التغريدات")}<body><header><h1>مراجعة تغريدات الشيخ</h1></header>
-<main><form class="login card" method="post" action="/login"><label for="p">كلمة المرور</label><input type="password" id="p" name="p" autocomplete="current-password" required autofocus>
+  return `${head(nonce, "الدخول: مراجعة التغريدات")}<body><header><div class="hin">${brand}</div></header>
+<main><form class="login panel" method="post" action="/login"><label for="p">كلمة المرور</label><input type="password" id="p" name="p" autocomplete="current-password" required autofocus>
 <button class="big" type="submit">دخول</button>${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}<p class="note">تبقون مسجّلين في هذا الهاتف ٩٠ يومًا.</p></form></main></body></html>`;
 }
 

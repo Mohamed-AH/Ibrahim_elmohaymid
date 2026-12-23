@@ -25,6 +25,7 @@ const FILES = {
     tw("20260000003", "2026-03-01T10:00:00Z", "ثالثة مختارة")],
   "tweets/scores.json": { "20250000001": ["archive", 1, 0, 2025], "20250000002": ["reply", 0, 0, 2025], "20250000003": ["featured", 5, 1, 2025],
     "20260000001": ["archive", 2, 0, 2026], "20260000002": ["archive", 1, 0, 2026], "20260000003": ["featured", 6, 0, 2026] },
+  "site/fonts/reem-kufi-arabic-700-normal.woff2": "font bytes",
   "tweets/topics.json": { topics: [{ key: "aqeedah", t: "العقيدة والتوحيد" }, { key: "fiqh", t: "الفقه والأحكام" }], tags: { "20260000003": ["aqeedah"] } },
 };
 const BASE = "https://raw.test/";
@@ -140,6 +141,12 @@ const pg = await as("/", ck), body = await pg.text(), nonce = /script-src 'nonce
 t("page: CSP nonce on its script, no owner's desk for the Sheikh", body.includes(`<script nonce="${nonce}">`) && !body.includes('data-tab="all"') && !body.includes("loadYear") && !/ style="/.test(body));
 t("the Sheikh's page is small", Buffer.byteLength(body) < 25000, Buffer.byteLength(body));
 for (const [n, src] of [["simple", SCRIPT_SOURCE], ["desk", DESK_SOURCE]]) { let e = null; try { new Function(src); } catch (x) { e = x; } t(n + " script parses", !e, e && e.message); }
+t("page: the fonts come from this Worker only", /font-src 'self'/.test(pg.headers.get("content-security-policy")) && body.includes('href="/fonts/naskh.woff2"') && !/fonts\.googleapis|https:\/\/[^"']*\.woff2/.test(body));
+w = await H(new Request("https://r/fonts/kufi.woff2"));
+t("a font is served before login, cached a year", w.status === 200 && w.headers.get("content-type") === "font/woff2" && /immutable/.test(w.headers.get("cache-control")) && (await w.text()).includes("font bytes"));
+w = await H(new Request("https://r/fonts/naskh.woff2")); t("a font missing upstream -> 502, not cached", w.status === 502 && w.headers.get("cache-control") === "no-store");
+w = await H(new Request("https://r/fonts/..%2Fwrangler.jsonc")); t("only the two fonts", w.status === 404);
+w = await H(new Request("https://r/fonts/constructor")); t("no prototype names", w.status === 404);
 t("the Sheikh's script avoids newer syntax (old phones)", !/\?\.|\?\?|=>|\blet\b|\bconst\b/.test(SCRIPT_SOURCE));
 const ack = (await login("owner-pass")).headers.get("set-cookie").split(";")[0];
 w = await as("/", ack); t("the owner's page has the desk", (await w.text()).includes('data-tab="all"'));

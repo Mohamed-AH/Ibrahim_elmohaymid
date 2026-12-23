@@ -19,8 +19,11 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
   first, with «✅ احتفظ» and «✖️ استبعد»; «⏭ لاحقًا», «↩️ تراجع», «📅 السنوات», «📊 التقدم». Pictures come as Telegram's compressed copy
   of X's small size; a video is sent only when he taps «▶️ شاهد المقطع». It remembers where he stopped. Only Telegram ids in
   `REVIEWERS` can use it.
-- **Review page** `https://review.mohaymid.com/`: the same one-at-a-time view with very large text (about 10 KB, no fonts, no outside
-  scripts; each choice is kept on the phone until it reaches the server). The owner also gets «كل التغريدات», the sheikhmaher desk:
+- **Review page** `https://review.mohaymid.com/`: a light page with very large text (under 25 KB, no outside scripts; each choice is
+  kept on the phone until it reaches the server). Two ways to read, remembered on the device: «واحدة واحدة» (one tweet with the next
+  two under it and the last three choices, each can be changed) and «قائمة» (a list, each tweet with its own buttons; the default on
+  wide screens). Fonts are the site's own Noto Naskh Arabic and Reem Kufi (one weight each, about 60 KB once, served by the Worker at
+  `/fonts/` from `site/fonts/` on main and cached a year). The owner also gets «كل التغريدات», the sheikhmaher desk:
   a year at a time, filters, search, sort (featured / sensitive first), reword a tweet, change its topics, change any choice; and
   «النشر» → «تحديث الموقع».
 - **Site**: `/tweets/` (by topic, by year, featured, newest), `/tweets/<topic>/`, `/tweets/<Hijri year>/`, `/tweet/<id>/`. Pictures and
