@@ -84,7 +84,7 @@ const DESK_CSS = String.raw`
 .list .item p{margin:.3rem 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.1rem;line-height:1.9}
 .list .meta{align-items:center;gap:.5rem;color:var(--mute);font-size:.9rem;margin:0}
 .badge{border-radius:999px;padding:0 .65rem;font:700 .8rem/1.9 var(--k);color:#fff}
-.badge.approved{background:var(--keep)}.badge.skipped{background:var(--hide)}.badge.pending{background:#7a6f5c}.badge.feat{background:var(--acc)}.badge.sens{background:#b5651d}.badge.ed{background:#5b4a8a}
+.badge.approved{background:var(--keep)}.badge.skipped{background:var(--hide)}.badge.pending{background:#7a6f5c}.badge.feat{background:var(--acc)}.badge.ed{background:#5b4a8a}
 .list .item.approved{border-inline-start:5px solid var(--keep)}.list .item.skipped{border-inline-start:5px solid var(--hide)}.list .item.skipped p{opacity:.65}
 .set{display:flex;gap:.4rem;margin-top:.5rem}.set button{font-size:.95rem;min-height:42px;border-radius:.7rem;border:1.5px solid var(--line);background:transparent;padding:0 .9rem}
 .set button.on{border-color:var(--keep);background:var(--keep);color:#fff;font-family:var(--k);font-weight:700}
@@ -334,7 +334,6 @@ const DESK = String.raw`
     if (q) v = v.filter(t => textOf(t).includes(q) || t.text.includes(q));
     const date = (a, b) => b.date.localeCompare(a.date);
     if (sort === "feat") v.sort((a, b) => (b.feat - a.feat) || date(a, b));
-    else if (sort === "sens") v.sort((a, b) => (b.sens - a.sens) || (b.feat - a.feat) || date(a, b));
     else if (sort === "oldest") v.sort((a, b) => a.date.localeCompare(b.date));
     else if (sort === "liked") v.sort((a, b) => b.likes - a.likes);
     else v.sort(date);
@@ -349,7 +348,7 @@ const DESK = String.raw`
   function card(t) {
     const s = st(t.id), r = reviews[t.id] || {}, edited = r.text && r.text !== t.text, tps = topicsOf(t), mine = !!r.topics;
     const meta = el("div", { class: "meta" }, [el("span", { class: "badge " + s, text: NAMES[s] }), el("span", { text: day(t.date) }),
-      t.feat ? el("span", { class: "badge feat", text: "مختارة" }) : null, t.sens ? el("span", { class: "badge sens", text: "حساسة" }) : null,
+      t.feat ? el("span", { class: "badge feat", text: "مختارة" }) : null,
       t.kind !== "original" ? el("span", { text: t.kind === "reply" ? "ردّ" + (t.replyTo ? " على @" + t.replyTo : "") : "اقتباس" }) : null,
       edited ? el("span", { class: "badge ed", text: "معدّلة" }) : null, t.media.length ? el("span", { text: t.media.some(m => m.type === "video") ? "🎬 مقطع" : "🖼 صورة" }) : null,
       el("a", { href: "https://x.com/i/status/" + t.id, target: "_blank", rel: "noopener noreferrer", text: "على إكس" }),
@@ -480,7 +479,7 @@ export function reviewPage({ nonce, admin, signOut }) {
   <div id="many" class="hidden"><div class="grid" id="list"></div><button type="button" class="sm wide hidden" id="lnext">عرض المزيد</button></div>
 </section>
 ${admin ? `<section id="v-all" class="hidden">
-  <div class="filters"><select id="lyear" aria-label="السنة"></select><select id="lsort" aria-label="الترتيب"><option value="feat">المختارة أولًا</option><option value="sens">الحساسة أولًا</option><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option><option value="liked">الأكثر إعجابًا</option></select><select id="ltopic" aria-label="الموضوع"><option value="">كل الموضوعات</option><option value="none">بلا موضوع</option></select></div>
+  <div class="filters"><select id="lyear" aria-label="السنة"></select><select id="lsort" aria-label="الترتيب"><option value="feat">المختارة أولًا</option><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option><option value="liked">الأكثر إعجابًا</option></select><select id="ltopic" aria-label="الموضوع"><option value="">كل الموضوعات</option><option value="none">بلا موضوع</option></select></div>
   <div class="filters"><input type="search" id="lq" placeholder="ابحث في النص" aria-label="ابحث في النص"></div>
   <div class="filters"><button type="button" class="sm" data-st="pending">لم تُراجع</button><button type="button" class="sm" data-st="approved">محفوظة</button><button type="button" class="sm" data-st="skipped">مستبعدة</button><button type="button" class="sm" data-st="all">الكل</button></div>
   <p class="note" id="lcount"></p><div class="list" id="items"></div><button type="button" class="sm hidden wide" id="lmore">المزيد</button>

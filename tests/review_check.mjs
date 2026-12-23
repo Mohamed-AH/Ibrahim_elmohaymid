@@ -54,7 +54,7 @@ const y26 = await data.year(2026);
 t("review order: featured first, then newest", y26.map(x => x.id).join() === "20260000003,20260000002,20260000001");
 t("short replies left out", !(await data.year(2025)).some(x => x.id === "20250000002"));
 t("media only from X's hosts", y26.find(x => x.id === "20260000001").media.length === 1 && y26.find(x => x.id === "20260000002").media[0].low.endsWith("v320.mp4"));
-t("suggested topics and flags", JSON.stringify(y26[0].sug) === '["aqeedah"]' && y26[0].feat === 1 && (await data.year(2025))[0].sens === 1);
+t("suggested topics and flags", JSON.stringify(y26[0].sug) === '["aqeedah"]' && y26[0].feat === 1 && !("sens" in (await data.year(2025))[0]));
 t("small picture", smallPic("https://pbs.twimg.com/media/A.jpg") === "https://pbs.twimg.com/media/A.jpg?name=small" && smallPic("https://evil.example/a.jpg") === "");
 t("Hijri span label", /١٤٤٧/.test(hijriSpan(2026)));
 t("schema file matches the Worker's", fs.readFileSync(path.join(ROOT, "review/schema.sql"), "utf8").includes("CREATE TABLE IF NOT EXISTS reviews"));

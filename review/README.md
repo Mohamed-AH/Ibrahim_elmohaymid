@@ -24,7 +24,7 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
   two under it and the last three choices, each can be changed) and «قائمة» (a list, each tweet with its own buttons; the default on
   wide screens). Fonts are the site's own Noto Naskh Arabic and Reem Kufi (one weight each, about 60 KB once, served by the Worker at
   `/fonts/` from `site/fonts/` on main and cached a year). The owner also gets «كل التغريدات», the sheikhmaher desk:
-  a year at a time, filters, search, sort (featured / sensitive first), reword a tweet, change its topics, change any choice;
+  a year at a time, filters, search, sort (featured first, newest, oldest, most liked), reword a tweet, change its topics, change any choice;
   «التقدم» (kept / left out / left overall and per year, each reviewer's counts and last activity, the last two weeks, the latest
   choices); «المراجعون» (add or remove the bot's reviewers by Telegram id and name, stored in D1; anyone who writes to the bot
   without being a reviewer is listed there to add with one press; the `REVIEWERS` secret still works); and «النشر» → «تحديث الموقع».
