@@ -25,6 +25,7 @@ const FILES = {
     tw("20260000003", "2026-03-01T10:00:00Z", "ثالثة مختارة")],
   "tweets/scores.json": { "20250000001": ["archive", 1, 0, 2025], "20250000002": ["reply", 0, 0, 2025], "20250000003": ["featured", 5, 1, 2025],
     "20260000001": ["archive", 2, 0, 2026], "20260000002": ["archive", 1, 0, 2026], "20260000003": ["featured", 6, 0, 2026] },
+  "site/fonts/reem-kufi-arabic-700-normal.woff2": "font bytes",
   "tweets/topics.json": { topics: [{ key: "aqeedah", t: "العقيدة والتوحيد" }, { key: "fiqh", t: "الفقه والأحكام" }], tags: { "20260000003": ["aqeedah"] } },
 };
 const BASE = "https://raw.test/";
@@ -107,6 +108,16 @@ sent.length = 0; await go(press(STRANGER, "k:2025:20250000001"));
 t("a stranger cannot press", !(await db.reviews(2025))["20250000001"] && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
 sent.length = 0; await go(msg(STRANGER, "/start"));
 t("a stranger is told their id, and sees no tweet", sent.length === 1 && sent[0].p.text.includes(String(STRANGER)));
+t("the stranger is listed for the owner", (await db.knocks()).some(k => k.tg === String(STRANGER)));
+await db.addPerson(STRANGER, "طالب علم", "web:admin");
+t("added on the owner's page: no longer asking", !(await db.knocks()).some(k => k.tg === String(STRANGER)));
+sent.length = 0; await go(msg(STRANGER, "/start"));
+t("added on the owner's page: the bot lets them review", sent.some(s => s.m === "sendPhoto" || (s.m === "sendMessage" && s.p.reply_markup)));
+await db.removePerson(STRANGER);
+sent.length = 0; await go(press(STRANGER, "k:2025:20250000001"));
+t("removed: can no longer press", !(await db.reviews(2025))["20250000001"] && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
+for (let i = 0; i < 25; i++) await db.knock(5000 + i, "x" + i);
+t("only the 20 latest requests are kept", (await db.knocks()).length === 20);
 sent.length = 0; await go(press(SHEIKH, "k:2025:99999999999"));
 t("an id not in the repo is refused", sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
 let w = await handle(new Request("https://r/tg", { method: "POST", body: "{}" }), env, { fetcher });
@@ -140,6 +151,12 @@ const pg = await as("/", ck), body = await pg.text(), nonce = /script-src 'nonce
 t("page: CSP nonce on its script, no owner's desk for the Sheikh", body.includes(`<script nonce="${nonce}">`) && !body.includes('data-tab="all"') && !body.includes("loadYear") && !/ style="/.test(body));
 t("the Sheikh's page is small", Buffer.byteLength(body) < 25000, Buffer.byteLength(body));
 for (const [n, src] of [["simple", SCRIPT_SOURCE], ["desk", DESK_SOURCE]]) { let e = null; try { new Function(src); } catch (x) { e = x; } t(n + " script parses", !e, e && e.message); }
+t("page: the fonts come from this Worker only", /font-src 'self'/.test(pg.headers.get("content-security-policy")) && body.includes('href="/fonts/naskh.woff2"') && !/fonts\.googleapis|https:\/\/[^"']*\.woff2/.test(body));
+w = await H(new Request("https://r/fonts/kufi.woff2"));
+t("a font is served before login, cached a year", w.status === 200 && w.headers.get("content-type") === "font/woff2" && /immutable/.test(w.headers.get("cache-control")) && (await w.text()).includes("font bytes"));
+w = await H(new Request("https://r/fonts/naskh.woff2")); t("a font missing upstream -> 502, not cached", w.status === 502 && w.headers.get("cache-control") === "no-store");
+w = await H(new Request("https://r/fonts/..%2Fwrangler.jsonc")); t("only the two fonts", w.status === 404);
+w = await H(new Request("https://r/fonts/constructor")); t("no prototype names", w.status === 404);
 t("the Sheikh's script avoids newer syntax (old phones)", !/\?\.|\?\?|=>|\blet\b|\bconst\b/.test(SCRIPT_SOURCE));
 const ack = (await login("owner-pass")).headers.get("set-cookie").split(";")[0];
 w = await as("/", ack); t("the owner's page has the desk", (await w.text()).includes('data-tab="all"'));
@@ -147,6 +164,20 @@ w = await as("/api/tweets?year=2026", ack); t("the owner's desk: a whole year", 
 w = await put(ack, "20260000002", { year: 2026, status: "approved", text: "  نص أوضح  ", topics: ["fiqh", "nope", "fiqh"] });
 const r2 = (await db.reviews(2026))["20260000002"];
 t("the owner rewords and re-topics (unknown topics dropped)", w.status === 200 && r2.text === "نص أوضح" && JSON.stringify(r2.topics) === '["fiqh"]');
+/* ---------- the owner's «التقدم» and «المراجعون» ---------- */
+w = await as("/api/progress", ck); t("progress: owner only", w.status === 403);
+w = await as("/api/progress", ack); const pj = await w.json();
+t("progress: per year, per reviewer, two weeks, latest choices", w.status === 200 && pj.years.length === 2 && pj.reviewers.some(r => r.by === "tg:" + SHEIKH && r.approved >= 1 && r.last)
+  && pj.days.length >= 1 && pj.recent.length >= 1 && pj.recent.every(r => typeof r.text === "string") && /^\d{4}-\d\d-\d\d$/.test(pj.since), JSON.stringify(pj).slice(0, 400));
+const ppl = (cookie, method, path, body) => H(new Request("https://r" + path, { method, headers: { cookie, "x-review": "1", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }));
+w = await ppl(ck, "POST", "/api/people", { tg: "4242", name: "x" }); t("reviewers: the Sheikh's login cannot add", w.status === 403);
+w = await ppl(ack, "POST", "/api/people", { tg: "42a", name: "x" }); t("reviewers: a bad id is refused", w.status === 400);
+w = await ppl(ack, "POST", "/api/people", { tg: "4242", name: "  أبو عبد الله\u0007  " }); t("reviewers: added", w.status === 200);
+w = await as("/api/people", ack); let pe = await w.json();
+t("reviewers: listed with the secret's ids and the requests", pe.people.some(x => x.tg === "4242" && x.name === "أبو عبد الله") && Array.isArray(pe.fixed) && pe.knocks.length === 20);
+w = await ppl(ack, "DELETE", "/api/people/4242"); pe = await (await as("/api/people", ack)).json();
+t("reviewers: removed", w.status === 200 && !pe.people.some(x => x.tg === "4242"));
+w = await H(new Request("https://r/api/people/4242", { method: "DELETE", headers: { cookie: ack } })); t("reviewers: a delete needs the page's header", w.status === 400);
 for (let i = 0; i < 10; i++) await login("guess" + i, "6.6.6.6");
 w = await login("owner-pass", "6.6.6.6"); t("10 wrong passwords lock that address out", w.status === 429);
 w = await login("owner-pass", "7.7.7.7"); t("other addresses still log in", w.status === 303);

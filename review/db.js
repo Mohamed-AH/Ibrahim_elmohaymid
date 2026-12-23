@@ -10,6 +10,9 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS decisions_by ON decisions (by, n DESC)",
   "CREATE TABLE IF NOT EXISTS reviewers (who TEXT PRIMARY KEY, year INTEGER NOT NULL DEFAULT 0, cursor TEXT NOT NULL DEFAULT '', updated TEXT)",
   "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+  // bot reviewers added from the owner's page (the REVIEWERS secret still counts too), and who wrote to the bot without being one
+  "CREATE TABLE IF NOT EXISTS people (tg TEXT PRIMARY KEY, name TEXT NOT NULL, added TEXT NOT NULL, by TEXT)",
+  "CREATE TABLE IF NOT EXISTS knocks (tg TEXT PRIMARY KEY, name TEXT NOT NULL, at TEXT NOT NULL)",
 ];
 const ready = new WeakMap();
 export const ensureSchema = DB => { if (!ready.has(DB)) ready.set(DB, DB.batch(SCHEMA.map(s => DB.prepare(s))).catch(e => { ready.delete(DB); throw e; })); return ready.get(DB); };
@@ -61,6 +64,42 @@ export function store(DB) {
       const m = await api.me(who);
       await DB.prepare("INSERT INTO reviewers (who, year, cursor, updated) VALUES (?, ?, ?, ?) ON CONFLICT(who) DO UPDATE SET year = excluded.year, cursor = excluded.cursor, updated = excluded.updated")
         .bind(who, year ?? m.year, cursor ?? m.cursor, now()).run();
+    },
+
+    /* ---------- bot reviewers (owner's page «المراجعون») ---------- */
+    people: () => all("SELECT tg, name, added, by FROM people ORDER BY added"),
+    async isPerson(tg) { return !!(await one("SELECT 1 AS x FROM people WHERE tg = ?", String(tg))); },
+    async addPerson(tg, name, by) {
+      await DB.batch([
+        DB.prepare("INSERT INTO people (tg, name, added, by) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(tg) DO UPDATE SET name = ?2").bind(String(tg), name, now(), by),
+        DB.prepare("DELETE FROM knocks WHERE tg = ?").bind(String(tg)),
+      ]);
+    },
+    async removePerson(tg) { await DB.prepare("DELETE FROM people WHERE tg = ?").bind(String(tg)).run(); },
+    knocks: () => all("SELECT tg, name, at FROM knocks ORDER BY at DESC"),
+    /* someone not (yet) a reviewer wrote to the bot: keep the 20 latest, so the owner can add them with one press */
+    async knock(tg, name) {
+      await DB.batch([
+        DB.prepare("INSERT INTO knocks (tg, name, at) VALUES (?1, ?2, ?3) ON CONFLICT(tg) DO UPDATE SET name = ?2, at = ?3").bind(String(tg), name, now()),
+        DB.prepare("DELETE FROM knocks WHERE tg NOT IN (SELECT tg FROM knocks ORDER BY at DESC LIMIT 20)"),
+      ]);
+    },
+
+    /* ---------- progress (owner's page «التقدم») ---------- */
+    async progress(sinceDay) {   // sinceDay: "YYYY-MM-DD", the first day of the activity chart and of "this week" counts
+      const [mine, last, recentBy, days, recent] = await Promise.all([
+        all("SELECT by, status, COUNT(*) AS n FROM reviews WHERE status != 'pending' AND by IS NOT NULL GROUP BY by, status"),
+        all("SELECT by, MAX(at) AS at FROM decisions GROUP BY by"),
+        all("SELECT by, COUNT(*) AS n FROM decisions WHERE undone = 0 AND status != 'pending' AND at >= ? GROUP BY by", sinceDay),
+        all("SELECT substr(at, 1, 10) AS d, COUNT(*) AS n FROM decisions WHERE undone = 0 AND status != 'pending' AND at >= ? GROUP BY d ORDER BY d", sinceDay),
+        all("SELECT d.id, d.year, d.status, d.by, d.at FROM decisions d WHERE d.undone = 0 ORDER BY d.n DESC LIMIT 12"),
+      ]);
+      const who = {};
+      const w = b => (who[b] ||= { by: b, approved: 0, skipped: 0, week: 0, last: "" });
+      for (const r of mine) w(r.by)[r.status] = r.n;
+      for (const r of last) w(r.by).last = r.at;
+      for (const r of recentBy) w(r.by).week = r.n;
+      return { reviewers: Object.values(who).sort((a, b) => b.last.localeCompare(a.last)), days, recent };
     },
     async getMeta(k) { const r = await one("SELECT v FROM meta WHERE k = ?", k); return r ? r.v : ""; },
     async setMeta(k, v) { await DB.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, String(v)).run(); },
