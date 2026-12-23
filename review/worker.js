@@ -1,22 +1,22 @@
-/* The review Worker (almuhaymid-review, review/wrangler.jsonc): where the Sheikh keeps or hides his old X posts before any of
-   them reaches his site. The public site never reads this database; only «نشر» (owner) sends the kept posts to the repository.
+/* The review Worker (almuhaymid-review, review/wrangler.jsonc): where the Sheikh keeps or leaves out his X tweets before
+   any of them reaches his site, as on the sheikhmaher site. The tweets are read from this repo (review/data.js); the database
+   keeps only the choices (review/db.js). «نشر» (owner) commits tweets/approved.json, tweets/edits.json and
+   tweets/topic_edits.json to main in one commit, and the site rebuilds with the approved tweets.
 
      POST /tg            Telegram webhook of the review bot (review/bot.js); checked by Telegram's secret header, not by login
      GET  /              the review page (review/page.js); login first (review/auth.js)
      GET|POST /login     password login (only when Cloudflare Access is not used)   POST /logout
-     GET  /api/state     counts and years             GET  /api/next     the next unreviewed posts
-     POST /api/decide    keep / hide / back to new    POST /api/undo     undo this reviewer's last choice
-     GET  /api/list      (owner) every post, filtered  GET|POST /api/publish  (owner) commit the kept posts
-     POST /api/bot       (owner) register the bot's webhook
+     GET  /api/state     years, counts, topics          GET  /api/next     the next pending tweets (simple view)
+     PUT  /api/reviews/:id   keep / leave out / back to pending (the owner also: wording, topics)
+     GET  /api/tweets?year=, /api/reviews?year=   (owner) a whole year, for the full list
+     GET|POST /api/publish   (owner) commit the choices        POST /api/bot  (owner) register the bot's webhook
 
-   Settings (wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
-import { store, STATUSES } from "./db.js";
+   Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
+import { store, STATUSES, ensureSchema, nextPending } from "./db.js";
+import { repo, REPO, hijriSpan } from "./data.js";
 import { whoIs, mode, roleFor, sessionCookie, clearCookie } from "./auth.js";
 import { webhook, register } from "./bot.js";
 import { reviewPage, loginPage } from "./page.js";
-import { publicPost } from "./posts.js";
-
-export const REPO = "Mohamed-AH/ibrahim_elmohaymid", FILE = "site/data/tweets.json";
 
 const SEC = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "strict-transport-security": "max-age=15552000",
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()", "x-robots-tag": "noindex, nofollow" };
@@ -26,8 +26,7 @@ function html(body, nonce, status = 200, extra = {}) {
   return new Response(body, { status, headers: { ...SEC, "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": csp, ...extra } });
 }
 const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, "");
-const year = v => { const y = parseInt(v, 10); return y >= 1400 && y <= 1500 ? y : 0; };
-const isoOrEmpty = v => (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(String(v || "")) ? String(v) : "");
+const year = v => { const y = parseInt(v, 10); return y >= 2006 && y <= 2100 ? y : 0; };
 
 /* ---------- login attempts (password mode): 10 wrong in 15 minutes per address -> wait ---------- */
 async function tooMany(db, ip, add) {
@@ -37,35 +36,34 @@ async function tooMany(db, ip, add) {
   return count >= 10;
 }
 
-/* ---------- GitHub: write site/data/tweets.json on main (the site redeploys from main) ---------- */
-async function gitBlobSha(text) {
-  const body = new TextEncoder().encode(text), head = new TextEncoder().encode(`blob ${body.length}\0`), all = new Uint8Array(head.length + body.length);
-  all.set(head); all.set(body, head.length);
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map(b => b.toString(16).padStart(2, "0")).join("");
+/* ---------- GitHub: «نشر» writes the choices to main in one commit (the site rebuilds from main) ---------- */
+export function choiceFiles(rows) {
+  const ok = rows.filter(r => r.status === "approved").sort((a, b) => a.id.localeCompare(b.id));
+  const edits = {}, tedits = {};
+  for (const r of ok) { if (r.text) edits[r.id] = r.text; if (r.topics) tedits[r.id] = JSON.parse(r.topics); }
+  return { count: ok.length, edited: Object.keys(edits).length, files: {
+    "tweets/approved.json": JSON.stringify(ok.map(r => r.id), null, 1) + "\n",
+    "tweets/edits.json": JSON.stringify(edits, null, 1) + "\n",
+    "tweets/topic_edits.json": JSON.stringify(tedits, null, 1) + "\n" } };
 }
-export async function commitTweets(env, posts, fetcher = fetch) {
-  const h = { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "almuhaymid-review", "x-github-api-version": "2022-11-28" };
-  const url = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
-  const text = JSON.stringify({ tweets: posts.map(publicPost) }, null, 1) + "\n";
-  const b64 = s => { let bin = ""; const b = new TextEncoder().encode(s); for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(bin); };
-  for (let n = 0; n < 3; n++) {
-    const cur = await fetcher(url + "?ref=main", { headers: h });
-    if (!cur.ok && cur.status !== 404) throw new Error("GitHub " + cur.status);
-    const sha = cur.ok ? (await cur.json()).sha : undefined;
-    if (sha && sha === await gitBlobSha(text)) return { changed: false };
-    const r = await fetcher(url, { method: "PUT", headers: { ...h, "content-type": "application/json" },
-      body: JSON.stringify({ message: `Tweets (review): publish ${posts.length} approved posts`, content: b64(text), branch: "main", ...(sha ? { sha } : {}) }) });
-    if (r.ok) return { changed: true };
-    if (r.status !== 409 && r.status !== 422) throw new Error("GitHub " + r.status);
-  }
-  throw new Error("GitHub: the file kept changing, try again");
+export async function commitChoices(env, files, message, fetcher = fetch) {
+  const gh = (path, init = {}) => fetcher(`https://api.github.com/repos/${REPO}/${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json",
+    "user-agent": "almuhaymid-review", "x-github-api-version": "2022-11-28", ...(init.body ? { "content-type": "application/json" } : {}) } })
+    .then(async r => { if (!r.ok) throw new Error(`GitHub answered ${r.status} on ${path.split("/").slice(0, 2).join("/")}`); return r.json(); });
+  const ref = await gh("git/ref/heads/main"), head = await gh(`git/commits/${ref.object.sha}`);
+  const tree = await gh("git/trees", { method: "POST", body: JSON.stringify({ base_tree: head.tree.sha, tree: Object.entries(files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })) }) });
+  if (tree.sha === head.tree.sha) return { changed: false };
+  const commit = await gh("git/commits", { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [head.sha] }) });
+  await gh("git/refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
+  return { changed: true };
 }
 
 export async function handle(req, env, { fetcher = fetch } = {}) {
   const url = new URL(req.url), path = url.pathname;
+  if (env.DB) await ensureSchema(env.DB);
   if (path === "/tg") return webhook(req, env, { fetcher });
   if (!env.DB) return new Response("review database not configured", { status: 503 });
-  const db = store(env.DB), m = mode(env);
+  const db = store(env.DB), data = repo(env, fetcher), m = mode(env);
   if (!m) return new Response("login not configured (review/README.md)", { status: 503, headers: SEC });
 
   if (m === "password" && path === "/login") {
@@ -87,29 +85,40 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
   }
   if (path === "/") { const nonce = newNonce(); return html(reviewPage({ nonce, admin: me.admin, signOut: true }), nonce); }
   if (!path.startsWith("/api/")) return new Response("not found", { status: 404, headers: SEC });
-  if (req.method === "POST" && req.headers.get("x-review") !== "1") return json({ error: "bad request" }, 400);   // only the page's own script (no cross-site forms)
-  const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-  const p = url.searchParams;
+  if (req.method !== "GET" && req.headers.get("x-review") !== "1") return json({ error: "bad request" }, 400);   // only the page's own script (no cross-site forms)
+  const p = url.searchParams, y = year(p.get("year"));
   try {
-    if (path === "/api/state" && req.method === "GET") return json({ admin: me.admin, counts: await db.counts(year(p.get("year"))), years: await db.years() });
+    if (path === "/api/state" && req.method === "GET") {
+      const [ys, c, tp] = await Promise.all([data.years(), db.counts(), data.topics()]);
+      return json({ admin: me.admin, topics: tp.topics, years: ys.map(x => ({ ...x, span: hijriSpan(x.year), approved: (c[x.year] || {}).approved || 0, skipped: (c[x.year] || {}).skipped || 0 })) });
+    }
     if (path === "/api/next" && req.method === "GET") {
-      const from = isoOrEmpty(p.get("from"));   // from: resume at a post (included); before: the posts after it
-      return json({ posts: await db.next(year(p.get("year")), from || isoOrEmpty(p.get("before")), Math.min(20, Math.max(1, parseInt(p.get("n"), 10) || 5)), !!from) });
+      const id = v => (/^\d{5,25}$/.test(v || "") ? v : ""), from = id(p.get("from"));   // from: resume at that tweet; after: the ones after it
+      return json(await nextPending(data, db, y, from || id(p.get("after")), Math.min(20, Math.max(1, parseInt(p.get("n"), 10) || 5)), !!from));
     }
-    if (path === "/api/decide" && req.method === "POST") {
-      if (!STATUSES.includes(body.status) || !/^\d{5,25}$/.test(String(body.id))) return json({ error: "bad request" }, 400);
-      const r = await db.decide(body.id, body.status, me.who);
-      return r ? json({ ok: true, ...r }) : json({ error: "not found" }, 404);
+    const rm = path.match(/^\/api\/reviews\/(\d{5,25})$/);
+    if (rm && req.method === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      if (!STATUSES.includes(b.status) || !year(b.year)) return json({ error: "bad request" }, 400);
+      if (!(await data.year(b.year)).some(t => t.id === rm[1])) return json({ error: "not found" }, 404);
+      const extra = {};
+      if (me.admin && "text" in b) extra.text = typeof b.text === "string" && b.text.trim() ? b.text.trim().slice(0, 5000) : null;
+      if (me.admin && "topics" in b) {
+        const keys = new Set((await data.topics()).topics.map(t => t.key));
+        extra.topics = Array.isArray(b.topics) ? [...new Set(b.topics)].filter(k => keys.has(k)).slice(0, 3) : null;
+      }
+      return json({ ok: true, ...(await db.decide(rm[1], b.year, b.status, me.who, extra)) });
     }
-    if (path === "/api/undo" && req.method === "POST") return json({ post: await db.undo(me.who) });
     if (!me.admin) return json({ error: "owner only" }, 403);
-    if (path === "/api/list" && req.method === "GET") return json(await db.list({ status: p.get("status") || "", year: year(p.get("year")), q: String(p.get("q") || "").slice(0, 100), offset: parseInt(p.get("offset"), 10) || 0 }));
-    if (path === "/api/publish" && req.method === "GET") { const last = await db.getMeta("published"); return json({ kept: (await db.counts(0)).kept, last: last ? JSON.parse(last) : null }); }
+    if (path === "/api/tweets" && req.method === "GET") return y ? json(await data.year(y)) : json({ error: "year" }, 400);
+    if (path === "/api/reviews" && req.method === "GET") return y ? json(await db.reviews(y)) : json({ error: "year" }, 400);
+    if (path === "/api/publish" && req.method === "GET") { const last = await db.getMeta("published"); return json({ approved: choiceFiles(await db.all()).count, last: last ? JSON.parse(last) : null }); }
     if (path === "/api/publish" && req.method === "POST") {
       if (!env.GH_TOKEN) return json({ error: "GH_TOKEN is not set" }, 503);
-      const posts = await db.kept(), r = await commitTweets(env, posts, fetcher);
-      if (r.changed) await db.setMeta("published", JSON.stringify({ at: new Date().toISOString(), count: posts.length, by: me.who }));
-      return json({ ok: true, changed: r.changed, count: posts.length });
+      const c = choiceFiles(await db.all());
+      const r = await commitChoices(env, c.files, `Tweets: ${c.count} approved, ${c.edited} reworded (from the review page)`, fetcher);
+      if (r.changed) await db.setMeta("published", JSON.stringify({ at: new Date().toISOString(), count: c.count, by: me.who }));
+      return json({ ok: true, changed: r.changed, count: c.count });
     }
     if (path === "/api/bot" && req.method === "POST") {
       if (!env.REVIEW_BOT_TOKEN) return json({ error: "REVIEW_BOT_TOKEN is not set" }, 503);

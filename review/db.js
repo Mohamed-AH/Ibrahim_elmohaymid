@@ -1,20 +1,60 @@
-/* The review database (D1, review/schema.sql). Every query the bot and the page need, in one place.
-   Order: newest post first. "Next" = the newest unreviewed post older than the reviewer's cursor; at the end it starts again at the
-   top, so posts skipped with «لاحقًا» come back. */
+/* The choices (D1, review/schema.sql): one row per tweet decided. The tweets themselves come from the repo (review/data.js).
+   The Worker creates its tables itself on first use, so setup needs no SQL file run against the remote database. */
 
 const now = () => new Date().toISOString();
-const ROW = "id, created, year, text, kind, media, quote, likes, status, decided_at, decided_by";
-export const STATUSES = ["new", "kept", "hidden"];
-const parse = r => r && { ...r, media: (() => { try { return JSON.parse(r.media || "[]"); } catch { return []; } })() };
+export const STATUSES = ["pending", "approved", "skipped"];
+const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, year INTEGER NOT NULL, status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'skipped')), text TEXT, topics TEXT, at TEXT NOT NULL, by TEXT)",
+  "CREATE INDEX IF NOT EXISTS reviews_year ON reviews (year, status)",
+  "CREATE TABLE IF NOT EXISTS decisions (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, year INTEGER NOT NULL, status TEXT NOT NULL, prev TEXT NOT NULL, by TEXT NOT NULL, at TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS decisions_by ON decisions (by, n DESC)",
+  "CREATE TABLE IF NOT EXISTS reviewers (who TEXT PRIMARY KEY, year INTEGER NOT NULL DEFAULT 0, cursor TEXT NOT NULL DEFAULT '', updated TEXT)",
+  "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+];
+const ready = new WeakMap();
+export const ensureSchema = DB => { if (!ready.has(DB)) ready.set(DB, DB.batch(SCHEMA.map(s => DB.prepare(s))).catch(e => { ready.delete(DB); throw e; })); return ready.get(DB); };
 
 export function store(DB) {
   const one = (sql, ...a) => DB.prepare(sql).bind(...a).first();
   const all = async (sql, ...a) => (await DB.prepare(sql).bind(...a).all()).results || [];
-  const yearSql = y => (y ? " AND year = ?" : "");
-  const yearArg = y => (y ? [y] : []);
-
   const api = {
-    async post(id) { return parse(await one(`SELECT ${ROW} FROM posts WHERE id = ?`, String(id))); },
+    /* { id: { status, text, topics, at, by } } for one year (or every year) */
+    async reviews(year = 0) {
+      const rows = year ? await all("SELECT id, status, text, topics, at, by FROM reviews WHERE year = ?", year) : await all("SELECT id, status, text, topics, at, by FROM reviews");
+      return Object.fromEntries(rows.map(r => [r.id, { ...r, topics: r.topics ? JSON.parse(r.topics) : null }]));
+    },
+    /* decided counts per year: { 2021: { approved, skipped } } */
+    async counts() {
+      const out = {};
+      for (const r of await all("SELECT year, status, COUNT(*) AS n FROM reviews WHERE status != 'pending' GROUP BY year, status")) (out[r.year] ||= { approved: 0, skipped: 0 })[r.status] = r.n;
+      return out;
+    },
+    /* save a choice; text / topics: undefined keeps what is there, null clears it. -> { prev, changed } */
+    async decide(id, year, status, who, { text, topics } = {}) {
+      if (!STATUSES.includes(status)) throw new Error("bad status");
+      const cur = await one("SELECT status, text, topics FROM reviews WHERE id = ?", String(id)), prev = cur ? cur.status : "pending";
+      const t = text === undefined ? (cur ? cur.text : null) : text, tp = topics === undefined ? (cur ? cur.topics : null) : topics ? JSON.stringify(topics) : null;
+      const changed = prev !== status || (cur ? cur.text : null) !== t || (cur ? cur.topics : null) !== tp;
+      if (!changed) return { prev, changed: false };
+      const at = now();
+      await DB.batch([
+        DB.prepare("INSERT INTO reviews (id, year, status, text, topics, at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET status = ?3, text = ?4, topics = ?5, at = ?6, by = ?7")
+          .bind(String(id), year, status, t, tp, at, who),
+        DB.prepare("INSERT INTO decisions (id, year, status, prev, by, at) VALUES (?, ?, ?, ?, ?, ?)").bind(String(id), year, status, prev, who, at),
+      ]);
+      return { prev, changed: true };
+    },
+    /* undo this reviewer's last choice -> { id, year } of the tweet, or null */
+    async undo(who) {
+      const d = await one("SELECT n, id, year, prev FROM decisions WHERE by = ? AND undone = 0 ORDER BY n DESC LIMIT 1", who);
+      if (!d) return null;
+      await DB.batch([
+        DB.prepare("UPDATE reviews SET status = ?, at = ?, by = ? WHERE id = ?").bind(d.prev, now(), who, d.id),
+        DB.prepare("UPDATE decisions SET undone = 1 WHERE n = ?").bind(d.n),
+      ]);
+      return { id: d.id, year: d.year };
+    },
+    async all() { return all("SELECT id, year, status, text, topics FROM reviews"); },
 
     async me(who) { return (await one("SELECT who, year, cursor FROM reviewers WHERE who = ?", who)) || { who, year: 0, cursor: "" }; },
     async setMe(who, { year, cursor }) {
@@ -22,69 +62,24 @@ export function store(DB) {
       await DB.prepare("INSERT INTO reviewers (who, year, cursor, updated) VALUES (?, ?, ?, ?) ON CONFLICT(who) DO UPDATE SET year = excluded.year, cursor = excluded.cursor, updated = excluded.updated")
         .bind(who, year ?? m.year, cursor ?? m.cursor, now()).run();
     },
-
-    /* the next unreviewed posts after `before` (ISO time; "" = from the newest; `from` instead: that time included),
-       wrapping round to the top once */
-    async next(year = 0, before = "", n = 1, from = false) {
-      const q = (b) => all(`SELECT ${ROW} FROM posts WHERE status = 'new'${yearSql(year)}${b ? (from ? " AND created <= ?" : " AND created < ?") : ""} ORDER BY created DESC LIMIT ?`, ...yearArg(year), ...(b ? [b] : []), n);
-      let rows = await q(before);
-      if (rows.length < n && before) rows = [...rows, ...(await q("")).filter(r => !rows.some(x => x.id === r.id))].slice(0, n);
-      return rows.map(parse);
-    },
-
-    async counts(year = 0) {
-      const rows = await all(`SELECT status, COUNT(*) AS n FROM posts WHERE 1 = 1${yearSql(year)} GROUP BY status`, ...yearArg(year));
-      const c = { new: 0, kept: 0, hidden: 0 };
-      for (const r of rows) c[r.status] = r.n;
-      return { ...c, total: c.new + c.kept + c.hidden };
-    },
-    async years() {
-      return all("SELECT year, COUNT(*) AS total, SUM(status = 'new') AS left, SUM(status = 'kept') AS kept FROM posts GROUP BY year ORDER BY year DESC");
-    },
-    /* the place of a post among its year's (or all) posts, newest = 1 */
-    async place(p, year = 0) {
-      const r = await one(`SELECT COUNT(*) AS n FROM posts WHERE created > ?${yearSql(year)}`, p.created, ...yearArg(year));
-      return (r ? r.n : 0) + 1;
-    },
-
-    /* keep / hide / back to new -> { prev, changed }, or null when the post does not exist */
-    async decide(id, status, who) {
-      if (!STATUSES.includes(status)) throw new Error("bad status");
-      const p = await one("SELECT status FROM posts WHERE id = ?", String(id));
-      if (!p) return null;
-      if (p.status === status) return { prev: p.status, changed: false };
-      const at = now();
-      await DB.batch([
-        DB.prepare("UPDATE posts SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?").bind(status, status === "new" ? null : at, status === "new" ? null : who, String(id)),
-        DB.prepare("INSERT INTO decisions (post, status, prev, by, at) VALUES (?, ?, ?, ?, ?)").bind(String(id), status, p.status, who, at),
-      ]);
-      return { prev: p.status, changed: true };
-    },
-    /* undo this reviewer's last choice: the post goes back to what it was. Returns the post, or null when there is nothing to undo. */
-    async undo(who) {
-      const d = await one("SELECT n, post, prev FROM decisions WHERE by = ? AND undone = 0 ORDER BY n DESC LIMIT 1", who);
-      if (!d) return null;
-      await DB.batch([
-        DB.prepare("UPDATE posts SET status = ?, decided_at = CASE WHEN ? = 'new' THEN NULL ELSE decided_at END, decided_by = CASE WHEN ? = 'new' THEN NULL ELSE decided_by END WHERE id = ?").bind(d.prev, d.prev, d.prev, d.post),
-        DB.prepare("UPDATE decisions SET undone = 1 WHERE n = ?").bind(d.n),
-      ]);
-      return api.post(d.post);
-    },
-
-    /* the owner's list: by status, year and words, newest first, 50 a page */
-    async list({ status = "", year = 0, q = "", offset = 0, limit = 50 } = {}) {
-      const where = ["1 = 1"], args = [];
-      if (STATUSES.includes(status)) { where.push("status = ?"); args.push(status); }
-      if (year) { where.push("year = ?"); args.push(year); }
-      for (const w of String(q).split(/\s+/).filter(Boolean).slice(0, 5)) { where.push("text LIKE ? ESCAPE '\\'"); args.push("%" + w.replace(/[\\%_]/g, c => "\\" + c) + "%"); }
-      const total = (await one(`SELECT COUNT(*) AS n FROM posts WHERE ${where.join(" AND ")}`, ...args)).n;
-      const rows = await all(`SELECT ${ROW} FROM posts WHERE ${where.join(" AND ")} ORDER BY created DESC LIMIT ? OFFSET ?`, ...args, Math.min(limit, 100), Math.max(0, offset | 0));
-      return { total, rows: rows.map(parse) };
-    },
-    async kept() { return (await all(`SELECT ${ROW} FROM posts WHERE status = 'kept' ORDER BY created DESC`)).map(parse); },
-
     async getMeta(k) { const r = await one("SELECT v FROM meta WHERE k = ?", k); return r ? r.v : ""; },
     async setMeta(k, v) { await DB.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(k, String(v)).run(); },
   };
   return api;
+}
+
+/* The review queue, shared by the bot and the simple page: the next pending tweets after `after` (a tweet id) in a year's review
+   order, wrapping round once (so «لاحقًا» comes back last); year 0 = the newest year that still has tweets left.
+   -> { year, list: [tweet…], left: pending in that year } */
+export async function nextPending(data, db, year, after = "", n = 1, from = false) {   // from: start at `after` itself (resuming)
+  const years = (await data.years()).map(y => y.year);
+  for (const y of year ? [year] : years) {
+    const list = await data.year(y), done = await db.reviews(y);
+    const pend = list.filter(t => !done[t.id] || done[t.id].status === "pending");
+    if (!pend.length && !year) continue;
+    const j = after ? list.findIndex(t => t.id === after) - (from ? 1 : 0) : -1;
+    const rest = after && j >= -1 && list.some(t => t.id === after) ? [...pend.filter(t => list.indexOf(t) > j), ...pend.filter(t => list.indexOf(t) <= j)] : pend;
+    return { year: y, list: rest.slice(0, n), left: pend.length };
+  }
+  return { year, list: [], left: 0 };
 }

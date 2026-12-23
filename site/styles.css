@@ -721,5 +721,7 @@ body{line-height:1.85}
 .tw-q{font-size:14.5px}.tw-q a{color:var(--mute)}
 .tw-f{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .tw-f a,.tw-f span{display:inline-flex;align-items:center;gap:6px}.tw-f a:hover{color:var(--link)}
+.tw-f .tw-t{padding:0 10px;border-radius:99px;border:1px solid var(--line)}
+.tw.feat{border-color:var(--brass)}
 .tw-more{text-align:center;margin:26px 0 0}
 @media (prefers-reduced-motion:reduce){.tw{animation:none}}

@@ -2,15 +2,15 @@
 r"""Copy the pictures and videos of the Sheikh's approved X posts into our R2 bucket (the audio's bucket). Run on YOUR machine,
 with the same .env as tools/fetch_audio.py (R2_*, MEDIA_BASE; docs/audio-hosting.md). No Telegram login is needed.
 
-    git pull                                   # first: the site/data/tweets.json that «نشر» on the review page committed
+    git pull                                   # first: the tweets/approved.json that «تحديث الموقع» on the review page committed
     python tools/fetch_tweet_media.py --dry-run
     python tools/fetch_tweet_media.py          # download from X, upload, record in site/data/media.json
     git add site/data/media.json && git commit -m "Tweets: host media" && git push
 
-Only posts the Sheikh kept are in site/data/tweets.json, so only their media are copied. Each file goes to R2 as
-tweets/<sha16>.<jpg|mp4> (cached forever) and  X's URL -> our URL  is recorded in site/data/media.json; the build shows a post
-once all of its pictures and videos are hosted. Pictures are taken in X's "large" size (2048 px at most), videos as the file
-review/posts.js chose for the site (≤ 1.1 Mbit/s). Resumable (Ctrl+C any time; the next run carries on).
+Only the media of tweets the Sheikh approved (tweets/approved.json) are copied. Each file goes to R2 as
+tweets/<sha16>.<jpg|mp4> (cached forever) and  X's URL -> our URL  is recorded in site/data/media.json; the build then shows the
+picture or video on the site instead of a link to X. Pictures are taken in X's "large" size (2048 px at most), videos as the file
+tools/tweets_merge.py chose for the site (≤ 1.1 Mbit/s). Resumable (Ctrl+C any time; the next run carries on).
 """
 import argparse, json, os, sys, tempfile, time, urllib.request
 from pathlib import Path
@@ -18,19 +18,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_audio import ROOT, load_env, load_manifest, r2_client, save, sha256, upload   # noqa: E402
 
-TWEETS = ROOT / "site" / "data" / "tweets.json"
+TWEETS = ROOT / "tweets"
 HOSTS = ("https://pbs.twimg.com/", "https://video.twimg.com/")
 MAX_BYTES = 200e6
 
 
 def todo_list(manifest):
-    tweets = json.loads(TWEETS.read_text(encoding="utf-8")).get("tweets", []) if TWEETS.exists() else []
+    approved = set(json.loads((TWEETS / "approved.json").read_text(encoding="utf-8"))) if (TWEETS / "approved.json").exists() else set()
     out, seen = [], set()
-    for t in tweets:
-        for m in t.get("media", []):
-            for kind, u in (("video", m.get("src")) if m.get("type") == "video" else ("photo", m.get("src")), ("photo", m.get("poster"))):
-                if u and u.startswith(HOSTS) and u not in manifest and u not in seen:
-                    seen.add(u); out.append({"url": u, "kind": kind, "post": t.get("id", "")})
+    for f in sorted((TWEETS / "collected").glob("[0-9]*.json")) if approved else []:
+        for t in json.loads(f.read_text(encoding="utf-8")):
+            if t.get("id") not in approved: continue
+            for m in t.get("media", []):
+                for kind, u in (("photo", m.get("url")), ("video", m.get("video") if m.get("type") == "video" else None)):
+                    if u and u.startswith(HOSTS) and u not in manifest and u not in seen:
+                        seen.add(u); out.append({"url": u, "kind": kind, "post": t["id"]})
     return out
 
 

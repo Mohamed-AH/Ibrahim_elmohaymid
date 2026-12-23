@@ -2,7 +2,7 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 
-export function d1(schemaFile) {
+export function d1(schemaFile = "") {
   const db = new DatabaseSync(":memory:");
   if (schemaFile) db.exec(fs.readFileSync(schemaFile, "utf8"));
   const stmt = (sql, args = []) => ({

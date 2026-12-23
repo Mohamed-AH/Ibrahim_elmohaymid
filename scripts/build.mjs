@@ -28,17 +28,26 @@ if (hosted) console.log(`${(ALL.lessons || []).length - LIB.lessons.length} less
 init(readJSON("catalogue.json"), LIB, readJSON("data/bio.json", true), MEDIA, readJSON("data/articles.json", true));
 const DB = state.DB;
 setAnnouncements(readJSON("data/announcements.json", true));   // posters whose end date has passed are left out
-/* The Sheikh's X posts that he kept (site/data/tweets.json, written by the review Worker's «نشر», review/README.md). Their pictures
-   and videos play from our R2 copies (tools/fetch_tweet_media.py records them in media.json, like the audio): a post whose media are
-   not copied yet waits, like an unhosted lesson. SHOW_UNHOSTED=1 keeps X's own links (for a local look only: the CSP blocks them). */
+/* The Sheikh's X tweets that he approved, as on the sheikhmaher site: tweets/collected/<year>.json (tools/tweets_merge.py) and
+   tweets/topics.json are in the repo; the review Worker's «تحديث الموقع» (review/README.md) commits tweets/approved.json (the ids he
+   kept), tweets/edits.json (reworded) and tweets/topic_edits.json. Only approved tweets are published. Pictures and videos show from
+   our R2 copies once tools/fetch_tweet_media.py has made them (media.json); until then the tweet links to them on X.
+   TWEETS_DIR=<folder>: tests (a folder laid out like tweets/). */
 {
-  const raw = process.env.TWEETS_JSON ? JSON.parse(fs.readFileSync(path.resolve(process.env.TWEETS_JSON), "utf8")) : readJSON("data/tweets.json", true), keepX = !!process.env.SHOW_UNHOSTED;   // TWEETS_JSON=<file>: tests
-  const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : keepX ? u : "";
+  const TD = process.env.TWEETS_DIR ? path.resolve(process.env.TWEETS_DIR) : path.join(ROOT, "tweets");
+  const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(TD, f), "utf8")); } catch { return d; } };
+  const approved = new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
+  const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : "";
+  const rows = [];
+  if (approved.size) for (const f of fs.readdirSync(path.join(TD, "collected")).filter(f => /^\d{4}\.json$/.test(f))) for (const t of rd("collected/" + f, [])) {
+    if (!approved.has(t.id)) continue;
+    rows.push({ id: t.id, at: t.date, text: typeof edits[t.id] === "string" ? edits[t.id] : t.text, topics: tedits[t.id] || tp.tags[t.id] || [], feat: (sc[t.id] || [])[0] === "featured", quote: t.quote,
+      media: (t.media || []).map(m => m.type === "video" ? (ours(m.url) && ours(m.video) ? { type: "video", poster: ours(m.url), src: ours(m.video), dur: m.dur } : { type: "video", x: true })
+        : ours(m.url) ? { type: "photo", src: ours(m.url) } : { type: "photo", x: true }) });
+  }
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { return new URL(m.url).origin; } catch { return ""; } }).filter(o => o.startsWith("https://")))];
-  const ok = new RegExp("^(" + [...hosts, ...(keepX ? ["https://pbs.twimg.com", "https://video.twimg.com"] : [])].map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")/");
-  const given = raw && Array.isArray(raw.tweets) ? raw.tweets : [];
-  setTweets({ tweets: given.map(t => ({ ...t, media: (Array.isArray(t && t.media) ? t.media : []).map(m => m && m.type === "video" ? { ...m, src: ours(m.src), poster: ours(m.poster) } : m && { ...m, src: ours(m.src) }) })) }, hosts.length || keepX ? ok : /^$/);
-  if (given.length) console.log(`${state.tweets.length} approved tweets published` + (given.length > state.tweets.length ? `, ${given.length - state.tweets.length} wait for their pictures or videos (tools/fetch_tweet_media.py)` : ""));
+  setTweets({ tweets: rows, topics: tp.topics }, new RegExp("^(" + (hosts.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)") + ")/"));
+  if (approved.size) console.log(`${state.tweets.length} approved tweets published (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -65,7 +74,7 @@ if (state.articles.length) write("data/articles.json", JSON.stringify({ articles
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.articles.length) { routes.push(href.articles()); for (const a of state.articles) routes.push(href.article(a.id)); }
-if (state.tweets.length) { routes.push(href.tweets()); for (const y of tweetYears()) routes.push(href.tweetYear(y)); for (const t of state.tweets) routes.push(href.tweet(t.id)); }
+if (state.tweets.length) { routes.push(href.tweets()); for (const y of tweetYears()) routes.push(href.tweetYear(y)); for (const k of state.tweetTopics) routes.push(href.tweetTopic(k.key)); for (const t of state.tweets) routes.push(href.tweet(t.id)); }
 if (state.bio) routes.push("/about/");
 if (state.ann.length) routes.push("/announcements/");   // no page (and no sitemap entry) while there are no posters
 if (hasDocs()) routes.push("/tazkiyat/");

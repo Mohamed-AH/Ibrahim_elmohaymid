@@ -1,8 +1,8 @@
 /* The review page: one small HTML document (about 10 KB over the wire), its CSS and script inline, no fonts, no third-party
    anything. Made for an older reader on a slow phone connection: large text, one post per screen, two big buttons, every choice
    saved at once and kept on the phone until it reaches the server (retried by itself when the connection comes back).
-   Pictures load in X's small size; a video loads only when tapped. The owner also gets «كل التغريدات» (change any choice, search)
-   and «النشر» (send the kept posts to the site).
+   Pictures load in X's small size; a video loads only when tapped. The owner also gets «كل التغريدات» (the sheikhmaher review
+   desk: a year at a time, filters, search, sort, change any choice, reword, change topics) and «النشر» (commit the choices).
 
    The script below is plain ES2017 for old phones, written without backticks or "${" so it can live in this template. */
 
@@ -42,9 +42,15 @@ button:disabled{opacity:.45}button:focus-visible,select:focus-visible,input:focu
 .list .item{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.7rem .9rem;margin-top:.6rem}
 .list .item p{margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.05rem}
 .list .meta{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;color:var(--mute);font-size:.9rem}
-.badge{border-radius:1rem;padding:0 .6rem;font-size:.85rem;color:#fff}.badge.new{background:#7a6f5c}.badge.kept{background:var(--keep)}.badge.hidden{background:var(--hide)}
+.badge{border-radius:1rem;padding:0 .6rem;font-size:.85rem;color:#fff}
 .list .set{display:flex;gap:.4rem;margin-top:.4rem}.list .set button{font:inherit;font-size:.95rem;min-height:40px;border-radius:.6rem;border:2px solid var(--line);background:transparent;color:var(--ink);padding:0 .7rem}
-.list .set button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.list .set button[aria-pressed=true],.list .set button.on{border-color:var(--keep);background:var(--keep);color:#fff;font-weight:700}
+.list .item.approved{border-inline-start:6px solid var(--keep)}.list .item.skipped{border-inline-start:6px solid var(--hide);opacity:.75}
+.badge.approved{background:var(--keep)}.badge.skipped{background:var(--hide)}.badge.pending{background:#7a6f5c}.badge.feat{background:var(--acc)}.badge.sens{background:#b5651d}.badge.ed{background:#5b4a8a}
+.tp{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.4rem}.tchip{display:inline-flex;align-items:center;gap:.2rem;font-size:.9rem;padding:0 .2rem 0 .6rem;border-radius:1rem;background:#1f6b4a22}.tchip.sug{background:transparent;border:1px dashed var(--line)}
+.tchip .x{min-height:32px;min-width:32px;border:0;background:transparent;color:inherit;font-size:1.1rem;cursor:pointer}.tp select{min-height:36px;font-size:.95rem}
+.list textarea{width:100%;min-height:8rem;font:inherit;font-size:1.05rem;line-height:1.8;padding:.5rem;border:2px solid var(--line);border-radius:.6rem;background:var(--bg);color:var(--ink)}
+.media button.full{grid-column:1/-1}
 .filters{display:flex;gap:.5rem;flex-wrap:wrap}.filters input{flex:1;min-width:10rem}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem 1.2rem;margin-top:.8rem}
 .panel button.go{font:inherit;font-size:1.2rem;font-weight:700;min-height:3.4rem;border:0;border-radius:.8rem;background:var(--acc);color:#fff;padding:0 1.4rem;cursor:pointer}
@@ -57,7 +63,6 @@ header .out{font:inherit;font-size:.9rem;background:transparent;color:#fff;borde
 const SCRIPT = String.raw`
 (function () {
   "use strict";
-  var ADMIN = document.body.getAttribute("data-admin") === "1";
   var $ = function (s) { return document.querySelector(s); };
   var AR = function (n) { return new Intl.NumberFormat("ar-EG").format(n); };
   var ARY = function (n) { return new Intl.NumberFormat("ar-EG", { useGrouping: false }).format(n); };
@@ -75,11 +80,13 @@ const SCRIPT = String.raw`
     return fetch(path, { method: method, credentials: "same-origin", headers: body ? { "content-type": "application/json", "x-review": "1" } : { "x-review": "1" }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { if (r.status === 401 || r.status === 403) { var e = new Error("auth"); e.auth = true; throw e; } if (!r.ok) throw new Error("http " + r.status); return r.json(); });
   }
+  window.RV = { api: api, day: day, small: small, el: el };
   var toastT;
   function toast(t) { var e = $("#toast"); e.textContent = t; e.className = "toast on"; clearTimeout(toastT); toastT = setTimeout(function () { e.className = "toast"; }, 1400); }
+  window.RV.toast = toast;
 
   /* ---------- choices waiting to reach the server (kept on the phone) ---------- */
-  var pending = store.get("rv-pending", []), sending = false, wait = 2000, authLost = false;
+  var pending = store.get("rv-q", []), sending = false, wait = 2000, authLost = false;
   function syncLine() {
     var s = $("#sync");
     if (authLost) { s.textContent = "انتهت مدة الدخول. أعيدوا فتح الصفحة لتسجيل الدخول، واختياراتكم محفوظة في الهاتف."; s.className = "sync warn"; return; }
@@ -90,8 +97,8 @@ const SCRIPT = String.raw`
     if (sending || !pending.length || authLost) { syncLine(); return; }
     sending = true; syncLine();
     var c = pending[0];
-    api("POST", "/api/decide", { id: c.id, status: c.status }).then(function () {
-      pending.shift(); store.set("rv-pending", pending); wait = 2000; sending = false; flush();
+    api("PUT", "/api/reviews/" + c.id, { year: c.year, status: c.status }).then(function () {
+      pending.shift(); store.set("rv-q", pending); wait = 2000; sending = false; flush();
     }, function (e) {
       sending = false;
       if (e.auth) { authLost = true; syncLine(); return; }
@@ -99,33 +106,35 @@ const SCRIPT = String.raw`
     });
   }
   addEventListener("online", function () { wait = 2000; flush(); });
-  function choose(id, status) { pending = pending.filter(function (c) { return c.id !== id; }); pending.push({ id: id, status: status }); store.set("rv-pending", pending); flush(); }
+  function choose(p, status) { pending = pending.filter(function (c) { return c.id !== p.id; }); pending.push({ id: p.id, year: p.year, status: status }); store.set("rv-q", pending); flush(); }
 
-  /* ---------- review: one post at a time ---------- */
-  var year = store.get("rv-year", 0), queue = [], cur = null, history = [], seen = {}, cursor = "", resume = store.get("rv-at-" + year, ""), loading = null, stats = null, endReached = false;
+  /* ---------- one tweet at a time ---------- */
+  var year = store.get("rv-year", 0), queue = [], cur = null, history = [], seen = {}, after = "", resume = store.get("rv-at-" + year, ""), loading = null, years = [], endReached = false, topicName = {};
+  var done = 0, total = 0;
   function counts() {
-    if (!stats) return;
-    var done = stats.kept + stats.hidden, left = Math.max(0, stats["new"]);
-    $("#bar").style.width = (stats.total ? Math.round(100 * done / stats.total) : 0) + "%";
-    $("#left").textContent = "بقي " + AR(left) + " من " + AR(stats.total);
+    var ys = years.filter(function (y) { return !year || y.year === year; });
+    total = 0; var d = 0; ys.forEach(function (y) { total += y.count; d += y.approved + y.skipped; }); done = d;
+    redraw();
   }
+  function redraw() { $("#bar").style.width = (total ? Math.round(100 * done / total) : 0) + "%"; $("#left").textContent = "بقي " + AR(Math.max(0, total - done)) + " من " + AR(total); }
   function loadState() {
-    return api("GET", "/api/state?year=" + year).then(function (j) {
-      stats = j.counts; counts();
-      var sel = $("#year"); if (sel.options.length < 2) j.years.forEach(function (y) { sel.appendChild(el("option", { value: y.year, text: ARY(y.year) + " هـ (بقي " + AR(y.left) + ")" })); });
-      sel.value = String(year);
+    return api("GET", "/api/state").then(function (j) {
+      years = j.years; j.topics.forEach(function (t) { topicName[t.key] = t.t; }); window.RV.topics = j.topics; window.RV.years = j.years;
+      var sel = $("#year"); if (sel.options.length < 2) j.years.forEach(function (y) { sel.appendChild(el("option", { value: y.year, text: ARY(y.year) + " (" + y.span + ")" })); });
+      sel.value = String(year); counts();
+      if (window.RV.onState) window.RV.onState(j);
     });
   }
   function more() {
     if (loading) return loading;
-    var where = cursor ? "&before=" + encodeURIComponent(cursor) : resume ? "&from=" + encodeURIComponent(resume) : "";   // the first batch starts at the post shown last time
+    var where = after ? "&after=" + after : resume ? "&from=" + resume : "";
     loading = api("GET", "/api/next?n=8&year=" + year + where).then(function (j) {
       loading = null; resume = "";
-      var fresh = j.posts.filter(function (p) { return !seen[p.id] && !pending.some(function (c) { return c.id === p.id; }); });
-      if (j.posts.length) cursor = j.posts[j.posts.length - 1].created;
+      var fresh = j.list.filter(function (p) { return !seen[p.id] && !pending.some(function (c) { return c.id === p.id; }); });
+      if (j.list.length) after = j.list[j.list.length - 1].id;
       if (!fresh.length) endReached = true;
       fresh.forEach(function (p) { seen[p.id] = 1; queue.push(p); });
-      if (queue[0] && queue[0].media[0]) { var im = new Image(); im.src = small(queue[0].media[0].poster || queue[0].media[0].src); }   // the next picture, ahead of time
+      if (queue[0] && queue[0].media[0]) { var im = new Image(); im.src = small(queue[0].media[0].url); }   // the next picture, ahead of time
     }, function (e) { loading = null; throw e; });
     return loading;
   }
@@ -133,12 +142,12 @@ const SCRIPT = String.raw`
     if (!p.media.length) return null;
     var box = el("div", { "class": "media" });
     p.media.forEach(function (m) {
-      var img = el("img", { src: small(m.poster || m.src), alt: m.type === "video" ? "صورة المقطع" : "صورة في التغريدة", loading: "lazy", decoding: "async" });
+      var img = el("img", { src: small(m.url), alt: m.type === "video" ? "صورة المقطع" : "صورة في التغريدة", loading: "lazy", decoding: "async" });
       img.addEventListener("error", function () { img.replaceWith(el("span", { "class": "note", text: "الصورة لم تعد متاحة" })); });
       var b = el("button", { type: "button", "aria-label": m.type === "video" ? "تشغيل المقطع" : "تكبير الصورة" }, [img, m.type === "video" ? el("span", { "class": "play", text: "▶ اضغطوا لتشغيل المقطع" }) : null]);
       b.addEventListener("click", function () {
-        if (m.type === "video") { var v = el("video", { controls: "", playsinline: "", preload: "auto", src: m.low || m.src, poster: small(m.poster) }); b.replaceWith(v); var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
-        else { img.src = m.src + (m.src.indexOf("?") < 0 && /pbs\.twimg/.test(m.src) ? "?name=large" : ""); b.style.gridColumn = "1 / -1"; }
+        if (m.type === "video") { var v = el("video", { controls: "", playsinline: "", preload: "auto", src: m.low || m.video, poster: small(m.url) }); b.replaceWith(v); var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
+        else { img.src = m.url + (m.url.indexOf("?") < 0 ? "?name=large" : ""); b.className = "full"; }
       });
       box.appendChild(b);
     });
@@ -149,20 +158,22 @@ const SCRIPT = String.raw`
     $("#keep").disabled = $("#hide").disabled = $("#later").disabled = !cur;
     $("#undo").disabled = !history.length;
     if (!cur) {
-      var later = Object.keys(seen).length && stats && stats["new"] > 0;
+      var later = Object.keys(seen).length && total > done;
       box.appendChild(el("div", { "class": "card done" }, [
-        el("p", { text: stats && stats["new"] === 0 ? "انتهت المراجعة" + (year ? " لهذه السنة" : "") + "، جزاكم الله خيرًا." : "لا توجد تغريدات أخرى الآن." }),
-        later ? el("button", { type: "button", "class": "sm", text: "عرض التغريدات المؤجّلة", onclick: function () { seen = {}; cursor = ""; resume = ""; endReached = false; next(); } }) : null,
+        el("p", { text: total <= done ? "انتهت المراجعة" + (year ? " لهذه السنة" : "") + "، جزاكم الله خيرًا." : "لا توجد تغريدات أخرى الآن." }),
+        later ? el("button", { type: "button", "class": "sm", text: "عرض التغريدات المؤجّلة", onclick: function () { seen = {}; after = ""; resume = ""; endReached = false; next(); } }) : null,
       ]));
       return;
     }
+    var tags = [cur.feat ? "⭐ من المختارة" : "", cur.replyTo ? "↩️ ردٌّ على @" + cur.replyTo : "", cur.sug.length ? "الموضوع: " + cur.sug.map(function (k) { return topicName[k] || k; }).join("، ") : ""].filter(Boolean).join(" · ");
     box.appendChild(el("article", { "class": "card" }, [
-      el("div", { "class": "date", text: "📅 " + day(cur.created) }),
-      el("div", { "class": "text", text: cur.text || "(بدون نص)" }),
+      el("div", { "class": "date", text: "📅 " + day(cur.date) }),
+      el("div", { "class": "text", dir: "auto", text: cur.text || "(بدون نص)" }),
       mediaView(cur),
       cur.quote ? el("p", { "class": "note", text: "↪️ هذه التغريدة تقتبس تغريدة أخرى." }) : null,
+      tags ? el("p", { "class": "note", text: tags }) : null,
     ]));
-    store.set("rv-at-" + year, cur.created);
+    store.set("rv-at-" + year, cur.id);
     scrollTo(0, 0);
   }
   function next() {
@@ -173,86 +184,134 @@ const SCRIPT = String.raw`
   }
   function decide(status) {
     if (!cur) return;
-    choose(cur.id, status); history.push({ post: cur, status: status });
-    if (stats) { stats["new"]--; stats[status]++; counts(); }
-    toast(status === "kept" ? "✅ احتفظتم بها" : "✖️ استبعدتموها");
+    choose(cur, status); history.push(cur); done++; redraw();
+    toast(status === "approved" ? "✅ احتفظتم بها" : "✖️ استبعدتموها");
     next();
   }
-  $("#keep").addEventListener("click", function () { decide("kept"); });
-  $("#hide").addEventListener("click", function () { decide("hidden"); });
+  $("#keep").addEventListener("click", function () { decide("approved"); });
+  $("#hide").addEventListener("click", function () { decide("skipped"); });
   $("#later").addEventListener("click", function () { if (cur) { toast("⏭ أُجّلت"); next(); } });
   $("#undo").addEventListener("click", function () {
-    var h = history.pop(); if (!h) return;
-    choose(h.post.id, "new");
-    if (stats) { stats["new"]++; stats[h.status]--; counts(); }
+    var p = history.pop(); if (!p) return;
+    choose(p, "pending"); done--; redraw();
     if (cur) queue.unshift(cur);
-    cur = h.post; render(); toast("↩️ تم التراجع");
+    cur = p; render(); toast("↩️ تم التراجع");
   });
   $("#year").addEventListener("change", function () {
     year = parseInt(this.value, 10) || 0; store.set("rv-year", year);
-    queue = []; cur = null; seen = {}; endReached = false; cursor = ""; resume = store.get("rv-at-" + year, "");
-    loadState().catch(function () {}); next();
+    queue = []; cur = null; seen = {}; endReached = false; after = ""; resume = store.get("rv-at-" + year, "");
+    counts(); next();
   });
 
-  /* ---------- the owner: every post, and publishing ---------- */
-  var L = { status: "", q: "", offset: 0 };
-  var NAMES = { "new": "لم تُراجع", kept: "محفوظة", hidden: "مستبعدة" };
-  function listLoad(add) {
-    if (!add) L.offset = 0;
-    var y = $("#lyear").value;
-    return api("GET", "/api/list?status=" + L.status + "&year=" + y + "&q=" + encodeURIComponent(L.q) + "&offset=" + L.offset).then(function (j) {
-      var box = $("#items"); if (!add) box.innerHTML = "";
-      $("#lcount").textContent = AR(j.total) + " تغريدة";
-      j.rows.forEach(function (p) {
-        var badge = el("span", { "class": "badge " + p.status, text: NAMES[p.status] });
-        var set = el("div", { "class": "set" });
-        ["kept", "hidden", "new"].forEach(function (s) {
-          set.appendChild(el("button", { type: "button", "aria-pressed": String(p.status === s), text: s === "kept" ? "احتفظ" : s === "hidden" ? "استبعد" : "لم تُراجع", onclick: function () {
-            api("POST", "/api/decide", { id: p.id, status: s }).then(function () { p.status = s; badge.className = "badge " + s; badge.textContent = NAMES[s]; [].forEach.call(set.children, function (b, i) { b.setAttribute("aria-pressed", String(["kept", "hidden", "new"][i] === s)); }); toast("تم"); }, function () { toast("تعذّر الحفظ"); });
-          } }));
-        });
-        box.appendChild(el("div", { "class": "item" }, [
-          el("div", { "class": "meta" }, [badge, el("span", { text: day(p.created) }), p.media.length ? el("span", { text: p.kind === "video" ? "🎬 مقطع" : "🖼 صورة" }) : null,
-            el("a", { href: "https://x.com/i/status/" + p.id, target: "_blank", rel: "noopener noreferrer", text: "على إكس" }), p.decided_by ? el("span", { text: "اختارها: " + p.decided_by.replace(/^(web|tg):/, "") }) : null]),
-          el("p", { text: p.text || "(بدون نص)" }), set]));
-      });
-      L.offset += j.rows.length;
-      $("#lmore").classList.toggle("hidden", L.offset >= j.total);
-    });
-  }
-  function pubLoad() {
-    return api("GET", "/api/publish").then(function (j) {
-      $("#pubinfo").textContent = "المحفوظة الآن: " + AR(j.kept) + ". " + (j.last ? "آخر نشر: " + day(j.last.at) + " (" + AR(j.last.count) + " تغريدة)." : "لم يُنشر شيء بعد.");
-    });
-  }
-  if (ADMIN) {
-    var tabs = { review: $("#v-review"), all: $("#v-all"), pub: $("#v-pub") };
-    [].forEach.call(document.querySelectorAll("[data-tab]"), function (b) {
-      b.addEventListener("click", function () {
-        var t = b.getAttribute("data-tab");
-        for (var k in tabs) tabs[k].classList.toggle("hidden", k !== t);
-        $("#acts").classList.toggle("hidden", t !== "review");
-        [].forEach.call(document.querySelectorAll("[data-tab]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        if (t === "all") listLoad(false).catch(function () { toast("تعذّر التحميل"); });
-        if (t === "pub") pubLoad().catch(function () {});
-      });
-    });
-    [].forEach.call(document.querySelectorAll("[data-st]"), function (b) { b.addEventListener("click", function () { L.status = b.getAttribute("data-st"); [].forEach.call(document.querySelectorAll("[data-st]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); }); listLoad(false); }); });
-    var qt; $("#lq").addEventListener("input", function () { clearTimeout(qt); var v = this.value; qt = setTimeout(function () { L.q = v; listLoad(false); }, 400); });
-    $("#lyear").addEventListener("change", function () { listLoad(false); });
-    $("#lmore").addEventListener("click", function () { listLoad(true); });
-    $("#pub").addEventListener("click", function () {
-      if (!confirm("نشر كل التغريدات المحفوظة في الموقع؟")) return;
-      var b = this; b.disabled = true; $("#pubmsg").textContent = "جارٍ النشر…";
-      api("POST", "/api/publish", {}).then(function (j) { b.disabled = false; $("#pubmsg").textContent = j.changed ? "تم: أُرسلت " + AR(j.count) + " تغريدة إلى الموقع، وتظهر بعد بضع دقائق." : "لا جديد: الموقع فيه هذه التغريدات نفسها."; pubLoad(); },
-        function (e) { b.disabled = false; $("#pubmsg").textContent = "تعذّر النشر (" + e.message + ")."; });
-    });
-    $("#hook").addEventListener("click", function () { api("POST", "/api/bot", {}).then(function () { $("#hookmsg").textContent = "تم ربط البوت بهذا العنوان."; }, function (e) { $("#hookmsg").textContent = "تعذّر: " + e.message; }); });
-  }
-
   syncLine(); flush();
-  loadState().then(function () { var ly = $("#lyear"); if (ly) [].forEach.call($("#year").options, function (o) { ly.appendChild(el("option", { value: o.value, text: o.value === "0" ? "كل السنوات" : o.value + " هـ" })); }); }).catch(function () {});
+  loadState().catch(function () {});
   next();
+})();
+`;
+
+/* The owner's desk (only on the owner's page; a modern browser is fine here): the sheikhmaher review desk, a year at a time. */
+const DESK = String.raw`
+(() => {
+  const { api, day, el, toast } = window.RV, $ = s => document.querySelector(s);
+  const NAMES = { pending: "لم تُراجع", approved: "محفوظة", skipped: "مستبعدة" };
+  let year = 0, tweets = [], reviews = {}, filter = "pending", sort = "feat", q = "", topicF = "", shown = 40, editing = null;
+  const st = id => (reviews[id] && reviews[id].status) || "pending";
+  const textOf = t => (reviews[t.id] && reviews[t.id].text) || t.text;
+  const topicsOf = t => (reviews[t.id] && reviews[t.id].topics) || t.sug;
+  const tname = k => ((window.RV.topics || []).find(x => x.key === k) || {}).t || k;
+  window.RV.onState = j => {
+    const ys = $("#lyear"); if (!ys.options.length) j.years.forEach(y => ys.appendChild(el("option", { value: y.year, text: y.year + " (" + y.span + ") · " + y.count })));
+    const tf = $("#ltopic"); if (tf.options.length < 2) j.topics.forEach(t => tf.appendChild(el("option", { value: t.key, text: t.t })));
+    if (!year && j.years.length) { year = j.years[0].year; ys.value = String(year); }
+  };
+  async function loadYear(y) {
+    year = y; tweets = []; reviews = {}; editing = null; shown = 40; $("#items").innerHTML = ""; $("#lcount").textContent = "جارٍ التحميل…";
+    [tweets, reviews] = await Promise.all([api("GET", "/api/tweets?year=" + y), api("GET", "/api/reviews?year=" + y)]);
+    draw();
+  }
+  function view() {
+    let v = tweets.filter(t => filter === "all" || st(t.id) === filter);
+    if (topicF) v = v.filter(t => topicF === "none" ? !topicsOf(t).length : topicsOf(t).includes(topicF));
+    if (q) v = v.filter(t => textOf(t).includes(q) || t.text.includes(q));
+    const date = (a, b) => b.date.localeCompare(a.date);
+    if (sort === "feat") v.sort((a, b) => (b.feat - a.feat) || date(a, b));
+    else if (sort === "sens") v.sort((a, b) => (b.sens - a.sens) || (b.feat - a.feat) || date(a, b));
+    else if (sort === "oldest") v.sort((a, b) => a.date.localeCompare(b.date));
+    else if (sort === "liked") v.sort((a, b) => b.likes - a.likes);
+    else v.sort(date);
+    return v;
+  }
+  async function save(t, data) {
+    const prev = reviews[t.id]; reviews[t.id] = { ...(prev || {}), ...data }; draw();
+    const r = reviews[t.id];
+    try { await api("PUT", "/api/reviews/" + t.id, { year: t.year, status: r.status || "pending", text: r.text || null, topics: r.topics || null }); }
+    catch (e) { reviews[t.id] = prev; draw(); toast("لم يُحفظ. حاولوا مرة أخرى."); }
+  }
+  function card(t) {
+    const s = st(t.id), r = reviews[t.id] || {}, edited = r.text && r.text !== t.text, tps = topicsOf(t), mine = !!r.topics;
+    const meta = el("div", { class: "meta" }, [el("span", { class: "badge " + s, text: NAMES[s] }), el("span", { text: day(t.date) }),
+      t.feat ? el("span", { class: "badge feat", text: "مختارة" }) : null, t.sens ? el("span", { class: "badge sens", text: "حساسة" }) : null,
+      t.kind !== "original" ? el("span", { text: t.kind === "reply" ? "ردّ" + (t.replyTo ? " على @" + t.replyTo : "") : "اقتباس" }) : null,
+      edited ? el("span", { class: "badge ed", text: "معدّلة" }) : null, t.media.length ? el("span", { text: t.media.some(m => m.type === "video") ? "🎬 مقطع" : "🖼 صورة" }) : null,
+      el("a", { href: "https://x.com/i/status/" + t.id, target: "_blank", rel: "noopener noreferrer", text: "على إكس" }),
+      r.by ? el("span", { text: "اختارها: " + r.by.replace(/^(web|tg):/, "") }) : null]);
+    if (editing === t.id) {
+      const ta = el("textarea", { dir: "auto", "aria-label": "تعديل النص" }); ta.value = textOf(t);
+      setTimeout(() => ta.focus(), 0);
+      return el("div", { class: "item" }, [meta, ta, el("div", { class: "set" }, [
+        el("button", { type: "button", class: "on", text: "حفظ واحتفظ", onclick: () => { const v = ta.value.trim(); editing = null; save(t, { status: "approved", text: v && v !== t.text ? v : null }); } }),
+        el("button", { type: "button", text: "إلغاء", onclick: () => { editing = null; draw(); } })])]);
+    }
+    const tp = el("div", { class: "tp" }, tps.map(k => el("span", { class: "tchip" + (mine ? "" : " sug") }, [el("span", { text: tname(k) + (mine ? "" : " (مقترح)") }),
+      el("button", { type: "button", class: "x", "aria-label": "إزالة " + tname(k), text: "×", onclick: () => save(t, { topics: tps.filter(x => x !== k) }) })])));
+    if (tps.length < 3) {
+      const add = el("select", { "aria-label": "إضافة موضوع" }, [el("option", { value: "", text: "+ موضوع" })].concat((window.RV.topics || []).filter(o => !tps.includes(o.key)).map(o => el("option", { value: o.key, text: o.t }))));
+      add.addEventListener("change", () => { if (add.value) save(t, { topics: tps.concat(add.value) }); });
+      tp.appendChild(add);
+    }
+    return el("div", { class: "item " + s }, [meta, el("p", { dir: "auto", text: textOf(t) || "(بدون نص)" }),
+      edited ? el("details", {}, [el("summary", { text: "النص الأصلي" }), el("p", { dir: "auto", text: t.text })]) : null, tp,
+      el("div", { class: "set" }, s === "pending" ? [
+        el("button", { type: "button", class: "on", text: "احتفظ", onclick: () => save(t, { status: "approved" }) }),
+        el("button", { type: "button", text: "تعديل", onclick: () => { editing = t.id; draw(); } }),
+        el("button", { type: "button", text: "استبعد", onclick: () => save(t, { status: "skipped" }) })] : [
+        el("button", { type: "button", text: "تعديل", onclick: () => { editing = t.id; draw(); } }),
+        el("button", { type: "button", text: "إرجاع", onclick: () => save(t, { status: "pending" }) })])]);
+  }
+  function draw() {
+    const v = view(), c = { pending: 0, approved: 0, skipped: 0 }; tweets.forEach(t => c[st(t.id)]++);
+    document.querySelectorAll("[data-st]").forEach(b => { const k = b.dataset.st; b.textContent = (k === "all" ? "الكل" : NAMES[k]) + " " + (k === "all" ? tweets.length : c[k]); b.setAttribute("aria-pressed", String(k === filter)); });
+    $("#lcount").textContent = "عرض " + Math.min(shown, v.length) + " من " + v.length;
+    $("#items").replaceChildren(...v.slice(0, shown).map(card));
+    $("#lmore").classList.toggle("hidden", v.length <= shown);
+  }
+  async function pubLoad() {
+    const j = await api("GET", "/api/publish");
+    $("#pubinfo").textContent = "المحفوظة الآن: " + j.approved + ". " + (j.last ? "آخر نشر: " + day(j.last.at) + " (" + j.last.count + " تغريدة)." : "لم يُنشر شيء بعد.");
+  }
+  const tabs = { review: $("#v-review"), all: $("#v-all"), pub: $("#v-pub") };
+  document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+    const t = b.dataset.tab;
+    for (const k in tabs) tabs[k].classList.toggle("hidden", k !== t);
+    $("#acts").classList.toggle("hidden", t !== "review");
+    document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    if (t === "all" && !tweets.length && year) loadYear(year).catch(() => toast("تعذّر التحميل"));
+    if (t === "pub") pubLoad().catch(() => {});
+  }));
+  document.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { filter = b.dataset.st; shown = 40; draw(); }));
+  let qt; $("#lq").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => { q = e.target.value.trim(); shown = 40; draw(); }, 300); });
+  $("#lyear").addEventListener("change", e => loadYear(+e.target.value).catch(() => toast("تعذّر التحميل")));
+  $("#lsort").addEventListener("change", e => { sort = e.target.value; draw(); });
+  $("#ltopic").addEventListener("change", e => { topicF = e.target.value; shown = 40; draw(); });
+  $("#lmore").addEventListener("click", () => { shown += 40; draw(); });
+  $("#pub").addEventListener("click", async () => {
+    if (!confirm("تحديث الموقع بكل التغريدات المحفوظة (في كل السنوات)، بنصّها المعدّل وموضوعاتها؟")) return;
+    const b = $("#pub"); b.disabled = true; $("#pubmsg").textContent = "جارٍ النشر…";
+    try { const j = await api("POST", "/api/publish", {}); $("#pubmsg").textContent = j.changed ? "تم: " + j.count + " تغريدة محفوظة أُرسلت إلى الموقع، وتظهر بعد بضع دقائق." : "لا جديد: الموقع فيه هذه الاختيارات نفسها."; pubLoad(); }
+    catch (e) { $("#pubmsg").textContent = "تعذّر النشر (" + e.message + ")."; }
+    b.disabled = false;
+  });
+  $("#hook").addEventListener("click", () => api("POST", "/api/bot", {}).then(() => { $("#hookmsg").textContent = "تم ربط البوت بهذا العنوان."; }, e => { $("#hookmsg").textContent = "تعذّر: " + e.message; }));
 })();
 `;
 
@@ -269,13 +328,14 @@ export function reviewPage({ nonce, admin, signOut }) {
   <div id="post" aria-live="polite"></div>
 </section>
 ${admin ? `<section id="v-all" class="hidden">
-  <div class="filters"><input type="search" id="lq" placeholder="ابحث في النص" aria-label="ابحث في النص"><select id="lyear" aria-label="السنة"></select></div>
-  <div class="filters mt"><button type="button" class="sm" data-st="" aria-pressed="true">الكل</button><button type="button" class="sm" data-st="new" aria-pressed="false">لم تُراجع</button><button type="button" class="sm" data-st="kept" aria-pressed="false">محفوظة</button><button type="button" class="sm" data-st="hidden" aria-pressed="false">مستبعدة</button></div>
+  <div class="filters"><select id="lyear" aria-label="السنة"></select><select id="lsort" aria-label="الترتيب"><option value="feat">المختارة أولًا</option><option value="sens">الحساسة أولًا</option><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option><option value="liked">الأكثر إعجابًا</option></select><select id="ltopic" aria-label="الموضوع"><option value="">كل الموضوعات</option><option value="none">بلا موضوع</option></select></div>
+  <div class="filters mt"><input type="search" id="lq" placeholder="ابحث في النص" aria-label="ابحث في النص"></div>
+  <div class="filters mt"><button type="button" class="sm" data-st="pending">لم تُراجع</button><button type="button" class="sm" data-st="approved">محفوظة</button><button type="button" class="sm" data-st="skipped">مستبعدة</button><button type="button" class="sm" data-st="all">الكل</button></div>
   <p class="note" id="lcount"></p><div class="list" id="items"></div><button type="button" class="sm hidden wide" id="lmore">المزيد</button>
 </section>
 <section id="v-pub" class="hidden">
-  <div class="panel"><h2>النشر في الموقع</h2><p>يرسل التغريدات المحفوظة وحدها إلى الموقع (ملف site/data/tweets.json)، ولا يخرج غيرها من هذه القاعدة. تظهر في الموقع بعد بضع دقائق، وكل صورة أو مقطع بعد نسخه إلى خادم الموقع.</p>
-  <p id="pubinfo" class="note"></p><button type="button" class="go" id="pub">نشر في الموقع</button><p id="pubmsg" aria-live="polite"></p></div>
+  <div class="panel"><h2>تحديث الموقع</h2><p>يكتب اختياراتكم في المستودع بتعديل واحد (tweets/approved.json وtweets/edits.json وtweets/topic_edits.json)، فيُبنى الموقع من جديد بالتغريدات المحفوظة وحدها، بنصّها المعدّل وموضوعاتها. تظهر بعد بضع دقائق.</p>
+  <p id="pubinfo" class="note"></p><button type="button" class="go" id="pub">تحديث الموقع</button><p id="pubmsg" aria-live="polite"></p></div>
   <div class="panel"><h2>بوت تيليجرام</h2><p>بعد نشر هذا العامل أول مرة، اضغطوا هنا ليرسل تيليجرام ضغطات الشيخ إلى هذا العنوان.</p><button type="button" class="sm" id="hook">ربط البوت</button><p id="hookmsg" aria-live="polite"></p></div>
 </section>` : ""}
 </main>
@@ -285,7 +345,7 @@ ${admin ? `<section id="v-all" class="hidden">
   <div class="sync" id="sync" aria-live="polite"></div>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
-<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+<script nonce="${nonce}">${SCRIPT}</script>${admin ? `<script nonce="${nonce}">${DESK}</script>` : ""}</body></html>`;
 }
 
 export function loginPage({ nonce, error }) {
@@ -294,4 +354,4 @@ export function loginPage({ nonce, error }) {
 <button class="big" type="submit">دخول</button>${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}<p class="note">تبقون مسجّلين في هذا الهاتف ٩٠ يومًا.</p></form></main></body></html>`;
 }
 
-export const SCRIPT_SOURCE = SCRIPT;   // for tests (syntax check)
+export const SCRIPT_SOURCE = SCRIPT, DESK_SOURCE = DESK;   // for tests (syntax check)

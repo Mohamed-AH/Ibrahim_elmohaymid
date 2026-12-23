@@ -1,173 +1,194 @@
-// The tweet review system (review/) against an in-memory SQLite stand-in for D1 and fake Telegram / GitHub / Access servers:
-// import, the queue, keep / hide / undo, the bot's buttons, both logins, publishing only kept posts.
-//   Usage: node tests/review_check.mjs        (run with the export too: REVIEW_EXPORT=/path/own_posts.json node tests/review_check.mjs)
+// The tweet review Worker (review/) against an in-memory SQLite stand-in for D1, a fake copy of the repo's tweets/ files and fake
+// Telegram / GitHub / Access servers: the queue, keep / leave out / later / undo, the bot's buttons, both logins, the owner's edits,
+// and «تحديث الموقع» committing only the choices.        Usage: node tests/review_check.mjs
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { d1 } from "./d1_shim.mjs";
-import { toPost, upsertSql, cleanText, mediaOf, isoDate, smallPic, publicPost } from "../review/posts.js";
-import { store } from "../review/db.js";
+import { store, nextPending, ensureSchema } from "../review/db.js";
+import { repo, smallPic, hijriSpan } from "../review/data.js";
 import { handleUpdate, webhookSecret, cardText } from "../review/bot.js";
-import { handle, commitTweets } from "../review/worker.js";
+import { handle, choiceFiles } from "../review/worker.js";
 import { verifyAccess } from "../review/auth.js";
-import { SCRIPT_SOURCE } from "../review/page.js";
+import { SCRIPT_SOURCE, DESK_SOURCE } from "../review/page.js";
 
 let ok = 0, bad = 0; const t = (n, c, info = "") => c ? ok++ : (bad++, console.log("  FAIL:", n, info));
-const SCHEMA = new URL("../review/schema.sql", import.meta.url).pathname;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/* ---------- export rows -> posts ---------- */
-const row = (id, extra = {}) => ({ id, createdAt: "Fri Apr 27 20:33:24 +0000 2012", fullText: "نص", likeCount: 3, isRetweet: false, isReply: false, ...extra });
-t("X date format", isoDate("Fri Apr 27 20:33:24 +0000 2012") === "2012-04-27T20:33:24Z" && isoDate("2016-06-24T12:06:22.000Z") === "2016-06-24T12:06:22Z" && isoDate("x") === "");
-t("t.co links expanded, picture link removed, entities decoded", cleanText({ fullText: "قال &amp; https://t.co/a صورة https://t.co/p", entities: { urls: [{ url: "https://t.co/a", expanded_url: "https://example.org/x" }] }, extendedEntities: { media: [{ url: "https://t.co/p" }] } }) === "قال & https://example.org/x صورة");
-t("direction overrides stripped", cleanText({ fullText: "a\u202eb" }) === "ab");
-t("reposts and replies left out", toPost(row("12345", { fullText: "RT @x: hi" })) === null && toPost(row("12346", { isRetweet: true })) === null && toPost(row("12347", { isReply: true })) === null);
-t("bad id left out", toPost(row("abc")) === null);
-const vid = toPost(row("22222", { fullText: "مقطع https://t.co/v", extendedEntities: { media: [{ type: "video", url: "https://t.co/v", media_url_https: "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/a.jpg", original_info: { width: 640, height: 360 } }] },
-  videos: [{ durationMillis: 140025, variants: [{ bitrate: 2176000, contentType: "video/mp4", url: "https://video.twimg.com/a/1280.mp4" }, { bitrate: 256000, contentType: "video/mp4", url: "https://video.twimg.com/a/320.mp4" }, { bitrate: 832000, contentType: "video/mp4", url: "https://video.twimg.com/a/640.mp4" }, { contentType: "application/x-mpegURL", url: "https://video.twimg.com/a/pl.m3u8" }] }] }));
-t("video: site file ≤ 1.1 Mbit/s, smallest for slow connections, length", vid.kind === "video" && vid.media[0].src.endsWith("640.mp4") && vid.media[0].low.endsWith("320.mp4") && vid.media[0].dur === 140 && vid.text === "مقطع", JSON.stringify(vid));
-const flat = toPost(row("33333", { fullText: "صورة https://t.co/z", media: ["https://pbs.twimg.com/media/C3G.jpg"] }));
-t("older rows: flat media list, picture link removed", flat.kind === "photo" && flat.media[0].src === "https://pbs.twimg.com/media/C3G.jpg" && flat.text === "صورة");
-t("media only from X's own hosts", mediaOf({ media: ["https://evil.example/x.jpg", "javascript:alert(1)"] }).length === 0);
-t("small picture", smallPic("https://pbs.twimg.com/media/C3G.jpg") === "https://pbs.twimg.com/media/C3G.jpg?name=small");
-t("Hijri year", toPost(row("44444")).year === 1433);
+/* ---------- a small copy of tweets/ ---------- */
+const tw = (id, date, text, extra = {}) => ({ id, date, text, kind: "original", url: "https://x.com/njde8/status/" + id, likes: 1, retweets: 0, replies: 0, ...extra });
+const FILES = {
+  "tweets/collected/index.json": { account: "njde8", years: [{ year: 2025, count: 3 }, { year: 2026, count: 3 }] },
+  "tweets/collected/2025.json": [tw("20250000001", "2025-01-01T10:00:00Z", "قديمة عادية"), tw("20250000002", "2025-02-01T10:00:00Z", "آمين"), tw("20250000003", "2025-03-01T10:00:00Z", "مختارة 2025 O'Brien")],
+  "tweets/collected/2026.json": [tw("20260000001", "2026-01-01T10:00:00Z", "أولى", { media: [{ type: "photo", url: "https://pbs.twimg.com/media/A.jpg" }, { type: "photo", url: "https://evil.example/x.jpg" }] }),
+    tw("20260000002", "2026-02-01T10:00:00Z", "ثانية", { media: [{ type: "video", url: "https://pbs.twimg.com/t.jpg", video: "https://video.twimg.com/v640.mp4", low: "https://video.twimg.com/v320.mp4", dur: 75 }] }),
+    tw("20260000003", "2026-03-01T10:00:00Z", "ثالثة مختارة")],
+  "tweets/scores.json": { "20250000001": ["archive", 1, 0, 2025], "20250000002": ["reply", 0, 0, 2025], "20250000003": ["featured", 5, 1, 2025],
+    "20260000001": ["archive", 2, 0, 2026], "20260000002": ["archive", 1, 0, 2026], "20260000003": ["featured", 6, 0, 2026] },
+  "tweets/topics.json": { topics: [{ key: "aqeedah", t: "العقيدة والتوحيد" }, { key: "fiqh", t: "الفقه والأحكام" }], tags: { "20260000003": ["aqeedah"] } },
+};
+const BASE = "https://raw.test/";
+const sent = [], gh = { puts: [], tree: "T0", head: "C0" };
+let ACCESS_JWK;
+const fetcher = async (url, o = {}) => {
+  if (url.startsWith(BASE)) { const f = FILES[url.slice(BASE.length)]; return f ? new Response(JSON.stringify(f)) : new Response("", { status: 404 }); }
+  if (url.startsWith("https://api.telegram.org/")) { const m = url.split("/").pop(), p = JSON.parse(o.body); sent.push({ m, p }); return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } })); }
+  if (url.startsWith("https://api.github.com/repos/Mohamed-AH/ibrahim_elmohaymid/")) {
+    const p = url.split("/repos/Mohamed-AH/ibrahim_elmohaymid/")[1], b = o.body ? JSON.parse(o.body) : null;
+    if (p === "git/ref/heads/main") return new Response(JSON.stringify({ object: { sha: gh.head } }));
+    if (p === "git/commits/" + gh.head) return new Response(JSON.stringify({ tree: { sha: gh.tree } }));
+    if (p === "git/trees") { gh.puts.push(b); const sha = "T:" + JSON.stringify(b.tree); return new Response(JSON.stringify({ sha })); }
+    if (p === "git/commits" && o.method === "POST") { gh.commit = { sha: "C" + gh.puts.length, tree: b.tree }; return new Response(JSON.stringify({ sha: gh.commit.sha })); }
+    if (p === "git/refs/heads/main") { gh.head = b.sha; gh.tree = gh.commit.tree; return new Response("{}"); }
+  }
+  if (url === "https://team.cloudflareaccess.com/cdn-cgi/access/certs") return new Response(JSON.stringify({ keys: [ACCESS_JWK] }));
+  return new Response("", { status: 404 });
+};
 
-/* ---------- the database ---------- */
-const DB = d1(SCHEMA), db = store(DB);
-const posts = [
-  { id: "10001", createdAt: "2024-03-01T10:00:00.000Z", fullText: "الأقدم O'Brien" },
-  { id: "10002", createdAt: "2025-03-01T10:00:00.000Z", fullText: "الأوسط", media: ["https://pbs.twimg.com/media/A.jpg"] },
-  { id: "10003", createdAt: "2026-03-01T10:00:00.000Z", fullText: "الأحدث" },
-].map(p => toPost({ ...p, isRetweet: false }));
-DB.exec(posts.map(upsertSql).join("\n"));
-t("apostrophes survive the SQL", (await db.post("10001")).text === "الأقدم O'Brien");
-let c = await db.counts(); t("all new", c.new === 3 && c.total === 3);
-let n = await db.next(0, "", 2); t("newest first", n.map(p => p.id).join() === "10003,10002");
-t("resume at a post (included)", (await db.next(0, posts[1].created, 1, true))[0].id === "10002");
-n = await db.next(0, posts[1].created, 5); t("after the cursor, then round to the top", n.map(p => p.id).join() === "10001,10003,10002", n.map(p => p.id).join());
-let r = await db.decide("10003", "kept", "tg:1"); t("keep", r.changed && r.prev === "new" && (await db.post("10003")).status === "kept");
-r = await db.decide("10003", "kept", "tg:1"); t("same choice twice changes nothing", !r.changed);
-await db.decide("10002", "hidden", "tg:1");
-t("counts", JSON.stringify(await db.counts()) === JSON.stringify({ new: 1, kept: 1, hidden: 1, total: 3 }));
-let u = await db.undo("tg:1"); t("undo the last choice", u.id === "10002" && u.status === "new");
-u = await db.undo("tg:2"); t("nothing to undo for another reviewer", u === null);
-DB.exec(upsertSql({ ...posts[0], text: "نص مصحح" }) + upsertSql({ ...posts[2], text: "الأحدث (معدّل)" }));
-t("importing again keeps decisions and refreshes text", (await db.post("10003")).status === "kept" && (await db.post("10003")).text === "الأحدث (معدّل)" && (await db.post("10001")).text === "نص مصحح");
-t("list by status and words", (await db.list({ status: "kept" })).total === 1 && (await db.list({ q: "مصحح" })).total === 1 && (await db.list({ q: "100%" })).total === 0);
-t("years", (await db.years()).length === 3);
+/* ---------- the tweets, from the repo ---------- */
+const DB = d1(), db = store(DB), data = repo({ TWEETS_BASE: BASE }, fetcher);
+await ensureSchema(DB);
+t("years with tweets to review, newest first", JSON.stringify(await data.years()) === '[{"year":2026,"count":3},{"year":2025,"count":2}]');
+const y26 = await data.year(2026);
+t("review order: featured first, then newest", y26.map(x => x.id).join() === "20260000003,20260000002,20260000001");
+t("short replies left out", !(await data.year(2025)).some(x => x.id === "20250000002"));
+t("media only from X's hosts", y26.find(x => x.id === "20260000001").media.length === 1 && y26.find(x => x.id === "20260000002").media[0].low.endsWith("v320.mp4"));
+t("suggested topics and flags", JSON.stringify(y26[0].sug) === '["aqeedah"]' && y26[0].feat === 1 && (await data.year(2025))[0].sens === 1);
+t("small picture", smallPic("https://pbs.twimg.com/media/A.jpg") === "https://pbs.twimg.com/media/A.jpg?name=small" && smallPic("https://evil.example/a.jpg") === "");
+t("Hijri span label", /١٤٤٧/.test(hijriSpan(2026)));
+t("schema file matches the Worker's", fs.readFileSync(path.join(ROOT, "review/schema.sql"), "utf8").includes("CREATE TABLE IF NOT EXISTS reviews"));
 
-/* the real export, when given: every row must load */
-if (process.env.REVIEW_EXPORT) {
-  const big = d1(SCHEMA), rows = JSON.parse(fs.readFileSync(process.env.REVIEW_EXPORT, "utf8")).map(toPost).filter(Boolean);
-  big.exec(rows.map(upsertSql).join("\n"));
-  const bc = await store(big).counts();
-  t("the whole export loads", bc.total === rows.length && rows.length > 1000, bc.total + " / " + rows.length);
-  t("every card fits a Telegram caption", rows.every(p => cardText(p, 9999).length <= 1024));
-}
+/* ---------- the queue and the choices ---------- */
+let q = await nextPending(data, db, 0, "", 5);
+t("year 0 = newest year with tweets left", q.year === 2026 && q.list[0].id === "20260000003" && q.left === 3);
+let r = await db.decide("20260000003", 2026, "approved", "tg:1"); t("keep", r.changed && (await db.reviews(2026))["20260000003"].status === "approved");
+r = await db.decide("20260000003", 2026, "approved", "tg:1"); t("the same choice twice changes nothing", !r.changed);
+q = await nextPending(data, db, 2026, "20260000002", 5); t("after a tweet, wrapping round («لاحقًا» comes back last)", q.list.map(x => x.id).join() === "20260000001,20260000002", q.list.map(x => x.id).join());
+q = await nextPending(data, db, 2026, "20260000002", 5, true); t("resume at a tweet", q.list[0].id === "20260000002");
+await db.decide("20260000002", 2026, "skipped", "tg:1"); await db.decide("20260000001", 2026, "skipped", "tg:1");
+q = await nextPending(data, db, 0, "", 5); t("2026 done: moves on to 2025", q.year === 2025 && q.list[0].id === "20250000003");
+const u = await db.undo("tg:1"); t("undo the last choice", u.id === "20260000001" && (await db.reviews(2026))["20260000001"].status === "pending");
+t("nothing to undo for someone else", (await db.undo("tg:2")) === null);
+await db.decide("20260000003", 2026, "approved", "web:admin", { text: "نص معدّل", topics: ["fiqh"] });
+await db.decide("20260000003", 2026, "approved", "web:sheikh");
+t("a status change keeps the owner's wording and topics", (await db.reviews(2026))["20260000003"].text === "نص معدّل" && JSON.stringify((await db.reviews(2026))["20260000003"].topics) === '["fiqh"]');
+t("decided counts per year", JSON.stringify(await db.counts()) === '{"2026":{"approved":1,"skipped":1}}', JSON.stringify(await db.counts()));
 
 /* ---------- the bot ---------- */
+for (const k of ["20260000001", "20260000002", "20260000003"]) await db.decide(k, 2026, "pending", "reset");
 const TOKEN = "123:abc", SHEIKH = 777, STRANGER = 999;
-const sent = [];
-const tgFetch = async (url, o) => { const m = url.split("/").pop(), p = JSON.parse(o.body); sent.push({ m, p }); return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } })); };
-const env = { DB, REVIEW_BOT_TOKEN: TOKEN, REVIEWERS: `${SHEIKH}, 555` };
+const env = { DB, REVIEW_BOT_TOKEN: TOKEN, REVIEWERS: `${SHEIKH}, 555`, TWEETS_BASE: BASE };
 const msg = (from, text) => ({ message: { message_id: 1, from: { id: from }, chat: { id: from, type: "private" }, text } });
-const press = (from, data, message_id = 50) => ({ callback_query: { id: "q", from: { id: from }, data, message: { message_id, chat: { id: from } } } });
-await handleUpdate(msg(SHEIKH, "/start"), env, { fetcher: tgFetch });
-t("welcome, then the first unreviewed post", sent[0].m === "sendMessage" && sent[0].p.text.includes("احتفظ") && sent[1].p.chat_id === SHEIKH, JSON.stringify(sent.map(s => s.m)));
-const card = sent[sent.length - 1];
-t("the newest unreviewed post (with its picture, small)", card.m === "sendPhoto" && card.p.photo === "https://pbs.twimg.com/media/A.jpg?name=small" && card.p.caption.startsWith("الأوسط"));
+const press = (from, d, message_id = 50) => ({ callback_query: { id: "q", from: { id: from }, data: d, message: { message_id, chat: { id: from } } } });
+const go = x => handleUpdate(x, env, { fetcher });
+await go(msg(SHEIKH, "/start"));
+t("welcome, then the first tweet (featured first)", sent[0].m === "sendMessage" && sent[0].p.text.includes("احتفظ") && (sent[1].p.text || "").startsWith("ثالثة مختارة"), JSON.stringify(sent.map(s => s.m)));
+t("the card names its topic and that it is featured", sent[1].p.text.includes("العقيدة والتوحيد") && sent[1].p.text.includes("المختارة"));
 t("plain text: no parse_mode", sent.every(s => !s.p.parse_mode));
-t("two big buttons first", JSON.stringify(card.p.reply_markup.inline_keyboard[0].map(b => b.callback_data)) === '["k:10002","h:10002"]');
-sent.length = 0;
-await handleUpdate(press(SHEIKH, "k:10002"), env, { fetcher: tgFetch });
-t("keep: saved, card marked, next post sent", (await db.post("10002")).status === "kept" && sent.some(s => s.m === "editMessageReplyMarkup" && s.p.reply_markup.inline_keyboard[0][0].callback_data === "r:10002") && sent.some(s => s.m === "sendMessage" && s.p.text.startsWith("نص مصحح")), JSON.stringify(sent.map(s => s.m)));
-sent.length = 0;
-await handleUpdate(press(SHEIKH, "k:10002"), env, { fetcher: tgFetch });
-t("a second tap on the same card sends no extra post", !sent.some(s => s.m === "sendMessage" || s.m === "sendPhoto"));
-sent.length = 0;
-await handleUpdate(press(SHEIKH, "h:10001"), env, { fetcher: tgFetch });
-t("all done message", (await db.post("10001")).status === "hidden" && sent.some(s => s.m === "sendMessage" && s.p.text.includes("انتهت المراجعة")));
-sent.length = 0;
-await handleUpdate(press(SHEIKH, "u"), env, { fetcher: tgFetch });
-t("undo: back to new and shown again", (await db.post("10001")).status === "new" && sent.some(s => s.m === "sendMessage" && s.p.text.startsWith("نص مصحح")));
-sent.length = 0;
-await handleUpdate(press(SHEIKH, "Y:1446"), env, { fetcher: tgFetch });
-t("a year chosen: only its posts", (await db.me("tg:" + SHEIKH)).year === 1446 && sent.some(s => s.m === "sendMessage" && /انتهت تغريدات سنة/.test(s.p.text)), JSON.stringify(sent.map(s => s.p.text || s.p.caption)));
-sent.length = 0;
-await handleUpdate(press(STRANGER, "k:10001"), env, { fetcher: tgFetch });
-t("a stranger cannot press", (await db.post("10001")).status === "new" && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
-sent.length = 0;
-await handleUpdate(msg(STRANGER, "/start"), env, { fetcher: tgFetch });
-t("a stranger is told their id, and sees no post", sent.length === 1 && sent[0].p.text.includes(String(STRANGER)));
-let w = await handle(new Request("https://r/tg", { method: "POST", body: "{}" }), env);
+t("two big buttons first", JSON.stringify(sent[1].p.reply_markup.inline_keyboard[0].map(b => b.callback_data)) === '["k:2026:20260000003","h:2026:20260000003"]');
+sent.length = 0; await go(press(SHEIKH, "k:2026:20260000003"));
+t("keep: saved, card marked, next tweet (a video: its still, small)", (await db.reviews(2026))["20260000003"].status === "approved" && sent.some(s => s.m === "editMessageReplyMarkup" && s.p.reply_markup.inline_keyboard[0][0].callback_data === "r:2026:20260000003")
+  && sent.some(s => s.m === "sendPhoto" && s.p.photo === "https://pbs.twimg.com/t.jpg?name=small" && s.p.caption.startsWith("ثانية")), JSON.stringify(sent.map(s => s.m)));
+sent.length = 0; await go(press(SHEIKH, "k:2026:20260000003"));
+t("a second tap on the same card sends no extra tweet", !sent.some(s => s.m === "sendMessage" || s.m === "sendPhoto"));
+sent.length = 0; await go(press(SHEIKH, "v:2026:20260000002"));
+t("video only on request, the smallest file", sent.some(s => s.m === "sendVideo" && s.p.video === "https://video.twimg.com/v320.mp4"));
+sent.length = 0; await go(press(SHEIKH, "s:2026:20260000002"));
+t("later: next tweet", sent.some(s => s.m === "sendPhoto" && s.p.caption.startsWith("أولى")), JSON.stringify(sent.map(s => s.m)));
+sent.length = 0; await go(press(SHEIKH, "h:2026:20260000001"));
+t("leave out: saved, the postponed one comes back", (await db.reviews(2026))["20260000001"].status === "skipped" && sent.some(s => s.m === "sendPhoto" && s.p.caption.startsWith("ثانية")));
+sent.length = 0; await go(press(SHEIKH, "u"));
+t("undo: back to pending and shown again", (await db.reviews(2026))["20260000001"].status === "pending" && sent.some(s => s.m === "sendPhoto" && s.p.caption.startsWith("أولى")));
+sent.length = 0; await go(press(SHEIKH, "Y:2025"));
+t("a year chosen", (await db.me("tg:" + SHEIKH)).year === 2025 && sent.some(s => s.m === "sendMessage" && s.p.text.startsWith("مختارة 2025")), JSON.stringify(sent.map(s => s.p.text || s.p.caption)));
+sent.length = 0; await go(press(SHEIKH, "y"));
+t("the years list", sent.some(s => s.m === "sendMessage" && s.p.reply_markup.inline_keyboard.length === 3));
+sent.length = 0; await go(press(STRANGER, "k:2025:20250000001"));
+t("a stranger cannot press", !(await db.reviews(2025))["20250000001"] && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
+sent.length = 0; await go(msg(STRANGER, "/start"));
+t("a stranger is told their id, and sees no tweet", sent.length === 1 && sent[0].p.text.includes(String(STRANGER)));
+sent.length = 0; await go(press(SHEIKH, "k:2025:99999999999"));
+t("an id not in the repo is refused", sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
+let w = await handle(new Request("https://r/tg", { method: "POST", body: "{}" }), env, { fetcher });
 t("webhook without Telegram's secret -> 403", w.status === 403);
-w = await handle(new Request("https://r/tg", { method: "POST", body: JSON.stringify(msg(SHEIKH, "التالي")), headers: { "x-telegram-bot-api-secret-token": await webhookSecret(TOKEN) } }), { ...env, TELEGRAM_API: "http://127.0.0.1:9" });
-t("webhook with the secret -> 200 (even when Telegram is unreachable)", w.status === 200);
+w = await handle(new Request("https://r/tg", { method: "POST", body: JSON.stringify(msg(SHEIKH, "التالي")), headers: { "x-telegram-bot-api-secret-token": await webhookSecret(TOKEN) } }), env, { fetcher });
+t("webhook with the secret -> 200", w.status === 200);
+t("every card fits a Telegram caption", y26.every(x => cardText({ ...x, text: "ن".repeat(5000) }, 9999).length <= 1024));
 
-/* ---------- password login ---------- */
-const penv = { DB, SESSION_SECRET: "s".repeat(40), REVIEW_PASSWORD: "sheikh-pass", ADMIN_PASSWORD: "owner-pass" };
-const login = (p, ip = "1.1.1.1") => handle(new Request("https://r/login", { method: "POST", body: new URLSearchParams({ p }), headers: { "cf-connecting-ip": ip } }), penv);
-w = await handle(new Request("https://r/"), penv); t("not signed in -> login page", w.status === 303 && w.headers.get("location") === "/login");
+/* ---------- password login, the simple page and the owner's desk ---------- */
+const penv = { DB, SESSION_SECRET: "s".repeat(40), REVIEW_PASSWORD: "sheikh-pass", ADMIN_PASSWORD: "owner-pass", TWEETS_BASE: BASE };
+const H = (req, e = penv) => handle(req, e, { fetcher });
+const login = (p, ip = "1.1.1.1") => H(new Request("https://r/login", { method: "POST", body: new URLSearchParams({ p }), headers: { "cf-connecting-ip": ip } }));
+w = await H(new Request("https://r/")); t("not signed in -> login page", w.status === 303 && w.headers.get("location") === "/login");
 w = await login("wrong"); t("wrong password", w.status === 401);
 w = await login("sheikh-pass"); const ck = (w.headers.get("set-cookie") || "").split(";")[0];
 t("right password -> 90-day cookie, HttpOnly, SameSite=Strict", w.status === 303 && /Max-Age=7776000/.test(w.headers.get("set-cookie")) && /HttpOnly/.test(w.headers.get("set-cookie")) && /SameSite=Strict/.test(w.headers.get("set-cookie")));
-const as = (path, cookie, o = {}) => handle(new Request("https://r" + path, { ...o, headers: { cookie, ...(o.headers || {}) } }), penv);
-w = await as("/api/state", ck); const st = await w.json(); t("the Sheikh sees the counts, is not the owner", w.status === 200 && st.counts.total === 3 && st.admin === false);
-w = await as("/api/list", ck); t("the Sheikh cannot open the owner's list", w.status === 403);
-w = await as("/api/decide", ck, { method: "POST", body: JSON.stringify({ id: "10001", status: "kept" }) }); t("POST without the page's header refused", w.status === 400);
-w = await as("/api/decide", ck, { method: "POST", body: JSON.stringify({ id: "10001", status: "kept" }), headers: { "x-review": "1", "content-type": "application/json" } });
-t("the page saves a choice", w.status === 200 && (await db.post("10001")).decided_by === "web:sheikh");
-w = await as("/api/decide", ck, { method: "POST", body: JSON.stringify({ id: "10001", status: "deleted" }), headers: { "x-review": "1" } }); t("unknown status refused", w.status === 400);
+const as = (p, cookie, o = {}) => H(new Request("https://r" + p, { ...o, headers: { cookie, ...(o.headers || {}) } }));
+const put = (cookie, id, b) => as("/api/reviews/" + id, cookie, { method: "PUT", body: JSON.stringify(b), headers: { "x-review": "1", "content-type": "application/json" } });
+w = await as("/api/state", ck); const st = await w.json();
+t("state: years with counts and topics, the Sheikh is not the owner", w.status === 200 && st.admin === false && st.years[0].year === 2026 && st.years[0].approved === 1 && st.topics.length === 2, JSON.stringify(st.years));
+w = await as("/api/next?year=2026&n=5", ck); t("the simple page's queue", (await w.json()).list.length === 2);
+w = await as("/api/reviews/20260000001", ck, { method: "PUT", body: JSON.stringify({ year: 2026, status: "approved" }) }); t("a write without the page's header is refused", w.status === 400);
+w = await put(ck, "20260000001", { year: 2026, status: "approved", text: "تعديل من الشيخ" });
+t("the Sheikh can keep a tweet, but not reword it", w.status === 200 && (await db.reviews(2026))["20260000001"].status === "approved" && !(await db.reviews(2026))["20260000001"].text && (await db.reviews(2026))["20260000001"].by === "web:sheikh");
+w = await put(ck, "20260000001", { year: 2026, status: "deleted" }); t("unknown status refused", w.status === 400);
+w = await put(ck, "11111111111", { year: 2026, status: "approved" }); t("an id not in that year is refused", w.status === 404);
+w = await as("/api/tweets?year=2026", ck); t("the Sheikh cannot open the owner's desk", w.status === 403);
 w = await as("/api/state", ck.replace(/.$/, c => c === "A" ? "B" : "A")); t("a changed cookie is refused", w.status === 401);
-w = await handle(new Request("https://r/api/state", { headers: { cookie: ck } }), { ...penv, REVIEW_PASSWORD: "new-pass" }); t("changing the password signs the Sheikh out", w.status === 401);
+w = await H(new Request("https://r/api/state", { headers: { cookie: ck } }), { ...penv, REVIEW_PASSWORD: "new-pass" }); t("changing the password signs the Sheikh out", w.status === 401);
 const pg = await as("/", ck), body = await pg.text(), nonce = /script-src 'nonce-([\w]+)'/.exec(pg.headers.get("content-security-policy"))[1];
-t("page: CSP nonce on its script, no owner tabs for the Sheikh", body.includes(`<script nonce="${nonce}">`) && !body.includes('data-tab="all"') && !/ style="/.test(body));
-t("page is small", Buffer.byteLength(body) < 40000, Buffer.byteLength(body));
-let threw = null; try { new Function(SCRIPT_SOURCE); } catch (e) { threw = e; } t("page script parses", !threw, threw && threw.message);
-t("page script avoids newer syntax (old phones)", !/\?\.|\?\?|=>/.test(SCRIPT_SOURCE));
+t("page: CSP nonce on its script, no owner's desk for the Sheikh", body.includes(`<script nonce="${nonce}">`) && !body.includes('data-tab="all"') && !body.includes("loadYear") && !/ style="/.test(body));
+t("the Sheikh's page is small", Buffer.byteLength(body) < 25000, Buffer.byteLength(body));
+for (const [n, src] of [["simple", SCRIPT_SOURCE], ["desk", DESK_SOURCE]]) { let e = null; try { new Function(src); } catch (x) { e = x; } t(n + " script parses", !e, e && e.message); }
+t("the Sheikh's script avoids newer syntax (old phones)", !/\?\.|\?\?|=>|\blet\b|\bconst\b/.test(SCRIPT_SOURCE));
 const ack = (await login("owner-pass")).headers.get("set-cookie").split(";")[0];
-w = await as("/api/list?status=kept", ack); t("the owner's list", w.status === 200 && (await w.json()).total === 3);
+w = await as("/", ack); t("the owner's page has the desk", (await w.text()).includes('data-tab="all"'));
+w = await as("/api/tweets?year=2026", ack); t("the owner's desk: a whole year", w.status === 200 && (await w.json()).length === 3);
+w = await put(ack, "20260000002", { year: 2026, status: "approved", text: "  نص أوضح  ", topics: ["fiqh", "nope", "fiqh"] });
+const r2 = (await db.reviews(2026))["20260000002"];
+t("the owner rewords and re-topics (unknown topics dropped)", w.status === 200 && r2.text === "نص أوضح" && JSON.stringify(r2.topics) === '["fiqh"]');
 for (let i = 0; i < 10; i++) await login("guess" + i, "6.6.6.6");
 w = await login("owner-pass", "6.6.6.6"); t("10 wrong passwords lock that address out", w.status === 429);
 w = await login("owner-pass", "7.7.7.7"); t("other addresses still log in", w.status === 303);
 
 /* ---------- Cloudflare Access ---------- */
 const kp = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
-const jwk = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1" };
+ACCESS_JWK = { ...(await crypto.subtle.exportKey("jwk", kp.publicKey)), kid: "k1" };
 const b64u = b => Buffer.from(b).toString("base64url");
 const jwt = async payload => { const h = b64u(JSON.stringify({ alg: "RS256", kid: "k1" })), p = b64u(JSON.stringify(payload)); return `${h}.${p}.${b64u(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", kp.privateKey, new TextEncoder().encode(h + "." + p)))}`; };
-const aenv = { DB, ACCESS_TEAM: "team.cloudflareaccess.com", ACCESS_AUD: "aud1", ADMIN_EMAILS: "owner@example.org" };
-const certs = async u => u === "https://team.cloudflareaccess.com/cdn-cgi/access/certs" ? new Response(JSON.stringify({ keys: [jwk] })) : new Response("", { status: 404 });
+const aenv = { DB, ACCESS_TEAM: "team.cloudflareaccess.com", ACCESS_AUD: "aud1", ADMIN_EMAILS: "owner@example.org", TWEETS_BASE: BASE };
 const good = { aud: ["aud1"], email: "Owner@example.org", exp: Date.now() / 1000 + 3600, iss: "https://team.cloudflareaccess.com" };
-t("Access token accepted", (await verifyAccess(await jwt(good), aenv, certs)).email === "Owner@example.org");
-t("wrong audience refused", (await verifyAccess(await jwt({ ...good, aud: ["other"] }), aenv, certs)) === null);
-t("expired refused", (await verifyAccess(await jwt({ ...good, exp: 1 }), aenv, certs)) === null);
-t("unsigned refused", (await verifyAccess((await jwt(good)).replace(/\.[^.]+$/, ".AAAA"), aenv, certs)) === null);
-w = await handle(new Request("https://r/api/state", { headers: { "cf-access-jwt-assertion": await jwt(good) } }), aenv, { fetcher: certs });
-t("owner by email through Access", w.status === 200 && (await w.json()).admin === true);
-w = await handle(new Request("https://r/api/state", { headers: { "cf-access-jwt-assertion": await jwt({ ...good, email: "sheikh@example.org" }) } }), aenv, { fetcher: certs });
-t("another Access user only reviews", w.status === 200 && (await w.json()).admin === false);
-w = await handle(new Request("https://r/"), aenv, { fetcher: certs }); t("no Access token -> 403", w.status === 403);
-w = await handle(new Request("https://r/"), { DB }); t("nothing configured -> 503", w.status === 503);
+t("Access token accepted", (await verifyAccess(await jwt(good), aenv, fetcher)).email === "Owner@example.org");
+t("wrong audience refused", (await verifyAccess(await jwt({ ...good, aud: ["other"] }), aenv, fetcher)) === null);
+t("expired refused", (await verifyAccess(await jwt({ ...good, exp: 1 }), aenv, fetcher)) === null);
+t("unsigned refused", (await verifyAccess((await jwt(good)).replace(/\.[^.]+$/, ".AAAA"), aenv, fetcher)) === null);
+w = await H(new Request("https://r/api/state", { headers: { "cf-access-jwt-assertion": await jwt(good) } }), aenv); t("owner by email through Access", w.status === 200 && (await w.json()).admin === true);
+w = await H(new Request("https://r/api/state", { headers: { "cf-access-jwt-assertion": await jwt({ ...good, email: "sheikh@example.org" }) } }), aenv); t("another Access user only reviews", w.status === 200 && (await w.json()).admin === false);
+w = await H(new Request("https://r/"), aenv); t("no Access token -> 403", w.status === 403);
+w = await handle(new Request("https://r/"), { DB }, { fetcher }); t("no login configured -> 503", w.status === 503);
 
-/* ---------- publishing ---------- */
-await db.decide("10001", "hidden", "web:admin");
-let gh = { sha: null, puts: [] };
-const ghFetch = async (url, o = {}) => {
-  if (!url.startsWith("https://api.github.com/repos/Mohamed-AH/ibrahim_elmohaymid/contents/site/data/tweets.json")) return new Response("", { status: 404 });
-  if (!o.method || o.method === "GET") return gh.sha ? new Response(JSON.stringify({ sha: gh.sha })) : new Response("", { status: 404 });
-  const b = JSON.parse(o.body); gh.puts.push(b);
-  const text = Buffer.from(b.content, "base64").toString("utf8"), head = Buffer.from(`blob ${Buffer.byteLength(text)}\0`);
-  gh.sha = (await import("node:crypto")).createHash("sha1").update(Buffer.concat([head, Buffer.from(text)])).digest("hex");
-  return new Response("{}", { status: 201 });
-};
-w = await handle(new Request("https://r/api/publish", { method: "POST", body: "{}", headers: { cookie: ack, "x-review": "1" } }), { ...penv, GH_TOKEN: "g" }, { fetcher: ghFetch });
-const pub = JSON.parse(Buffer.from(gh.puts[0].content, "base64").toString("utf8"));
-t("publish commits only the kept posts, on main", w.status === 200 && gh.puts[0].branch === "main" && pub.tweets.map(x => x.id).join() === "10003,10002", JSON.stringify(pub));
-t("hidden and unreviewed text never leaves", !JSON.stringify(pub).includes("نص مصحح") && !("status" in pub.tweets[0]) && !("decided_by" in pub.tweets[0]) && !("likes" in pub.tweets[0]));
-w = await handle(new Request("https://r/api/publish", { method: "POST", body: "{}", headers: { cookie: ack, "x-review": "1" } }), { ...penv, GH_TOKEN: "g" }, { fetcher: ghFetch });
-t("publishing the same posts again makes no commit", (await w.json()).changed === false && gh.puts.length === 1);
-w = await handle(new Request("https://r/api/publish", { method: "POST", body: "{}", headers: { cookie: ck, "x-review": "1" } }), { ...penv, GH_TOKEN: "g" }, { fetcher: ghFetch });
-t("the Sheikh's login cannot publish", w.status === 403);
-t("public post shape", JSON.stringify(publicPost({ id: "1", created: "2020-01-01T00:00:00Z", text: "x", media: '[{"type":"video","src":"https://video.twimg.com/a.mp4","poster":"https://pbs.twimg.com/b.jpg","low":"https://video.twimg.com/l.mp4","dur":5}]', status: "kept" }))
-  === '{"id":"1","at":"2020-01-01T00:00:00Z","text":"x","media":[{"type":"video","src":"https://video.twimg.com/a.mp4","poster":"https://pbs.twimg.com/b.jpg","dur":5,"w":0,"h":0}]}');
+/* ---------- «تحديث الموقع» ---------- */
+await db.decide("20250000003", 2025, "skipped", "web:admin");
+const c = choiceFiles(await db.all());
+t("choice files: approved ids, wording and topics of approved ones only", JSON.parse(c.files["tweets/approved.json"]).join() === "20260000001,20260000002,20260000003"
+  && JSON.parse(c.files["tweets/edits.json"])["20260000002"] === "نص أوضح" && !("20250000003" in JSON.parse(c.files["tweets/topic_edits.json"])), JSON.stringify(c));
+w = await as("/api/publish", ack, { method: "POST", body: "{}", headers: { "x-review": "1" } });
+t("publish without GH_TOKEN -> 503", w.status === 503);
+const genv = { ...penv, GH_TOKEN: "g" };
+const pub = cookie => H(new Request("https://r/api/publish", { method: "POST", body: "{}", headers: { cookie, "x-review": "1" } }), genv);
+w = await pub(ack); let j = await w.json();
+t("publish: one commit with the three files on main", w.status === 200 && j.changed && gh.puts.length === 1 && gh.puts[0].tree.map(x => x.path).sort().join() === "tweets/approved.json,tweets/edits.json,tweets/topic_edits.json" && gh.head === "C1", JSON.stringify(j));
+w = await pub(ack); j = await w.json();
+t("publishing the same choices again makes no commit", j.changed === false && gh.head === "C1", JSON.stringify(j));
+w = await pub(ck); t("the Sheikh's login cannot publish", w.status === 403);
+w = await as("/api/publish", ack); t("publish info", (await w.json()).last.count === 3);
 
-console.log(`review: ${ok} passed, ${bad} failed`);
+/* ---------- the real tweets/ folder ---------- */
+const real = repo({ TWEETS_BASE: "file:///" }, async u => new Response(fs.readFileSync(path.join(ROOT, u.slice(8)))));
+const ys = await real.years(), all = (await Promise.all(ys.map(y => real.year(y.year)))).flat();
+t("the repo's tweets load: every year, ids unique, media only from X", ys.length >= 10 && all.length === ys.reduce((n, y) => n + y.count, 0) && new Set(all.map(x => x.id)).size === all.length
+  && all.every(x => x.media.every(m => /^https:\/\/(pbs|video)\.twimg\.com\//.test(m.url))), `${ys.length} years, ${all.length}`);
+t("every real card fits a Telegram caption", all.every(x => cardText(x, 9999).length <= 1024));
+
+console.log(`review: ${ok} passed, ${bad} failed (${all.length} real tweets to review in ${ys.length} years)`);
 process.exit(bad ? 1 : 0);
