@@ -1,0 +1,132 @@
+/* The review Worker (almuhaymid-review, review/wrangler.jsonc): where the Sheikh keeps or leaves out his X tweets before
+   any of them reaches his site, as on the sheikhmaher site. The tweets are read from this repo (review/data.js); the database
+   keeps only the choices (review/db.js). «نشر» (owner) commits tweets/approved.json, tweets/edits.json and
+   tweets/topic_edits.json to main in one commit, and the site rebuilds with the approved tweets.
+
+     POST /tg            Telegram webhook of the review bot (review/bot.js); checked by Telegram's secret header, not by login
+     GET  /              the review page (review/page.js); login first (review/auth.js)
+     GET|POST /login     password login (only when Cloudflare Access is not used)   POST /logout
+     GET  /api/state     years, counts, topics          GET  /api/next     the next pending tweets (simple view)
+     PUT  /api/reviews/:id   keep / leave out / back to pending (the owner also: wording, topics)
+     GET  /api/tweets?year=, /api/reviews?year=   (owner) a whole year, for the full list
+     GET|POST /api/publish   (owner) commit the choices        POST /api/bot  (owner) register the bot's webhook
+
+   Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
+import { store, STATUSES, ensureSchema, nextPending } from "./db.js";
+import { repo, REPO, hijriSpan } from "./data.js";
+import { whoIs, mode, roleFor, sessionCookie, clearCookie } from "./auth.js";
+import { webhook, register } from "./bot.js";
+import { reviewPage, loginPage } from "./page.js";
+
+const SEC = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "strict-transport-security": "max-age=15552000",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()", "x-robots-tag": "noindex, nofollow" };
+const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { ...SEC, "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
+function html(body, nonce, status = 200, extra = {}) {
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src https://pbs.twimg.com https://media.mohaymid.com data:; media-src https://video.twimg.com https://media.mohaymid.com; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+  return new Response(body, { status, headers: { ...SEC, "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": csp, ...extra } });
+}
+const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, "");
+const year = v => { const y = parseInt(v, 10); return y >= 2006 && y <= 2100 ? y : 0; };
+
+/* ---------- login attempts (password mode): 10 wrong in 15 minutes per address -> wait ---------- */
+async function tooMany(db, ip, add) {
+  const k = "fail:" + ip, now = Date.now(), [n, t] = ((await db.getMeta(k)) || "0,0").split(",").map(Number);
+  const fresh = now - t < 15 * 60e3, count = fresh ? n : 0;
+  if (add) await db.setMeta(k, `${count + 1},${fresh ? t : now}`);
+  return count >= 10;
+}
+
+/* ---------- GitHub: «نشر» writes the choices to main in one commit (the site rebuilds from main) ---------- */
+export function choiceFiles(rows) {
+  const ok = rows.filter(r => r.status === "approved").sort((a, b) => a.id.localeCompare(b.id));
+  const edits = {}, tedits = {};
+  for (const r of ok) { if (r.text) edits[r.id] = r.text; if (r.topics) tedits[r.id] = JSON.parse(r.topics); }
+  return { count: ok.length, edited: Object.keys(edits).length, files: {
+    "tweets/approved.json": JSON.stringify(ok.map(r => r.id), null, 1) + "\n",
+    "tweets/edits.json": JSON.stringify(edits, null, 1) + "\n",
+    "tweets/topic_edits.json": JSON.stringify(tedits, null, 1) + "\n" } };
+}
+export async function commitChoices(env, files, message, fetcher = fetch) {
+  const gh = (path, init = {}) => fetcher(`https://api.github.com/repos/${REPO}/${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json",
+    "user-agent": "almuhaymid-review", "x-github-api-version": "2022-11-28", ...(init.body ? { "content-type": "application/json" } : {}) } })
+    .then(async r => { if (!r.ok) throw new Error(`GitHub answered ${r.status} on ${path.split("/").slice(0, 2).join("/")}`); return r.json(); });
+  const ref = await gh("git/ref/heads/main"), head = await gh(`git/commits/${ref.object.sha}`);
+  const tree = await gh("git/trees", { method: "POST", body: JSON.stringify({ base_tree: head.tree.sha, tree: Object.entries(files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })) }) });
+  if (tree.sha === head.tree.sha) return { changed: false };
+  const commit = await gh("git/commits", { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [head.sha] }) });
+  await gh("git/refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
+  return { changed: true };
+}
+
+export async function handle(req, env, { fetcher = fetch } = {}) {
+  const url = new URL(req.url), path = url.pathname;
+  if (env.DB) await ensureSchema(env.DB);
+  if (path === "/tg") return webhook(req, env, { fetcher });
+  if (!env.DB) return new Response("review database not configured", { status: 503 });
+  const db = store(env.DB), data = repo(env, fetcher), m = mode(env);
+  if (!m) return new Response("login not configured (review/README.md)", { status: 503, headers: SEC });
+
+  if (m === "password" && path === "/login") {
+    const nonce = newNonce();
+    if (req.method === "GET") return html(loginPage({ nonce }), nonce);
+    if (req.method !== "POST") return new Response(null, { status: 405 });
+    const ip = req.headers.get("cf-connecting-ip") || "?";
+    if (await tooMany(db, ip, false)) return html(loginPage({ nonce, error: "محاولات كثيرة. حاولوا بعد ربع ساعة." }), nonce, 429);
+    const role = await roleFor((await req.formData().catch(() => new FormData())).get("p"), env);
+    if (!role) { await tooMany(db, ip, true); return html(loginPage({ nonce, error: "كلمة المرور غير صحيحة." }), nonce, 401); }
+    return new Response(null, { status: 303, headers: { ...SEC, location: "/", "set-cookie": await sessionCookie(env, role) } });
+  }
+  if (path === "/logout" && req.method === "POST") return new Response(null, { status: 303, headers: { ...SEC, location: m === "password" ? "/login" : "/cdn-cgi/access/logout", "set-cookie": clearCookie() } });
+
+  const me = await whoIs(req, env, fetcher);
+  if (!me) {
+    if (path.startsWith("/api/")) return json({ error: "login" }, 401);
+    return m === "password" ? new Response(null, { status: 303, headers: { ...SEC, location: "/login" } }) : new Response("forbidden", { status: 403, headers: SEC });
+  }
+  if (path === "/") { const nonce = newNonce(); return html(reviewPage({ nonce, admin: me.admin, signOut: true }), nonce); }
+  if (!path.startsWith("/api/")) return new Response("not found", { status: 404, headers: SEC });
+  if (req.method !== "GET" && req.headers.get("x-review") !== "1") return json({ error: "bad request" }, 400);   // only the page's own script (no cross-site forms)
+  const p = url.searchParams, y = year(p.get("year"));
+  try {
+    if (path === "/api/state" && req.method === "GET") {
+      const [ys, c, tp] = await Promise.all([data.years(), db.counts(), data.topics()]);
+      return json({ admin: me.admin, topics: tp.topics, years: ys.map(x => ({ ...x, span: hijriSpan(x.year), approved: (c[x.year] || {}).approved || 0, skipped: (c[x.year] || {}).skipped || 0 })) });
+    }
+    if (path === "/api/next" && req.method === "GET") {
+      const id = v => (/^\d{5,25}$/.test(v || "") ? v : ""), from = id(p.get("from"));   // from: resume at that tweet; after: the ones after it
+      return json(await nextPending(data, db, y, from || id(p.get("after")), Math.min(20, Math.max(1, parseInt(p.get("n"), 10) || 5)), !!from));
+    }
+    const rm = path.match(/^\/api\/reviews\/(\d{5,25})$/);
+    if (rm && req.method === "PUT") {
+      const b = await req.json().catch(() => ({}));
+      if (!STATUSES.includes(b.status) || !year(b.year)) return json({ error: "bad request" }, 400);
+      if (!(await data.year(b.year)).some(t => t.id === rm[1])) return json({ error: "not found" }, 404);
+      const extra = {};
+      if (me.admin && "text" in b) extra.text = typeof b.text === "string" && b.text.trim() ? b.text.trim().slice(0, 5000) : null;
+      if (me.admin && "topics" in b) {
+        const keys = new Set((await data.topics()).topics.map(t => t.key));
+        extra.topics = Array.isArray(b.topics) ? [...new Set(b.topics)].filter(k => keys.has(k)).slice(0, 3) : null;
+      }
+      return json({ ok: true, ...(await db.decide(rm[1], b.year, b.status, me.who, extra)) });
+    }
+    if (!me.admin) return json({ error: "owner only" }, 403);
+    if (path === "/api/tweets" && req.method === "GET") return y ? json(await data.year(y)) : json({ error: "year" }, 400);
+    if (path === "/api/reviews" && req.method === "GET") return y ? json(await db.reviews(y)) : json({ error: "year" }, 400);
+    if (path === "/api/publish" && req.method === "GET") { const last = await db.getMeta("published"); return json({ approved: choiceFiles(await db.all()).count, last: last ? JSON.parse(last) : null }); }
+    if (path === "/api/publish" && req.method === "POST") {
+      if (!env.GH_TOKEN) return json({ error: "GH_TOKEN is not set" }, 503);
+      const c = choiceFiles(await db.all());
+      const r = await commitChoices(env, c.files, `Tweets: ${c.count} approved, ${c.edited} reworded (from the review page)`, fetcher);
+      if (r.changed) await db.setMeta("published", JSON.stringify({ at: new Date().toISOString(), count: c.count, by: me.who }));
+      return json({ ok: true, changed: r.changed, count: c.count });
+    }
+    if (path === "/api/bot" && req.method === "POST") {
+      if (!env.REVIEW_BOT_TOKEN) return json({ error: "REVIEW_BOT_TOKEN is not set" }, 503);
+      await register(env, url.origin, fetcher);
+      return json({ ok: true });
+    }
+  } catch (e) { console.log("review api: " + e.message); return json({ error: e.message }, 500); }
+  return json({ error: "not found" }, 404);
+}
+
+export default { fetch: (req, env) => handle(req, env) };

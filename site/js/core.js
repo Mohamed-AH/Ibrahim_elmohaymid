@@ -63,7 +63,7 @@ export const COVER_PALETTE = ["#1e2d5c", "#a63f17", "#1f6b4a", "#7a4a12", "#3b2a
 export const PAGE = 60;
 
 /* ───────── Data (filled by init) ─────────  lookup tables have no prototype: "__proto__" is not an id */
-export const state = { DB: null, bio: null, ann: [], articles: [] };
+export const state = { DB: null, bio: null, ann: [], articles: [], tweets: [], tweetTopics: [] };
 export const byId = Object.create(null), seriesById = Object.create(null), secById = Object.create(null);
 
 /* Make our own R2 copy (tools/mirror_media.py -> data/media.json) the primary link and keep the original as src_alt / url_alt.
@@ -146,6 +146,7 @@ export const NOUNS = {
   result: ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"], hour: ["ساعة واحدة", "ساعتان", "ساعات", "ساعة", "ساعة"],
   item: ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"], book: ["كتاب واحد", "كتابان", "كتب", "كتابًا", "كتاب"],
   article: ["مقال واحد", "مقالان", "مقالات", "مقالًا", "مقال"], file: ["ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف"],
+  tweet: ["تغريدة واحدة", "تغريدتان", "تغريدات", "تغريدةً", "تغريدة"],
 };
 export const counted = (n, noun) => {
   const [one, two, few, many, sing] = NOUNS[noun], r = n % 100;
@@ -213,6 +214,7 @@ export const isFlat = secId => seriesIn(secId).length === 1;   // a section with
 
 /* ───────── URLs (real paths, root-relative) ───────── */
 export const href = {
+  tweets: () => "/tweets/", tweetYear: y => `/tweets/${encodeURIComponent(y)}/`, tweetTopic: k => `/tweets/${encodeURIComponent(k)}/`, tweet: id => `/tweet/${encodeURIComponent(id)}/`,
   schedule: () => "/schedule/", home: () => "/", library: () => "/library/", books: () => "/books/", articles: () => "/articles/", article: id => `/article/${encodeURIComponent(id)}/`, about: () => "/about/", announcements: () => "/announcements/", documents: () => "/tazkiyat/", contact: () => "/contact/",
   series: id => `/series/${encodeURIComponent(id)}/`,
   lesson: id => `/lesson/${encodeURIComponent(id)}/`,
@@ -245,6 +247,35 @@ export function cleanArticles(raw) {
 }
 /* body text -> paragraphs (blank lines ignored) */
 export const parseBody = text => String(text ?? "").split("\n").map(l => l.trim()).filter(Boolean);
+
+/* ───────── The Sheikh's X tweets that he approved ─────────  scripts/build.mjs reads them from tweets/ (as on the sheikhmaher
+   site: tweets/collected/<year>.json, and tweets/approved.json written by the review Worker) and passes { tweets: [{ id, at, text, topics,
+   feat, quote?, media: [{ type: "photo", src } | { type: "video", src, poster, dur } | { type, x: true } (not copied yet: link to X)] }],
+   topics: [{ key, t }] }. Everything is whitelisted again here; the text is plain (one line = one paragraph). */
+export const tweetById = Object.create(null);
+const hijriY = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { year: "numeric", timeZone: "Asia/Riyadh" });
+export const riyadhDay = iso => new Date(Date.parse(iso) + 3 * 3600e3).toISOString().slice(0, 10);
+export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) {
+  const given = raw && typeof raw === "object" && Array.isArray(raw.tweets) ? raw.tweets : [], seen = new Set(), out = [];
+  const topics = (raw && Array.isArray(raw.topics) ? raw.topics : []).filter(x => x && /^[a-z]{2,20}$/.test(x.key) && typeof x.t === "string").map(x => ({ key: x.key, t: CLIP(x.t, 60) }));
+  const keys = new Set(topics.map(x => x.key));
+  const url = u => typeof u === "string" && mediaOk.test(u) && !/["'<>\s]/.test(u) ? u : "";
+  for (const x of given) {
+    if (!x || typeof x !== "object" || !/^\d{5,25}$/.test(String(x.id)) || seen.has(String(x.id)) || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(String(x.at))) continue;
+    const media = (Array.isArray(x.media) ? x.media : []).slice(0, 4).map(m => !m || (m.type !== "video" && m.type !== "photo") ? null : m.x === true ? { type: m.type, x: true }
+      : m.type === "video" ? (url(m.src) && url(m.poster) ? { type: "video", src: url(m.src), poster: url(m.poster), dur: Number.isInteger(m.dur) && m.dur > 0 ? m.dur : 0 } : { type: "video", x: true })
+      : url(m.src) ? { type: "photo", src: url(m.src) } : { type: "photo", x: true }).filter(Boolean);
+    const text = CLIP(x.text, 5000);
+    if (!text && !media.length) continue;
+    seen.add(String(x.id));
+    const day = riyadhDay(x.at), quote = /^https:\/\/x\.com\/i\/status\/\d{5,25}$/.test(String(x.quote)) ? String(x.quote) : "";
+    out.push({ id: String(x.id), at: String(x.at), date: day, hy: parseInt(hijriY.format(new Date(day + "T12:00:00Z")), 10) || 0, text, media,
+      topics: (Array.isArray(x.topics) ? x.topics : []).filter(k => keys.has(k)).slice(0, 3), feat: x.feat === true, ...(quote ? { quote } : {}) });
+  }
+  return { topics: topics.filter(k => out.some(t => t.topics.includes(k.key))), tweets: out.sort((a, b) => b.at.localeCompare(a.at)) };
+}
+export function setTweets(raw, mediaOk) { const c = cleanTweets(raw, mediaOk); state.tweets = c.tweets; state.tweetTopics = c.topics; for (const k of Object.keys(tweetById)) delete tweetById[k]; state.tweets.forEach(t => tweetById[t.id] = t); return state.tweets; }
+export const tweetYears = () => [...new Set(state.tweets.map(t => t.hy))].filter(Boolean).sort((a, b) => b - a);
 
 /* Scholars' recommendations and written advice (files in site/docs/), when the team supplies them. Empty: no page. */
 export const DOCS = { tazkiyat: [], wasaya: [] };

@@ -1,0 +1,19 @@
+{
+  // The review Worker: the Sheikh keeps or hides his old X posts here (review/README.md). Separate from the site's Worker
+  // (../wrangler.jsonc): the public site never reads this database.
+  //   npx wrangler deploy -c review/wrangler.jsonc
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "almuhaymid-review",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,        // reachable only at its own address, behind Cloudflare Access (no workers.dev way round it)
+  "preview_urls": false,
+  "routes": [{ "pattern": "review.mohaymid.com", "custom_domain": true }],
+  "observability": { "enabled": true },
+  // `npx wrangler d1 create almuhaymid-review` prints the id to put here; the Worker makes its own tables (choices only: the tweets are read from tweets/ on main)
+  "d1_databases": [{ "binding": "DB", "database_name": "almuhaymid-review", "database_id": "2539a154-d72a-4f25-a4f4-57fa16b2acf7" }]
+  // Settings are secrets, so none of them (the Sheikh's Telegram id, e-mail addresses) is in this public repo, and a deploy keeps them:
+  //   npx wrangler secret put <NAME> -c review/wrangler.jsonc
+  // REVIEW_BOT_TOKEN, REVIEWERS, GH_TOKEN, and either ACCESS_TEAM + ACCESS_AUD + ADMIN_EMAILS (Cloudflare Access)
+  // or REVIEW_PASSWORD + ADMIN_PASSWORD + SESSION_SECRET (passwords). review/README.md explains each.
+}

@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT } from "../site/js/core.js";
+import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,9 +28,30 @@ if (hosted) console.log(`${(ALL.lessons || []).length - LIB.lessons.length} less
 init(readJSON("catalogue.json"), LIB, readJSON("data/bio.json", true), MEDIA, readJSON("data/articles.json", true));
 const DB = state.DB;
 setAnnouncements(readJSON("data/announcements.json", true));   // posters whose end date has passed are left out
+/* The Sheikh's X tweets that he approved, as on the sheikhmaher site: tweets/collected/<year>.json (tools/tweets_merge.py) and
+   tweets/topics.json are in the repo; the review Worker's «تحديث الموقع» (review/README.md) commits tweets/approved.json (the ids he
+   kept), tweets/edits.json (reworded) and tweets/topic_edits.json. Only approved tweets are published. Pictures and videos show from
+   our R2 copies once tools/fetch_tweet_media.py has made them (media.json); until then the tweet links to them on X.
+   TWEETS_DIR=<folder>: tests (a folder laid out like tweets/). */
+{
+  const TD = process.env.TWEETS_DIR ? path.resolve(process.env.TWEETS_DIR) : path.join(ROOT, "tweets");
+  const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(TD, f), "utf8")); } catch { return d; } };
+  const approved = new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
+  const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : "";
+  const rows = [];
+  if (approved.size) for (const f of fs.readdirSync(path.join(TD, "collected")).filter(f => /^\d{4}\.json$/.test(f))) for (const t of rd("collected/" + f, [])) {
+    if (!approved.has(t.id)) continue;
+    rows.push({ id: t.id, at: t.date, text: typeof edits[t.id] === "string" ? edits[t.id] : t.text, topics: tedits[t.id] || tp.tags[t.id] || [], feat: (sc[t.id] || [])[0] === "featured", quote: t.quote,
+      media: (t.media || []).map(m => m.type === "video" ? (ours(m.url) && ours(m.video) ? { type: "video", poster: ours(m.url), src: ours(m.video), dur: m.dur } : { type: "video", x: true })
+        : ours(m.url) ? { type: "photo", src: ours(m.url) } : { type: "photo", x: true }) });
+  }
+  const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { return new URL(m.url).origin; } catch { return ""; } }).filter(o => o.startsWith("https://")))];
+  setTweets({ tweets: rows, topics: tp.topics }, new RegExp("^(" + (hosts.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)") + ")/"));
+  if (approved.size) console.log(`${state.tweets.length} approved tweets published (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
+}
 
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s) && !/[\\/]data[\\/]media\.json$/.test(s) && !/[\\/]data[\\/](makkah|books|articles)\.json$/.test(s) });   // the manifest stays out of dist: the merged library below carries the mirrored links
+fs.cpSync(SRC, OUT, { recursive: true, filter: s => !/[\\/]shell\.html$/.test(s) && !/[\\/]data[\\/]media\.json$/.test(s) && !/[\\/]data[\\/](makkah|books|articles|tweets)\.json$/.test(s) });   // the manifest stays out of dist: the merged library below carries the mirrored links
 
 const shell = fs.readFileSync(path.join(SRC, "shell.html"), "utf8");
 const fill = (tpl, map) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => map[k]);   // single pass: page content is never re-scanned for placeholders
@@ -45,13 +66,15 @@ if (state.articles.length) write("data/articles.json", JSON.stringify({ articles
 { /* CSP: allow audio only from the hosts our own copies live on (MEDIA_BASE of tools/fetch_audio.py) */
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { const u = new URL(m.url); return u.protocol === "https:" ? u.origin : ""; } catch { return ""; } }).filter(Boolean))].sort();
   const hf = path.join(OUT, "_headers");
-  fs.writeFileSync(hf, fs.readFileSync(hf, "utf8").replace(/media-src ([^;]*)/, (_, cur) => "media-src " + [...new Set([...cur.trim().split(/\s+/), ...hosts])].join(" ")));   // keeps the hosts _headers already lists (the 24-hour channel)
+  const add = (dir, extra) => t => t.replace(new RegExp(dir + " ([^;]*)"), (_, cur) => dir + " " + [...new Set([...cur.trim().split(/\s+/), ...extra])].join(" "));
+  fs.writeFileSync(hf, [add("media-src", hosts), add("img-src", state.tweets.length ? hosts : [])].reduce((t, f) => f(t), fs.readFileSync(hf, "utf8")));   // keeps the hosts _headers already lists (the 24-hour channel); pictures of the tweets come from our media host
 }
 
 /* routes */
 const routes = ["/", "/library/", "/search/"];
 if (DB.books.length) routes.push("/books/");
 if (state.articles.length) { routes.push(href.articles()); for (const a of state.articles) routes.push(href.article(a.id)); }
+if (state.tweets.length) { routes.push(href.tweets()); for (const y of tweetYears()) routes.push(href.tweetYear(y)); for (const k of state.tweetTopics) routes.push(href.tweetTopic(k.key)); for (const t of state.tweets) routes.push(href.tweet(t.id)); }
 if (state.bio) routes.push("/about/");
 if (state.ann.length) routes.push("/announcements/");   // no page (and no sitemap entry) while there are no posters
 if (hasDocs()) routes.push("/tazkiyat/");

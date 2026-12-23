@@ -706,3 +706,22 @@ body{line-height:1.85}
 @media (max-width:640px){.essay-body p{font-size:17.5px;line-height:2.05}.acards{grid-template-columns:1fr}.book .cover{margin:10px 10px 0;padding:40px 10px 14px}.book .cover-t{font-size:15px}}
 @media print{.top,.bottom,.dock,.foot,.crumb,.essay-tools,.essay-more,.scrim,.drawer{display:none!important}.band{background:none!important;color:#000}.essay{max-width:none}body{background:#fff;color:#000}}
 @media (prefers-reduced-motion:reduce){.book,.acard{animation:none}}
+
+/* ───────── The Sheikh's tweets (/tweets/, /tweets/<year>/, /tweet/<id>/) ───────── */
+.tw-years{margin:4px 0 22px}
+.tws{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.tws.one{grid-template-columns:minmax(0,680px);justify-content:center}
+.tw{padding:20px 22px 14px;border-radius:20px;background:var(--card);border:1px solid var(--line);animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*45ms);scroll-margin-top:90px}
+.tw p{margin:0 0 .55em;font-size:17.5px;line-height:2;overflow-wrap:anywhere}
+.tw p a{color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.tw-m{display:grid;gap:6px;margin:10px 0 4px;grid-template-columns:1fr}
+.tw-m.n2,.tw-m.n3,.tw-m.n4{grid-template-columns:1fr 1fr}
+.tw-m img,.tw-m video{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:12px;background:var(--hover);border:1px solid var(--line)}
+.tw-m.n2 img,.tw-m.n3 img,.tw-m.n4 img{aspect-ratio:1;object-fit:cover}
+.tw-q{font-size:14.5px}.tw-q a{color:var(--mute)}
+.tw-f{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.tw-f a,.tw-f span{display:inline-flex;align-items:center;gap:6px}.tw-f a:hover{color:var(--link)}
+.tw-f .tw-t{padding:0 10px;border-radius:99px;border:1px solid var(--line)}
+.tw.feat{border-color:var(--brass)}
+.tw-more{text-align:center;margin:26px 0 0}
+@media (prefers-reduced-motion:reduce){.tw{animation:none}}

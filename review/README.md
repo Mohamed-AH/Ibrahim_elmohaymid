@@ -1,0 +1,66 @@
+# Tweet review: the Sheikh keeps or leaves out his X tweets
+
+Built like the sheikhmaher site's review desk, with one difference the owner asked for: **only tweets the Sheikh approves go on
+the site** (sheikhmaher shows everything unless it is hidden). Nothing is ever deleted, on X or anywhere.
+
+```
+Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬─▶ review Worker (reads them from main on GitHub)
+              tools/tweets_topics.py ▶ tweets/topics.json           │     ├ Telegram bot (the Sheikh)        review/bot.js
+              tools/tweets_score.py  ▶ tweets/scores.json           │     └ review page (Sheikh, owner)     review/page.js
+                                                                    │           choices in D1 (review/db.js)
+                                       «تحديث الموقع» (owner) ──────┴─▶ tweets/approved.json, edits.json, topic_edits.json on main
+                                                                          └▶ the site rebuilds: /tweets/ …  (scripts/build.mjs)
+```
+
+- **The tweets** live in this repo, one file per year: 5,337 from @njde8 (2012–2026). `tools/tweets_score.py` leaves out
+  retweets, short replies («آمين», «جزاك الله») and lesson announcements, and marks the best 15% as featured, so **3,967** are
+  offered for review. `tools/tweets_topics.py` suggests 1–2 of 11 topics for each (including «الدعوة في أفريقيا»).
+- **Telegram bot** (for the Sheikh, light on a slow connection): one tweet per message, a year's featured ones first, then newest
+  first, with «✅ احتفظ» and «✖️ استبعد»; «⏭ لاحقًا», «↩️ تراجع», «📅 السنوات», «📊 التقدم». Pictures come as Telegram's compressed copy
+  of X's small size; a video is sent only when he taps «▶️ شاهد المقطع». It remembers where he stopped. Only Telegram ids in
+  `REVIEWERS` can use it.
+- **Review page** `https://review.mohaymid.com/`: the same one-at-a-time view with very large text (about 10 KB, no fonts, no outside
+  scripts; each choice is kept on the phone until it reaches the server). The owner also gets «كل التغريدات», the sheikhmaher desk:
+  a year at a time, filters, search, sort (featured / sensitive first), reword a tweet, change its topics, change any choice; and
+  «النشر» → «تحديث الموقع».
+- **Site**: `/tweets/` (by topic, by year, featured, newest), `/tweets/<topic>/`, `/tweets/<Hijri year>/`, `/tweet/<id>/`. Pictures and
+  videos show from our R2 copies once `tools/fetch_tweet_media.py` has made them; until then the tweet links to them on X.
+  Nothing changes on the site until the first «تحديث الموقع».
+
+## Setup (once)
+
+`npx wrangler` needs your Cloudflare login (`npx wrangler login`).
+
+1. **Merge this pull request first.** The Worker reads the tweets from `main`. The merge changes nothing visible on the site.
+2. **Database**: `npx wrangler d1 create almuhaymid-review` and put the printed `database_id` in `review/wrangler.jsonc`.
+   The Worker makes its own tables on first use; no SQL file needs to be run.
+3. **The bot**: @BotFather → `/newbot`, then `npx wrangler secret put REVIEW_BOT_TOKEN -c review/wrangler.jsonc`.
+4. **Publishing**: a fine-grained GitHub token for this repo only, *Contents: read and write*:
+   `npx wrangler secret put GH_TOKEN -c review/wrangler.jsonc`.
+5. **Login**, one of:
+   - **Cloudflare Access** (recommended): a Self-hosted application for `review.mohaymid.com`, login method *One-time PIN*, session
+     1 month, *Allow* the Sheikh's (or his helper's) e-mail and yours; plus a second application for `review.mohaymid.com/tg` with
+     a *Bypass* policy for *Everyone* (Telegram must reach the bot; it is checked by its own secret header). Then the secrets
+     `ACCESS_TEAM` (`<team>.cloudflareaccess.com`), `ACCESS_AUD` (the application's AUD tag) and `ADMIN_EMAILS` (yours).
+   - **Passwords**: the secrets `REVIEW_PASSWORD` (the Sheikh: review only), `ADMIN_PASSWORD` (you) and `SESSION_SECRET` (any long
+     random text). One login lasts 90 days; 10 wrong passwords from one address lock it for 15 minutes.
+6. **Deploy**: `npx wrangler deploy -c review/wrangler.jsonc`, open `https://review.mohaymid.com/`, tab «النشر», press «ربط البوت».
+7. **Allow the bot's users**: each person sends /start to the bot, which answers with their Telegram id; then
+   `npx wrangler secret put REVIEWERS -c review/wrangler.jsonc` (ids, comma-separated). Send the Sheikh the bot's link.
+
+## Publishing to the site
+
+1. «النشر» → «تحديث الموقع» commits `tweets/approved.json`, `tweets/edits.json` and `tweets/topic_edits.json` to `main` in one
+   commit; the site rebuilds by itself. Pressing it again with nothing new makes no commit.
+2. When you like: `git pull && python tools/fetch_tweet_media.py` (same `.env` as `tools/fetch_audio.py`), then commit
+   `site/data/media.json`, so the approved tweets' pictures and videos show on the site instead of linking to X.
+
+## A newer export
+
+`python3 -I tools/tweets_merge.py path/to/export.json`, then `python3 -I tools/tweets_topics.py` and `python3 -I tools/tweets_score.py`,
+and commit `tweets/`. Tweets are matched by id; choices live in D1 and a merge never touches them.
+
+## Tests
+
+`node tests/review_check.mjs` (Node's own SQLite in place of D1, fake Telegram, GitHub and Access; also loads every real tweet) and
+`node tests/tweets_check.mjs` (builds the site from a fixture tweets/ folder; run `node scripts/build.mjs` afterwards).
