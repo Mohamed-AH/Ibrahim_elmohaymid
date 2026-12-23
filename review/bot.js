@@ -4,7 +4,8 @@
    Light on a slow connection: one small message per post, pictures as Telegram's own compressed copy of X's small size, and a
    video only when he taps «▶️ شاهد المقطع». It remembers where he stopped and which year he chose.
 
-   Settings: REVIEW_BOT_TOKEN (secret; a bot of its own, not the announcements bot), REVIEWERS (comma-separated Telegram user ids).
+   Settings: REVIEW_BOT_TOKEN (secret; a bot of its own, not the announcements bot), REVIEWERS (comma-separated Telegram user ids);
+   the owner can also add and remove reviewers on the review page («المراجعون», stored in D1).
    Messages are sent as plain text (no parse_mode), so nothing in a post can format or link anything in the chat. */
 import { store, nextPending } from "./db.js";
 import { repo, smallPic, hijriSpan } from "./data.js";
@@ -64,7 +65,8 @@ const doneKeyboard = (p, status) => kb([[{ text: status === "approved" ? "✅ ا
 
 export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
   const tg = telegram(env, fetcher), db = store(env.DB), data = repo(env, fetcher);
-  const allowed = new Set(String(env.REVIEWERS || "").split(/[,\s]+/).filter(Boolean));
+  const fixed = new Set(String(env.REVIEWERS || "").split(/[,\s]+/).filter(Boolean));   // the secret, plus those added on the owner's page
+  const isReviewer = async id => fixed.has(String(id)) || db.isPerson(id);
   const say = (chat_id, text, extra = {}) => tg("sendMessage", { chat_id, text, link_preview_options: { is_disabled: true }, ...extra });
   const topicName = async () => { const t = await data.topics(); const m = Object.fromEntries(t.topics.map(x => [x.key, x.t])); return k => m[k] || k; };
   const find = async (y, id) => (await data.year(+y)).find(t => t.id === id) || null;
@@ -101,7 +103,7 @@ export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
   if (u.callback_query) {
     const q = u.callback_query, chat = q.message && q.message.chat.id, who = "tg:" + q.from.id;
     const answer = (text, alert) => tg("answerCallbackQuery", { callback_query_id: q.id, ...(text ? { text, show_alert: !!alert } : {}) }).catch(() => {});
-    if (!allowed.has(String(q.from.id)) || !chat) return answer("غير مصرّح لك.", true);
+    if (!chat || !(await isReviewer(q.from.id))) return answer("غير مصرّح لك.", true);
     const [op, y, id] = String(q.data || "").split(":");
     const mark = (p, status) => tg("editMessageReplyMarkup", { chat_id: chat, message_id: q.message.message_id, reply_markup: doneKeyboard(p, status) }).catch(() => {});
     try {
@@ -152,7 +154,10 @@ export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
   const m = u.message;
   if (!m || !m.from || !m.chat || m.chat.type !== "private") return;
   const chat = m.chat.id, who = "tg:" + m.from.id;
-  if (!allowed.has(String(m.from.id))) return say(chat, `هذا البوت خاص بمراجعة تغريدات الشيخ. رقمك في تيليجرام: ${m.from.id} (أرسله لمسؤول الموقع إن كان ينبغي أن تراجع).`);
+  if (!(await isReviewer(m.from.id))) {   // listed on the owner's page «المراجعون» so they can be added with one press
+    await db.knock(m.from.id, [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").trim().slice(0, 60) || (m.from.username ? "@" + m.from.username : "؟")).catch(() => {});
+    return say(chat, `هذا البوت خاص بمراجعة تغريدات الشيخ. رقمك في تيليجرام: ${m.from.id}. وصل طلبك إلى مسؤول الموقع، وإن أضافك فاضغط /start.`);
+  }
   const text = (m.text || "").trim();
   try {
     if (/^\/start/.test(text)) { await say(chat, WELCOME); return showNext(chat, who); }

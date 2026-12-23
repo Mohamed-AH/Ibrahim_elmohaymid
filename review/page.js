@@ -7,7 +7,8 @@
    about 60 KB once, served from this Worker at /fonts/ and kept by the browser for a year; the page shows at once in the
    phone's own font while they load. Pictures load in X's small size; a video loads only when tapped. The owner also gets
    «كل التغريدات» (the sheikhmaher review desk: a year at a time, filters, search, sort, change any choice, reword, change
-   topics) and «النشر» (commit the choices).
+   topics) and «التقدم» (kept / left out / left, per year and per reviewer, the last two weeks, the latest
+   choices), «المراجعون» (add or remove the bot's reviewers) and «النشر» (commit the choices).
 
    The script below is plain ES2017 for old phones, written without backticks or "${" so it can live in this template. */
 
@@ -92,6 +93,16 @@ const DESK_CSS = String.raw`
 .list textarea{width:100%;min-height:8rem;font-size:1.1rem;line-height:1.9;padding:.6rem;border:1.5px solid var(--line);border-radius:.8rem;background:var(--bg)}
 .panel+.panel{margin-top:1rem}.panel h2{margin:0 0 .4rem;font:700 1.25rem var(--k);color:var(--ind)}
 button.go{font:700 1.2rem var(--k);min-height:3.4rem;border:0;border-radius:.9rem;background:var(--acc);color:#fff;padding:0 1.5rem}
+.hin nav.seg{flex-wrap:wrap;border-radius:1.4rem}.filters input{font-size:1.05rem;padding:.25rem .8rem;border:1.5px solid var(--line);border-radius:.8rem;background:var(--card);min-height:48px}
+.sbar{display:flex;height:.75rem;border-radius:999px;overflow:hidden;background:var(--soft)}.sbar i{display:block;height:100%}.sbar .k{background:var(--keep)}.sbar .h{background:var(--hide)}
+#pbar{margin-top:.9rem;height:1rem}.stats .k{color:var(--keep)}.stats .h{color:var(--hide)}
+.yr,.rv{display:grid;grid-template-columns:minmax(7rem,9rem) minmax(0,1fr) auto;gap:.4rem .9rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line)}.yr:last-child,.rv:last-child{border:0}
+.yr small,.rv small{display:block;color:var(--mute);font-size:.85rem;line-height:1.4}.yr b,.rv b{font:700 1rem var(--k)}.yr .n{font-size:.95rem;color:var(--mute);white-space:nowrap}
+.rv{grid-template-columns:minmax(0,1fr) auto}.rv .n{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+.days{display:flex;align-items:flex-end;gap:.35rem;height:9rem}.days div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.75rem;color:var(--mute)}
+.days i{display:block;width:100%;max-width:2.2rem;background:var(--ind);border-radius:.4rem .4rem 0 0;min-height:2px}.days b{font:700 .8rem var(--k);color:var(--ind)}
+.pp{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--line)}.pp:last-child{border:0}.pp span{flex:1;min-width:0}.pp small{color:var(--mute);font-size:.85rem}
+.pp button{font-size:.95rem;min-height:42px;border-radius:.7rem;border:1.5px solid var(--line);background:transparent;padding:0 .9rem}
 `;
 
 const SCRIPT = String.raw`
@@ -377,7 +388,50 @@ const DESK = String.raw`
     const j = await api("GET", "/api/publish");
     $("#pubinfo").textContent = "المحفوظة الآن: " + j.approved + ". " + (j.last ? "آخر نشر: " + day(j.last.at) + " (" + j.last.count + " تغريدة)." : "لم يُنشر شيء بعد.");
   }
-  const tabs = { review: $("#v-review"), all: $("#v-all"), pub: $("#v-pub") };
+  /* ---------- «التقدم» ---------- */
+  const N = n => new Intl.NumberFormat("ar-EG").format(n), pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
+  const sbar = (k, h, total) => { const b = el("div", { class: "sbar" }), a = el("i", { class: "k" }), c = el("i", { class: "h" }); a.style.width = pct(k, total) + "%"; c.style.width = pct(h, total) + "%"; b.append(a, c); return b; };
+  const whoName = r => r.name || (/^web:(admin|sheikh)$/.test(r.by) ? (r.by === "web:admin" ? "المسؤول (كلمة المرور)" : "الشيخ (كلمة المرور)") : r.by.replace(/^web:/, "").replace(/^tg:/, "تيليجرام "));
+  const ago = iso => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 2 ? "الآن" : m < 60 ? "قبل " + N(m) + " دقيقة" : m < 1440 ? "قبل " + N(Math.round(m / 60)) + " ساعة" : day(iso); };
+  async function progLoad() {
+    const j = await api("GET", "/api/progress");
+    let total = 0, k = 0, h = 0; j.years.forEach(y => { total += y.count; k += y.approved; h += y.skipped; });
+    $("#pk").textContent = N(k); $("#ph").textContent = N(h); $("#pl").textContent = N(Math.max(0, total - k - h)); $("#pp").textContent = N(pct(k + h, total)) + "٪";
+    $("#pbar").replaceWith(Object.assign(sbar(k, h, total), { id: "pbar" }));
+    $("#pyears").replaceChildren(...j.years.map(y => el("div", { class: "yr" }, [el("div", {}, [el("b", { text: String(y.year) }), el("small", { text: y.span })]), sbar(y.approved, y.skipped, y.count),
+      el("span", { class: "n", text: N(y.approved + y.skipped) + " / " + N(y.count) })])));
+    $("#pwho").replaceChildren(...(j.reviewers.length ? j.reviewers.map(r => el("div", { class: "rv" }, [el("div", {}, [el("b", { text: whoName(r) }), el("small", { text: "آخر نشاط: " + ago(r.last) })]),
+      el("div", { class: "n" }, [el("span", { class: "chip", text: "محفوظة " + N(r.approved) }), el("span", { class: "chip", text: "مستبعدة " + N(r.skipped) }), el("span", { class: "chip tp", text: "هذا الأسبوع " + N(r.week) })])]))
+      : [el("p", { class: "note", text: "لم يراجع أحد بعد." })]));
+    const byDay = Object.fromEntries(j.days.map(d => [d.d, d.n])), list = [], start = new Date(j.since + "T12:00:00Z");
+    for (let i = 0; i < 14; i++) { const d = new Date(start.getTime() + i * 86400e3).toISOString().slice(0, 10); list.push([d, byDay[d] || 0]); }
+    const max = Math.max(1, ...list.map(x => x[1]));
+    $("#pdays").replaceChildren(...list.map(([d, n]) => { const bar = el("i", { title: d + ": " + n }); bar.style.height = Math.round(85 * n / max) + "%";
+      return el("div", {}, [n ? el("b", { text: N(n) }) : null, bar, el("span", { text: new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-arab", { day: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")) })]); }));
+    const SAID = { approved: "محفوظة", skipped: "مستبعدة", pending: "أُرجعت" };
+    $("#precent").replaceChildren(...(j.recent.length ? j.recent.map(r => el("div", { class: "r " + r.status }, [el("span", { class: "pill", text: SAID[r.status] || r.status }),
+      el("span", { class: "t", dir: "auto", text: r.text || r.id }), el("small", { class: "note", text: whoName(r) + " · " + ago(r.at) })])) : [el("p", { class: "note", text: "لا اختيارات بعد." })]));
+  }
+
+  /* ---------- «المراجعون» ---------- */
+  async function pplLoad() {
+    const j = await api("GET", "/api/people");
+    const row = (name, sub, btn) => el("div", { class: "pp" }, [el("span", {}, [el("b", { text: name }), el("br"), el("small", { text: sub })]), btn]);
+    const rows = j.people.map(x => row(x.name, "رقمه " + x.tg + " · أُضيف " + day(x.added), el("button", { type: "button", text: "إزالة", onclick: async () => {
+      if (!confirm("إزالة " + x.name + " من مراجعي البوت؟")) return;
+      try { await api("DELETE", "/api/people/" + x.tg); toast("أُزيل"); pplLoad(); } catch (e) { toast("تعذّرت الإزالة"); } } })));
+    j.fixed.filter(id => !j.people.some(x => x.tg === id)).forEach(id => rows.push(row("رقم " + id, "من إعداد REVIEWERS في Cloudflare (يُغيَّر هناك)", null)));
+    $("#plist").replaceChildren(...(rows.length ? rows : [el("p", { class: "note", text: "لا أحد بعد." })]));
+    $("#pknock").replaceChildren(...(j.knocks.length ? j.knocks.map(x => row(x.name, "رقمه " + x.tg + " · " + ago(x.at), el("button", { type: "button", text: "إضافة", onclick: () => add(x.tg, x.name) })))
+      : [el("p", { class: "note", text: "لا طلبات." })]));
+  }
+  async function add(tg, name) {
+    try { await api("POST", "/api/people", { tg, name }); $("#pmsg").textContent = "أُضيف " + name + ". يضغط /start في البوت ليبدأ."; pplLoad(); return true; }
+    catch (e) { $("#pmsg").textContent = "تعذّرت الإضافة: تأكدوا من الرقم والاسم."; return false; }
+  }
+  $("#padd").addEventListener("submit", e => { e.preventDefault(); add($("#ptg").value.trim(), $("#pname").value.trim()).then(ok => { if (ok) $("#padd").reset(); }); });
+
+  const tabs = { review: $("#v-review"), all: $("#v-all"), prog: $("#v-prog"), ppl: $("#v-ppl"), pub: $("#v-pub") };
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
     const t = b.dataset.tab;
     for (const k in tabs) tabs[k].classList.toggle("hidden", k !== t);
@@ -385,6 +439,8 @@ const DESK = String.raw`
     document.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
     if (t === "all" && !tweets.length && year) loadYear(year).catch(() => toast("تعذّر التحميل"));
     if (t === "pub") pubLoad().catch(() => {});
+    if (t === "prog") progLoad().catch(() => toast("تعذّر التحميل"));
+    if (t === "ppl") pplLoad().catch(() => toast("تعذّر التحميل"));
   }));
   document.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { filter = b.dataset.st; shown = 40; draw(); }));
   let qt; $("#lq").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => { q = e.target.value.trim(); shown = 40; draw(); }, 300); });
@@ -413,7 +469,7 @@ const brand = `<div class="brand">${MARK}<div><b>مراجعة التغريدات
 
 export function reviewPage({ nonce, admin, signOut }) {
   return `${head(nonce, "مراجعة التغريدات", admin ? CSS + DESK_CSS : CSS)}<body data-admin="${admin ? 1 : 0}">
-<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
+<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="prog" aria-pressed="false">التقدم</button><button type="button" data-tab="ppl" aria-pressed="false">المراجعون</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
 <main>
 <section id="v-review">
   <div class="panel"><div class="stats"><div><span class="num" id="ndone">…</span><span class="lbl">تمت مراجعتها</span></div><div><span class="num" id="nleft">…</span><span class="lbl">باقية</span></div>
@@ -428,6 +484,19 @@ ${admin ? `<section id="v-all" class="hidden">
   <div class="filters"><input type="search" id="lq" placeholder="ابحث في النص" aria-label="ابحث في النص"></div>
   <div class="filters"><button type="button" class="sm" data-st="pending">لم تُراجع</button><button type="button" class="sm" data-st="approved">محفوظة</button><button type="button" class="sm" data-st="skipped">مستبعدة</button><button type="button" class="sm" data-st="all">الكل</button></div>
   <p class="note" id="lcount"></p><div class="list" id="items"></div><button type="button" class="sm hidden wide" id="lmore">المزيد</button>
+</section>
+<section id="v-prog" class="hidden">
+  <div class="panel"><div class="stats"><div><span class="num k" id="pk">…</span><span class="lbl">محفوظة</span></div><div><span class="num h" id="ph">…</span><span class="lbl">مستبعدة</span></div><div><span class="num" id="pl">…</span><span class="lbl">باقية</span></div><div><span class="num" id="pp">…</span><span class="lbl">من المراجعة</span></div></div><div class="sbar" id="pbar"></div></div>
+  <h2 class="h2">حسب المراجع</h2><div class="panel" id="pwho"></div>
+  <h2 class="h2">آخر أسبوعين</h2><div class="panel"><div class="days" id="pdays"></div></div>
+  <h2 class="h2">حسب السنة</h2><div class="panel" id="pyears"></div>
+  <h2 class="h2">آخر الاختيارات</h2><div id="precent"></div>
+</section>
+<section id="v-ppl" class="hidden">
+  <div class="panel"><h2>مراجعو بوت تيليجرام</h2><p class="note">من في هذه القائمة يراجع في البوت. يجد كلُّ من يكتب إلى البوت رقمَه فيه، ويظهر هنا تحت «طلبات».</p><div id="plist"></div>
+  <form id="padd" class="filters"><input id="pname" placeholder="الاسم" aria-label="الاسم" maxlength="60" required><input id="ptg" inputmode="numeric" placeholder="رقمه في تيليجرام" aria-label="رقمه في تيليجرام" pattern="[0-9]{3,15}" required><button class="go" type="submit">إضافة</button></form><p id="pmsg" class="note" aria-live="polite"></p></div>
+  <div class="panel"><h2>طلبات</h2><p class="note">من كتب إلى البوت وليس مراجعًا (آخر ٢٠).</p><div id="pknock"></div></div>
+  <div class="panel"><h2>المراجعة من المتصفح</h2><p class="note">من يدخل هذه الصفحة يُحدَّد في Cloudflare Access (أو بكلمتي المرور)، لا من هنا.</p></div>
 </section>
 <section id="v-pub" class="hidden">
   <div class="panel"><h2>تحديث الموقع</h2><p>يكتب اختياراتكم في المستودع بتعديل واحد (tweets/approved.json وtweets/edits.json وtweets/topic_edits.json)، فيُبنى الموقع من جديد بالتغريدات المحفوظة وحدها، بنصّها المعدّل وموضوعاتها. تظهر بعد بضع دقائق.</p>

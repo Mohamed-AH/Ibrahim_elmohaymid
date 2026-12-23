@@ -17,15 +17,17 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
   offered for review. `tools/tweets_topics.py` suggests 1–2 of 11 topics for each (including «الدعوة في أفريقيا»).
 - **Telegram bot** (for the Sheikh, light on a slow connection): one tweet per message, a year's featured ones first, then newest
   first, with «✅ احتفظ» and «✖️ استبعد»; «⏭ لاحقًا», «↩️ تراجع», «📅 السنوات», «📊 التقدم». Pictures come as Telegram's compressed copy
-  of X's small size; a video is sent only when he taps «▶️ شاهد المقطع». It remembers where he stopped. Only Telegram ids in
-  `REVIEWERS` can use it.
+  of X's small size; a video is sent only when he taps «▶️ شاهد المقطع». It remembers where he stopped. Only the reviewers listed in
+  «المراجعون» on the owner's page (or in the `REVIEWERS` secret) can use it.
 - **Review page** `https://review.mohaymid.com/`: a light page with very large text (under 25 KB, no outside scripts; each choice is
   kept on the phone until it reaches the server). Two ways to read, remembered on the device: «واحدة واحدة» (one tweet with the next
   two under it and the last three choices, each can be changed) and «قائمة» (a list, each tweet with its own buttons; the default on
   wide screens). Fonts are the site's own Noto Naskh Arabic and Reem Kufi (one weight each, about 60 KB once, served by the Worker at
   `/fonts/` from `site/fonts/` on main and cached a year). The owner also gets «كل التغريدات», the sheikhmaher desk:
-  a year at a time, filters, search, sort (featured / sensitive first), reword a tweet, change its topics, change any choice; and
-  «النشر» → «تحديث الموقع».
+  a year at a time, filters, search, sort (featured / sensitive first), reword a tweet, change its topics, change any choice;
+  «التقدم» (kept / left out / left overall and per year, each reviewer's counts and last activity, the last two weeks, the latest
+  choices); «المراجعون» (add or remove the bot's reviewers by Telegram id and name, stored in D1; anyone who writes to the bot
+  without being a reviewer is listed there to add with one press; the `REVIEWERS` secret still works); and «النشر» → «تحديث الموقع».
 - **Site**: `/tweets/` (by topic, by year, featured, newest), `/tweets/<topic>/`, `/tweets/<Hijri year>/`, `/tweet/<id>/`. Pictures and
   videos show from our R2 copies once `tools/fetch_tweet_media.py` has made them; until then the tweet links to them on X.
   Nothing changes on the site until the first «تحديث الموقع».
@@ -48,8 +50,9 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
    - **Passwords**: the secrets `REVIEW_PASSWORD` (the Sheikh: review only), `ADMIN_PASSWORD` (you) and `SESSION_SECRET` (any long
      random text). One login lasts 90 days; 10 wrong passwords from one address lock it for 15 minutes.
 6. **Deploy**: `npx wrangler deploy -c review/wrangler.jsonc`, open `https://review.mohaymid.com/`, tab «النشر», press «ربط البوت».
-7. **Allow the bot's users**: each person sends /start to the bot, which answers with their Telegram id; then
-   `npx wrangler secret put REVIEWERS -c review/wrangler.jsonc` (ids, comma-separated). Send the Sheikh the bot's link.
+7. **Allow the bot's users**: each person sends /start to the bot, which answers with their Telegram id and lists them under
+   «طلبات» in the tab «المراجعون»; press «إضافة» there (or type an id and a name). The `REVIEWERS` secret (ids, comma-separated)
+   still works too. Send the Sheikh the bot's link.
 
 ## Publishing to the site
 

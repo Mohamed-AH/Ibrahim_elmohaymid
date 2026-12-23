@@ -10,6 +10,8 @@
      PUT  /api/reviews/:id   keep / leave out / back to pending (the owner also: wording, topics)
      GET  /api/tweets?year=, /api/reviews?year=   (owner) a whole year, for the full list
      GET|POST /api/publish   (owner) commit the choices        POST /api/bot  (owner) register the bot's webhook
+     GET  /api/progress  (owner) kept / left out / left, per year and per reviewer, the last 14 days, the latest choices
+     GET|POST /api/people, DELETE /api/people/:tg   (owner) the bot's reviewers (plus the REVIEWERS secret) and who asked
      GET  /fonts/naskh.woff2, /fonts/kufi.woff2   the page's two fonts (the site's own, site/fonts/ on main), cached a year
 
    Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
@@ -133,6 +135,27 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
       if (r.changed) await db.setMeta("published", JSON.stringify({ at: new Date().toISOString(), count: c.count, by: me.who }));
       return json({ ok: true, changed: r.changed, count: c.count });
     }
+    if (path === "/api/progress" && req.method === "GET") {
+      const since = new Date(Date.now() - 13 * 86400e3).toISOString().slice(0, 10);
+      const [ys, c, pr, people] = await Promise.all([data.years(), db.counts(), db.progress(since), db.people()]);
+      const names = Object.fromEntries(people.map(x => ["tg:" + x.tg, x.name])), texts = {};
+      for (const yr of new Set(pr.recent.map(r => r.year))) for (const t of await data.year(yr).catch(() => [])) texts[t.id] = t.text;
+      return json({ since, years: ys.map(x => ({ ...x, span: hijriSpan(x.year), approved: (c[x.year] || {}).approved || 0, skipped: (c[x.year] || {}).skipped || 0 })),
+        reviewers: pr.reviewers.map(r => ({ ...r, name: names[r.by] || "" })), days: pr.days,
+        recent: pr.recent.map(r => ({ ...r, name: names[r.by] || "", text: (texts[r.id] || "").slice(0, 160) })) });
+    }
+    if (path === "/api/people" && req.method === "GET") {
+      const fixed = String(env.REVIEWERS || "").split(/[,\s]+/).filter(x => /^\d{3,15}$/.test(x));
+      return json({ people: await db.people(), fixed, knocks: await db.knocks() });
+    }
+    if (path === "/api/people" && req.method === "POST") {
+      const b = await req.json().catch(() => ({})), tg = String(b.tg || "").trim(), name = String(b.name || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
+      if (!/^\d{3,15}$/.test(tg) || !name) return json({ error: "bad request" }, 400);
+      await db.addPerson(tg, name, me.who);
+      return json({ ok: true });
+    }
+    const pm = path.match(/^\/api\/people\/(\d{3,15})$/);
+    if (pm && req.method === "DELETE") { await db.removePerson(pm[1]); return json({ ok: true }); }
     if (path === "/api/bot" && req.method === "POST") {
       if (!env.REVIEW_BOT_TOKEN) return json({ error: "REVIEW_BOT_TOKEN is not set" }, 503);
       await register(env, url.origin, fetcher);

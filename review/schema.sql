@@ -19,3 +19,7 @@ CREATE INDEX IF NOT EXISTS decisions_by ON decisions (by, n DESC);
 CREATE TABLE IF NOT EXISTS reviewers (who TEXT PRIMARY KEY, year INTEGER NOT NULL DEFAULT 0, cursor TEXT NOT NULL DEFAULT '', updated TEXT);
 -- last publish, failed password attempts
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+-- bot reviewers added from the owner's page «المراجعون» (the REVIEWERS secret still counts too)
+CREATE TABLE IF NOT EXISTS people (tg TEXT PRIMARY KEY, name TEXT NOT NULL, added TEXT NOT NULL, by TEXT);
+-- the 20 latest people who wrote to the bot without being reviewers, so the owner can add them with one press
+CREATE TABLE IF NOT EXISTS knocks (tg TEXT PRIMARY KEY, name TEXT NOT NULL, at TEXT NOT NULL);

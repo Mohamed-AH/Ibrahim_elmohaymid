@@ -108,6 +108,16 @@ sent.length = 0; await go(press(STRANGER, "k:2025:20250000001"));
 t("a stranger cannot press", !(await db.reviews(2025))["20250000001"] && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
 sent.length = 0; await go(msg(STRANGER, "/start"));
 t("a stranger is told their id, and sees no tweet", sent.length === 1 && sent[0].p.text.includes(String(STRANGER)));
+t("the stranger is listed for the owner", (await db.knocks()).some(k => k.tg === String(STRANGER)));
+await db.addPerson(STRANGER, "طالب علم", "web:admin");
+t("added on the owner's page: no longer asking", !(await db.knocks()).some(k => k.tg === String(STRANGER)));
+sent.length = 0; await go(msg(STRANGER, "/start"));
+t("added on the owner's page: the bot lets them review", sent.some(s => s.m === "sendPhoto" || (s.m === "sendMessage" && s.p.reply_markup)));
+await db.removePerson(STRANGER);
+sent.length = 0; await go(press(STRANGER, "k:2025:20250000001"));
+t("removed: can no longer press", !(await db.reviews(2025))["20250000001"] && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
+for (let i = 0; i < 25; i++) await db.knock(5000 + i, "x" + i);
+t("only the 20 latest requests are kept", (await db.knocks()).length === 20);
 sent.length = 0; await go(press(SHEIKH, "k:2025:99999999999"));
 t("an id not in the repo is refused", sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
 let w = await handle(new Request("https://r/tg", { method: "POST", body: "{}" }), env, { fetcher });
@@ -154,6 +164,20 @@ w = await as("/api/tweets?year=2026", ack); t("the owner's desk: a whole year", 
 w = await put(ack, "20260000002", { year: 2026, status: "approved", text: "  نص أوضح  ", topics: ["fiqh", "nope", "fiqh"] });
 const r2 = (await db.reviews(2026))["20260000002"];
 t("the owner rewords and re-topics (unknown topics dropped)", w.status === 200 && r2.text === "نص أوضح" && JSON.stringify(r2.topics) === '["fiqh"]');
+/* ---------- the owner's «التقدم» and «المراجعون» ---------- */
+w = await as("/api/progress", ck); t("progress: owner only", w.status === 403);
+w = await as("/api/progress", ack); const pj = await w.json();
+t("progress: per year, per reviewer, two weeks, latest choices", w.status === 200 && pj.years.length === 2 && pj.reviewers.some(r => r.by === "tg:" + SHEIKH && r.approved >= 1 && r.last)
+  && pj.days.length >= 1 && pj.recent.length >= 1 && pj.recent.every(r => typeof r.text === "string") && /^\d{4}-\d\d-\d\d$/.test(pj.since), JSON.stringify(pj).slice(0, 400));
+const ppl = (cookie, method, path, body) => H(new Request("https://r" + path, { method, headers: { cookie, "x-review": "1", "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }));
+w = await ppl(ck, "POST", "/api/people", { tg: "4242", name: "x" }); t("reviewers: the Sheikh's login cannot add", w.status === 403);
+w = await ppl(ack, "POST", "/api/people", { tg: "42a", name: "x" }); t("reviewers: a bad id is refused", w.status === 400);
+w = await ppl(ack, "POST", "/api/people", { tg: "4242", name: "  أبو عبد الله\u0007  " }); t("reviewers: added", w.status === 200);
+w = await as("/api/people", ack); let pe = await w.json();
+t("reviewers: listed with the secret's ids and the requests", pe.people.some(x => x.tg === "4242" && x.name === "أبو عبد الله") && Array.isArray(pe.fixed) && pe.knocks.length === 20);
+w = await ppl(ack, "DELETE", "/api/people/4242"); pe = await (await as("/api/people", ack)).json();
+t("reviewers: removed", w.status === 200 && !pe.people.some(x => x.tg === "4242"));
+w = await H(new Request("https://r/api/people/4242", { method: "DELETE", headers: { cookie: ack } })); t("reviewers: a delete needs the page's header", w.status === 400);
 for (let i = 0; i < 10; i++) await login("guess" + i, "6.6.6.6");
 w = await login("owner-pass", "6.6.6.6"); t("10 wrong passwords lock that address out", w.status === 429);
 w = await login("owner-pass", "7.7.7.7"); t("other addresses still log in", w.status === 303);
