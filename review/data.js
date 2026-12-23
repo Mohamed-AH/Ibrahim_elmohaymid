@@ -48,7 +48,7 @@ function tweet(t, s, sug) {
     : m && okUrl(m.url) ? { type: "photo", url: okUrl(m.url) } : null).filter(Boolean);
   return { id: t.id, year: +t.date.slice(0, 4), date: t.date, text: String(t.text || ""), kind: t.kind, media,
     ...(t.replyTo ? { replyTo: String(t.replyTo) } : {}), ...(/^https:\/\/x\.com\/i\/status\/\d+$/.test(t.quote || "") ? { quote: t.quote } : {}),
-    likes: +t.likes || 0, sug: Array.isArray(sug) ? sug : [], feat: s[0] === "featured" ? 1 : 0, sens: s[2] ? 1 : 0 };
+    likes: +t.likes || 0, sug: Array.isArray(sug) ? sug : [], feat: s[0] === "featured" ? 1 : 0 };
 }
 
 /* X's small picture size (680 px), for previews on a slow connection */
