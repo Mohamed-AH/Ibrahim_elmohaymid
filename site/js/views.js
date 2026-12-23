@@ -396,7 +396,7 @@ const tweetMedia = t => {
 /* copy and share (js/tweets.js; hidden until the script runs) */
 const twActs = t => `<span class="tw-acts"><button type="button" class="sh" data-twcopy="${esc(t.id)}" aria-label="نسخ التغريدة" title="نسخ التغريدة">${ic("copy", 17)}</button><button type="button" class="sh" data-twshare="${esc(t.id)}" aria-label="مشاركة التغريدة" title="مشاركة">${ic("share-2", 17)}</button></span>`;
 /* one tweet. o.own: on its own page (the date isn't a link); o.terms: search words to mark */
-export const tweetCard = (t, i = 0, o = {}) => `<article class="tw${t.feat ? " feat" : ""}" id="t-${esc(t.id)}" data-tw="${esc(t.id)}" style="--i:${Math.min(i, 12)}">${t.feat ? `<span class="tw-badge">${ic("award", 13)} مختارة</span>` : ""}${tweetText(t.text, o.terms)}${tweetMedia(t)}
+export const tweetCard = (t, i = 0, o = {}) => `<article class="tw${t.feat ? " pick" : ""}" id="t-${esc(t.id)}" data-tw="${esc(t.id)}" style="--i:${Math.min(i, 12)}">${t.feat ? `<span class="tw-badge">${ic("award", 13)} مختارة</span>` : ""}${tweetText(t.text, o.terms)}${tweetMedia(t)}
   ${t.quote ? `<p class="tw-q"><a href="${esc(t.quote)}" target="_blank" rel="noopener">${ic("external-link", 14)} التغريدة المقتبسة على إكس</a></p>` : ""}
   <div class="tw-f">${o.own ? `<span>${ic("calendar", 14)} ${fmtDate(t.date)}</span>` : `<a href="${href.tweet(t.id)}">${ic("calendar", 14)} ${fmtDate(t.date)}</a>`}${t.topics.filter(hasTopic).map(k => `<a class="tw-t" href="${href.tweetTopic(k)}">${esc(topicTitle(k))}</a>`).join("")}<a href="${X_POST(t.id)}" target="_blank" rel="noopener" aria-label="التغريدة على إكس">${brand("x-twitter", 14)} على إكس</a>${twActs(t)}</div></article>`;
 /* a small link to a tweet (beside «فائدة اليوم», newer / older) */

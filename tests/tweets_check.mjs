@@ -42,7 +42,7 @@ t("https links linked, http and javascript: not", /<a href="https:\/\/example\.o
 t("our copies of the video", one.includes("https://media.mohaymid.com/tweets/aaaaaaaaaaaaaaaa.mp4") && one.includes('preload="none"'));
 t("year pages (Hijri) and topic pages", ["tweets/1448/", "tweets/1441/", "tweets/1440/", "tweets/aqeedah/", "tweets/fiqh/"].every(p => fs.existsSync(path.join(DIST, p, "index.html"))) && list.includes('href="/tweets/fiqh/"'));
 t("topic edits win over suggestions, unknown keys dropped", read("tweets/fiqh/index.html").includes("تغريدة بصورة") && !read("tweets/aqeedah/index.html").includes("تغريدة بصورة") && !fs.existsSync(path.join(DIST, "tweets/../evil")));
-t("featured ones marked", /class="tw feat"/.test(list));
+t("featured ones marked", /class="tw pick"/.test(list) && !/class="tw feat"/.test(list));
 t("one tweet page: link to X, structured data", one.includes("https://x.com/njde8/status/2134763357903134866") && one.includes("SocialMediaPosting"));
 t("quoted tweet linked", read("tweets/1440/index.html").includes("https://x.com/i/status/1100000000000000000"));
 t("nav and footer link the tweets", read("index.html").includes('href="/tweets/"'));

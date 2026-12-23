@@ -739,7 +739,7 @@ body{line-height:1.85}
 .tw-acts .sh .ic{position:absolute;top:50%;left:50%;margin:-8.5px 0 0 -8.5px}
 .tw-acts .sh:hover{border-color:var(--brass);color:var(--link)}
 html:not(.js) .tw-acts{display:none}
-.tw.feat{border-color:var(--brass)}
+.tw.pick{border-color:var(--brass)}   /* not .feat: that is the home page's featured-lesson card (display:flex) */
 .tw-more{text-align:center;margin:26px 0 0}
 .tw-src{text-align:center;margin:16px 0 0;font-size:15px}.tw-src a{display:inline-flex;align-items:center;gap:7px;color:var(--link)}.tw-src a:hover{text-decoration:underline;text-underline-offset:4px}
 /* «فائدة اليوم»: the day's tweet under an arch, the night of the site's bands, with what else the day brings beside it */
