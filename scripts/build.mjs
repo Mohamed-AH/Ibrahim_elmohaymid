@@ -37,7 +37,12 @@ setAnnouncements(readJSON("data/announcements.json", true));   // posters whose 
 {
   const TD = process.env.TWEETS_DIR ? path.resolve(process.env.TWEETS_DIR) : path.join(ROOT, "tweets");
   const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(TD, f), "utf8")); } catch { return d; } };
-  const approved = new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
+  /* Two ways, set by the owner in the review page («النشر», written to tweets/settings.json): "approve" (default) publishes only the
+     tweets he kept (approved.json); "hide" publishes every tweet offered for review (featured and archive in scores.json) except
+     those he left out (hidden.json). Wording and topic changes apply either way. */
+  const mode = rd("settings.json", {}).mode === "hide" ? "hide" : "approve", hidden = new Set(rd("hidden.json", []));
+  const scored = rd("scores.json", {}), offered = id => scored[id] && (scored[id][0] === "featured" || scored[id][0] === "archive");
+  const approved = mode === "hide" ? new Set(Object.keys(scored).filter(id => offered(id) && !hidden.has(id))) : new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
   const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : "";
   const rows = [];
   /* «فائدة اليوم» is drawn from tweets that teach: chosen, long enough, citing the Quran, a hadith or a scholar, and not about
@@ -55,7 +60,7 @@ setAnnouncements(readJSON("data/announcements.json", true));   // posters whose 
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { return new URL(m.url).origin; } catch { return ""; } }).filter(o => o.startsWith("https://")))];
   setTweets({ tweets: rows, topics: tp.topics }, new RegExp("^(" + (hosts.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)") + ")/"));
   state.twHosts = hosts;
-  if (approved.size) console.log(`${state.tweets.length} approved tweets published (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
+  if (approved.size) console.log(`${state.tweets.length} ${mode === "hide" ? "tweets published (all but the hidden)" : "approved tweets published"} (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });

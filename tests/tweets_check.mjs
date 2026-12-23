@@ -59,5 +59,14 @@ t("the tweets folder stays out of dist", !fs.existsSync(path.join(DIST, "tweets/
 const csp = read("_headers").match(/Content-Security-Policy: (.*)/)[1];
 t("CSP: our media host for pictures and video", /img-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp) && /media-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp), csp);
 t("the browser leaves the tweets pages to full page loads", fs.readFileSync(path.join(ROOT, "site/js/app.js"), "utf8").includes("SERVER_ONLY"));
+/* the other way («الكل إلا المستبعد»): every tweet offered for review shows, except the hidden ones; approved.json doesn't matter */
+fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ mode: "hide" }));
+fs.writeFileSync(path.join(dir, "hidden.json"), JSON.stringify(["1100000000000000003"]));
+fs.writeFileSync(path.join(dir, "approved.json"), JSON.stringify([]));
+fs.writeFileSync(path.join(dir, "scores.json"), JSON.stringify({ "2134763357903134866": ["featured", 5, 0, 2026], "2134763357903134867": ["archive", 1, 0, 2026], "1100000000000000003": ["featured", 3, 0, 2019], "1200000000000000001": ["reply", 0, 0, 2020] }));
+const out2 = execFileSync("node", [path.join(ROOT, "scripts/build.mjs")], { env: { ...process.env, TWEETS_DIR: dir, MEDIA_JSON: path.join(dir, "media.json") }, encoding: "utf8" });
+const list2 = read("tweets/index.html");
+t("«الكل إلا المستبعد»: all offered but the hidden", /2 tweets published \(all but the hidden\)/.test(out2) && list2.includes("لم تُعتمد بعد") && !fs.existsSync(path.join(DIST, "tweet/1100000000000000003/index.html"))
+  && !fs.existsSync(path.join(DIST, "tweet/1200000000000000001/index.html")), out2);
 console.log(`tweets: ${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

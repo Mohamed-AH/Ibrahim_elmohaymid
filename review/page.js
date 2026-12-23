@@ -392,7 +392,10 @@ const DESK = String.raw`
   }
   async function pubLoad() {
     const j = await api("GET", "/api/publish");
-    $("#pubinfo").textContent = "المحفوظة الآن: " + j.approved + ". " + (j.last ? "آخر نشر: " + day(j.last.at) + " (" + j.last.count + " تغريدة)." : "لم يُنشر شيء بعد.");
+    document.querySelectorAll("[data-mode-site]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modeSite === j.mode)));
+    $("#modeinfo").textContent = j.mode === "hide" ? "يظهر في الموقع كل التغريدات المعروضة للمراجعة (" + j.offered + ") إلا المستبعدة (" + j.hidden + ")، أي " + j.shown + " تغريدة، ومنها ما لم يُراجَع بعد."
+      : "يظهر في الموقع المحفوظ فقط: " + j.approved + " تغريدة. ما لم يُراجَع لا يظهر.";
+    $("#pubinfo").textContent = (j.last ? "آخر تحديث: " + day(j.last.at) + "." : "لم يُحدَّث الموقع بعد.") + " يُطبَّق تغيير الطريقة عند الضغط على «تحديث الموقع».";
   }
   /* ---------- «التقدم» ---------- */
   const N = n => new Intl.NumberFormat("ar-EG").format(n), pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
@@ -483,10 +486,13 @@ const DESK = String.raw`
   $("#lsort").addEventListener("change", e => { sort = e.target.value; draw(); });
   $("#ltopic").addEventListener("change", e => { topicF = e.target.value; shown = 40; draw(); });
   $("#lmore").addEventListener("click", () => { shown += 40; draw(); });
+  document.querySelectorAll("[data-mode-site]").forEach(b => b.addEventListener("click", async () => {
+    try { await api("POST", "/api/mode", { mode: b.dataset.modeSite }); toast(b.dataset.modeSite === "hide" ? "الطريقة: كل التغريدات إلا المستبعدة" : "الطريقة: المحفوظ فقط"); pubLoad(); } catch (e) { toast("تعذّر الحفظ"); }
+  }));
   $("#pub").addEventListener("click", async () => {
     if (!confirm("تحديث الموقع بكل التغريدات المحفوظة (في كل السنوات)، بنصّها المعدّل وموضوعاتها؟")) return;
     const b = $("#pub"); b.disabled = true; $("#pubmsg").textContent = "جارٍ النشر…";
-    try { const j = await api("POST", "/api/publish", {}); $("#pubmsg").textContent = j.changed ? "تم: " + j.count + " تغريدة محفوظة أُرسلت إلى الموقع، وتظهر بعد بضع دقائق." : "لا جديد: الموقع فيه هذه الاختيارات نفسها."; pubLoad(); }
+    try { const j = await api("POST", "/api/publish", {}); $("#pubmsg").textContent = j.changed ? (j.mode === "hide" ? "تم: يظهر في الموقع كل التغريدات إلا " + j.hidden + " مستبعدة، بعد بضع دقائق." : "تم: " + j.count + " تغريدة محفوظة أُرسلت إلى الموقع، وتظهر بعد بضع دقائق.") : "لا جديد: الموقع فيه هذه الاختيارات نفسها."; pubLoad(); }
     catch (e) { $("#pubmsg").textContent = "تعذّر النشر (" + e.message + ")."; }
     b.disabled = false;
   });
@@ -546,7 +552,9 @@ ${admin ? `<section id="v-all" class="hidden">
   <p class="note">عدّادات بلا أسماء ولا عناوين ولا ملفات تعريف: عدد لكل يوم فقط. الزيارات والدول والأجهزة كاملةً في Cloudflare Web Analytics.</p>
 </section>
 <section id="v-pub" class="hidden">
-  <div class="panel"><h2>تحديث الموقع</h2><p>يكتب اختياراتكم في المستودع بتعديل واحد (tweets/approved.json وtweets/edits.json وtweets/topic_edits.json)، فيُبنى الموقع من جديد بالتغريدات المحفوظة وحدها، بنصّها المعدّل وموضوعاتها. تظهر بعد بضع دقائق.</p>
+  <div class="panel"><h2>ما يظهر في الموقع</h2><div class="seg" role="group" aria-label="ما يظهر في الموقع"><button type="button" data-mode-site="approve" aria-pressed="true">المحفوظ فقط</button><button type="button" data-mode-site="hide" aria-pressed="false">الكل إلا المستبعد</button></div>
+  <p class="note" id="modeinfo"></p></div>
+  <div class="panel"><h2>تحديث الموقع</h2><p>يكتب اختياراتكم والطريقة المختارة في المستودع بتعديل واحد (مجلد tweets/)، فيُبنى الموقع من جديد بنصّها المعدّل وموضوعاتها. تظهر بعد بضع دقائق.</p>
   <p id="pubinfo" class="note"></p><button type="button" class="go" id="pub">تحديث الموقع</button><p id="pubmsg" aria-live="polite"></p></div>
   <div class="panel"><h2>بوت تيليجرام</h2><p>بعد نشر هذا العامل أول مرة، اضغطوا هنا ليرسل تيليجرام ضغطات الشيخ إلى هذا العنوان.</p><button type="button" class="sm" id="hook">ربط البوت</button><p id="hookmsg" aria-live="polite"></p></div>
 </section>` : ""}

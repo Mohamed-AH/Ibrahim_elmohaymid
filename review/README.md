@@ -56,8 +56,11 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
 
 ## Publishing to the site
 
-1. «النشر» → «تحديث الموقع» commits `tweets/approved.json`, `tweets/edits.json` and `tweets/topic_edits.json` to `main` in one
-   commit; the site rebuilds by itself. Pressing it again with nothing new makes no commit.
+1. «النشر» → «ما يظهر في الموقع» chooses the way: **«المحفوظ فقط»** (default: only the tweets kept are published) or
+   **«الكل إلا المستبعد»** (every tweet offered for review is published, except those left out, as on the sheikhmaher site).
+   «تحديث الموقع» then commits `tweets/settings.json` (the way), `tweets/approved.json`, `tweets/hidden.json`, `tweets/edits.json`
+   and `tweets/topic_edits.json` to `main` in one commit; the site rebuilds by itself. Pressing it again with nothing new makes
+   no commit. Changing the way takes effect at the next «تحديث الموقع». Kept and left-out choices stay the same either way.
 2. When you like: `git pull && python tools/fetch_tweet_media.py` (same `.env` as `tools/fetch_audio.py`), then commit
    `site/data/media.json`, so the approved tweets' pictures and videos show on the site instead of linking to X.
 

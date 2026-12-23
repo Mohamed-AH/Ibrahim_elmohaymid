@@ -221,11 +221,23 @@ t("publish without GH_TOKEN -> 503", w.status === 503);
 const genv = { ...penv, GH_TOKEN: "g" };
 const pub = cookie => H(new Request("https://r/api/publish", { method: "POST", body: "{}", headers: { cookie, "x-review": "1" } }), genv);
 w = await pub(ack); let j = await w.json();
-t("publish: one commit with the three files on main", w.status === 200 && j.changed && gh.puts.length === 1 && gh.puts[0].tree.map(x => x.path).sort().join() === "tweets/approved.json,tweets/edits.json,tweets/topic_edits.json" && gh.head === "C1", JSON.stringify(j));
+t("publish: one commit with the three files on main", w.status === 200 && j.changed && gh.puts.length === 1 && gh.puts[0].tree.map(x => x.path).sort().join() === "tweets/approved.json,tweets/edits.json,tweets/hidden.json,tweets/settings.json,tweets/topic_edits.json" && gh.head === "C1", JSON.stringify(j));
 w = await pub(ack); j = await w.json();
 t("publishing the same choices again makes no commit", j.changed === false && gh.head === "C1", JSON.stringify(j));
 w = await pub(ck); t("the Sheikh's login cannot publish", w.status === 403);
 w = await as("/api/publish", ack); t("publish info", (await w.json()).last.count === 3);
+{ /* the other way: every tweet offered for review shows, except the ones left out */
+  t("choice files: hidden ids, and the way chosen", JSON.parse(c.files["tweets/hidden.json"]).join() === "20250000003" && JSON.parse(c.files["tweets/settings.json"]).mode === "approve"
+    && JSON.parse(choiceFiles(await db.all(), "hide").files["tweets/settings.json"]).mode === "hide");
+  const mode = (m, ck_ = ack) => H(new Request("https://r/api/mode", { method: "POST", body: JSON.stringify({ mode: m }), headers: { cookie: ck_, "x-review": "1" } }), genv);
+  w = await mode("hide", ck); t("only the owner changes the way", w.status === 403);
+  w = await mode("everything"); t("an unknown way is refused", w.status === 400);
+  w = await mode("hide"); const pi = await (await as("/api/publish", ack)).json();
+  t("«الكل إلا المستبعد»: shown = offered - hidden", w.status === 200 && pi.mode === "hide" && pi.hidden === 1 && pi.shown === pi.offered - 1 && pi.offered > 3, JSON.stringify(pi));
+  w = await pub(ack); j = await w.json();
+  t("publishing after a change of way commits settings.json", j.changed && j.mode === "hide" && JSON.parse(gh.puts.at(-1).tree.find(x => x.path === "tweets/settings.json").content).mode === "hide", JSON.stringify(j));
+  await mode("approve");
+}
 
 /* ---------- the real tweets/ folder ---------- */
 const real = repo({ TWEETS_BASE: "file:///" }, async u => new Response(fs.readFileSync(path.join(ROOT, u.slice(8)))));
