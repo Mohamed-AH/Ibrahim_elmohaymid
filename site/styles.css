@@ -743,7 +743,8 @@ html:not(.js) .tw-acts{display:none}
 .tw-more{text-align:center;margin:26px 0 0}
 .tw-src{text-align:center;margin:16px 0 0;font-size:15px}.tw-src a{display:inline-flex;align-items:center;gap:7px;color:var(--link)}.tw-src a:hover{text-decoration:underline;text-underline-offset:4px}
 /* «فائدة اليوم»: the day's tweet under an arch, the night of the site's bands, with what else the day brings beside it */
-#home-tw .tw-today{margin-top:14px}#home-tw:empty{min-height:0}
+#home-tw .tw-today{margin-top:14px}.tw-subj-h{display:flex;align-items:center;gap:6px;margin:14px 0 -4px;color:var(--mute);font-size:14.5px}.tw-intro{max-width:70ch;font-size:17px;line-height:2;margin:22px 0 0}
+.ser-tw{flex-direction:row;flex-wrap:wrap}.ser-tw .tw-mini{flex:1 1 260px}#ser-tw:empty{display:none}#home-tw:empty{min-height:0}
 .tw-today{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;margin:30px 0 0;align-items:stretch}
 .tw-daily{position:relative;padding:44px 34px 16px;border-radius:220px 220px 26px 26px/64px 64px 26px 26px;background-color:var(--night);background-image:var(--pattern);background-size:40px;color:var(--on-night);animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
 .tw-daily .tw-eye{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 14px;color:var(--brass);font-family:var(--kufi);font-size:19px;font-weight:700}

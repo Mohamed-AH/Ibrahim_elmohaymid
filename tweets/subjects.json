@@ -1,0 +1,19 @@
+{
+ "about": "Subject pages under /tweets/<key>/ (site/js/core.js twSubjects): a tweet is on a page when one of its words is in w (stemmed as the search does; \"x*\" = starts with x; two words = in a row). series: lesson series to link both ways. A subject with fewer than 8 tweets gets no page.",
+ "subjects": [
+  { "key": "tawheed", "t": "التوحيد والتحذير من الشرك", "w": ["توحيد", "شرك", "مشرك*", "اضرحه", "قباب", "عباده القبور"], "series": ["usul-thalatha-2", "qawaid-3", "jami", "qawl-sadid", "fadl-islam", "aqida-sahiha"] },
+  { "key": "salah", "t": "الصلاة", "w": ["صلاه", "صلوات", "صلاته", "صلاتهم", "صلاتك", "صلاتنا", "مصلين", "مصلي", "جماعه المسجد"] },
+  { "key": "ramadan", "t": "رمضان والصيام", "w": ["رمضان", "صيام", "صوم", "صائم*", "تراويح", "اعتكاف", "ليله القدر"], "series": ["ramadan"] },
+  { "key": "hajj", "t": "الحج وعشر ذي الحجة", "w": ["حج", "حجاج", "مناسك", "يوم عرفه", "اضحيه", "اضاحي", "تشريق", "ذي الحجه", "ذو الحجه"], "series": ["lataif"] },
+  { "key": "uthaymin", "t": "من فوائد العلامة ابن عثيمين", "w": ["عثيمين"] },
+  { "key": "binbaz", "t": "من فوائد العلامة ابن باز", "w": ["ابن باز", "بن باز"], "series": ["aqida-sahiha"] },
+  { "key": "ibnabdulwahhab", "t": "الإمام محمد بن عبد الوهاب ودعوته", "w": ["عبدالوهاب", "عبد الوهاب"], "series": ["rasail", "tarajim", "usul-thalatha-2", "qawaid-3"] },
+  { "key": "bukhari", "t": "من صحيح البخاري", "w": ["بخاري"], "series": ["bukhari", "kitab-ilm", "ahkam-bukhari", "fadail-sahaba"] },
+  { "key": "sufism", "t": "التصوف والبدع", "w": ["صوف*", "متصوف*", "تصوف", "بدعه", "بدع", "مبتدع*", "ابتداع", "تيجاني*", "طرقي*", "مولد"] },
+  { "key": "khawarij", "t": "الخوارج والتكفير", "w": ["خوارج", "خارجي*", "تكفير*", "داعش", "دواعش"], "series": ["khawarij"] },
+  { "key": "guinea", "t": "الدعوة في غينيا", "w": ["غينيا"] },
+  { "key": "mauritania", "t": "الدعوة في موريتانيا", "w": ["موريتانيا"], "series": ["af-muataqad", "af-sira"] },
+  { "key": "madagascar", "t": "الدعوة في مدغشقر", "w": ["مدغشقر"], "series": ["madagascar", "af-riyad", "af-tafsir", "af-durar-bahiyya", "af-qawaid-3"] },
+  { "key": "senegal", "t": "الدعوة في السنغال", "w": ["سنغال"], "series": ["af-qawaid-4"] }
+ ]
+}

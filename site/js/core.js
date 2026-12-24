@@ -63,7 +63,7 @@ export const COVER_PALETTE = ["#1e2d5c", "#a63f17", "#1f6b4a", "#7a4a12", "#3b2a
 export const PAGE = 60;
 
 /* ───────── Data (filled by init) ─────────  lookup tables have no prototype: "__proto__" is not an id */
-export const state = { DB: null, bio: null, ann: [], articles: [], tweets: [], tweetTopics: [] };
+export const state = { DB: null, bio: null, ann: [], articles: [], tweets: [], tweetTopics: [], tweetSubjects: [] };
 export const byId = Object.create(null), seriesById = Object.create(null), secById = Object.create(null);
 
 /* Make our own R2 copy (tools/mirror_media.py -> data/media.json) the primary link and keep the original as src_alt / url_alt.
@@ -262,10 +262,24 @@ export const dayNo = (day = todayRiyadh()) => Math.floor(Date.parse(day + "T00:0
 export const twStem = w => { w = norm(w); for (const p of ["وال", "فال", "بال", "كال", "لل", "ال"]) if (w.startsWith(p) && w.length - p.length >= 2) return w.slice(p.length); return /^[وفبل]/.test(w) && w.length > 3 ? w.slice(1) : w; };
 export const twTerms = q => cleanQuery(q).split(/\s+/).map(twStem).filter(w => w.length > 1).slice(0, 8);
 export const riyadhDay = iso => new Date(Date.parse(iso) + 3 * 3600e3).toISOString().slice(0, 10);
+/* Subject pages (tweets/subjects.json, for search engines and readers: «الصلاة», «رمضان والصيام», «الدعوة في غينيا» …): a tweet
+   is on a subject's page when one of its words, stemmed as the search does (twStem), is one of the subject's words. "صوف*" is a
+   word that starts so; "يوم عرفه" two words in a row. Used by scripts/build.mjs; the browser gets the result (subj) in the data. */
+export function twSubjects(text, subjects) {
+  const raw = norm(String(text || "").replace(/https?:\/\/\S+|@\w+/g, " ")).split(/[^\u0621-\u064Aa-z0-9]+/).filter(Boolean), st = raw.map(twStem), st2 = st.map(x => /^[وف]/.test(x) ? x : twStem(x));   // st2: «وبمدغشقر»
+  const lines = [" " + raw.join(" ") + " ", " " + st.join(" ") + " "], has = w => raw.includes(w) || st.includes(w) || st2.includes(w);
+  const hit = w0 => { const w = norm(w0); return w.endsWith("*") ? [raw, st, st2].some(l => l.some(x => x.startsWith(w.slice(0, -1))))
+    : w.includes(" ") ? lines[0].includes(" " + w + " ") || lines[1].includes(" " + w.split(" ").map(twStem).join(" ") + " ") : has(w); };
+  return subjects.filter(sb => sb.w.some(hit)).map(sb => sb.key);
+}
+export const TW_SUBJECT_MIN = 8;   // a subject with fewer tweets gets no page
 export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) {
   const given = raw && typeof raw === "object" && Array.isArray(raw.tweets) ? raw.tweets : [], seen = new Set(), out = [];
   const topics = (raw && Array.isArray(raw.topics) ? raw.topics : []).filter(x => x && /^[a-z]{2,20}$/.test(x.key) && typeof x.t === "string").map(x => ({ key: x.key, t: CLIP(x.t, 60) }));
   const keys = new Set(topics.map(x => x.key));
+  const subjects = (raw && Array.isArray(raw.subjects) ? raw.subjects : []).filter(x => x && /^[a-z]{2,20}$/.test(x.key) && !keys.has(x.key) && typeof x.t === "string")
+    .map(x => ({ key: x.key, t: CLIP(x.t, 60), ...(typeof x.intro === "string" && x.intro ? { intro: CLIP(x.intro, 400) } : {}), series: (Array.isArray(x.series) ? x.series : []).filter(k => typeof k === "string" && /^[a-z0-9-]{1,40}$/.test(k)).slice(0, 8) }));
+  const skeys = new Set(subjects.map(x => x.key));
   const url = u => typeof u === "string" && mediaOk.test(u) && !/["'<>\s]/.test(u) ? u : "";
   for (const x of given) {
     if (!x || typeof x !== "object" || !/^\d{5,25}$/.test(String(x.id)) || seen.has(String(x.id)) || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(String(x.at))) continue;
@@ -278,11 +292,12 @@ export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) 
     const day = riyadhDay(x.at), quote = /^https:\/\/x\.com\/i\/status\/\d{5,25}$/.test(String(x.quote)) ? String(x.quote) : "";
     const [hy, hm, hd] = hijriParts(day);
     out.push({ id: String(x.id), at: String(x.at), date: day, hy, hm, hd, text, media,
-      topics: (Array.isArray(x.topics) ? x.topics : []).filter(k => keys.has(k)).slice(0, 3), feat: x.feat === true, ...(x.daily === true ? { daily: true } : {}), ...(quote ? { quote } : {}) });
+      topics: (Array.isArray(x.topics) ? x.topics : []).filter(k => keys.has(k)).slice(0, 3), subj: (Array.isArray(x.subj) ? x.subj : []).filter(k => skeys.has(k)).slice(0, 6), feat: x.feat === true, ...(x.daily === true ? { daily: true } : {}), ...(quote ? { quote } : {}) });
   }
-  return { topics: topics.filter(k => out.some(t => t.topics.includes(k.key))), tweets: out.sort((a, b) => b.at.localeCompare(a.at)) };
+  return { topics: topics.filter(k => out.some(t => t.topics.includes(k.key))), subjects: subjects.filter(k => out.filter(t => t.subj.includes(k.key)).length >= (Number.isInteger(raw.subjectMin) && raw.subjectMin > 0 ? raw.subjectMin : TW_SUBJECT_MIN)),
+    tweets: out.sort((a, b) => b.at.localeCompare(a.at)) };
 }
-export function setTweets(raw, mediaOk) { const c = cleanTweets(raw, mediaOk); state.tweets = c.tweets; state.tweetTopics = c.topics; for (const k of Object.keys(tweetById)) delete tweetById[k]; state.tweets.forEach(t => tweetById[t.id] = t); return state.tweets; }
+export function setTweets(raw, mediaOk) { const c = cleanTweets(raw, mediaOk); state.tweets = c.tweets; state.tweetTopics = c.topics; state.tweetSubjects = c.subjects; for (const k of Object.keys(tweetById)) delete tweetById[k]; state.tweets.forEach(t => tweetById[t.id] = t); return state.tweets; }
 export const tweetYears = () => [...new Set(state.tweets.map(t => t.hy))].filter(Boolean).sort((a, b) => b - a);
 
 /* Scholars' recommendations and written advice (files in site/docs/), when the team supplies them. Empty: no page. */

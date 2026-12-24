@@ -99,7 +99,7 @@ app.addEventListener("click", e => { const b = e.target.closest(".sv button[data
 function wire(p, byNavigation) {
   const w = p.wire || { t: "none" };
   if (w.t === "home") wireHome();
-  else if (w.t === "series") wireSeries(w.id);
+  else if (w.t === "series") { wireSeries(w.id); seriesTweets(); }
   else if (w.t === "search") wireSearch();
   else if (w.t === "lesson") wireLesson(w, byNavigation);
   else if (w.t === "article") wireArticle();
@@ -118,7 +118,13 @@ function wireArticle() {
 
 /* «من تغريدات الشيخ» on the home page: the day's card from /data/twdays.<hash>.json (scripts/build.mjs) when the page has none for today */
 const TWM = document.querySelector('meta[name="tw"]');
-if (TWM) { state.twDays = TWM.content; state.twN = Number(TWM.dataset.n) || 0; }
+if (TWM) { state.twDays = TWM.content; state.twN = Number(TWM.dataset.n) || 0; state.twSerSrc = TWM.dataset.ser || ""; }
+/* a series page drawn here: its «من تغريدات الشيخ في هذا الباب» from /data/twser.<hash>.json (scripts/build.mjs) */
+let twSer = null;
+function seriesTweets() {
+  const box = app.querySelector("#ser-tw"); if (!box || box.firstElementChild || !state.twSerSrc) return;
+  (twSer ||= fetch(state.twSerSrc).then(r => r.ok ? r.json() : {}).catch(() => { twSer = null; return {}; })).then(j => { const h = j[box.dataset.s]; if (h && box.isConnected && !box.firstElementChild) box.innerHTML = h; });
+}
 function homeTweets() {
   const box = app.querySelector("#home-tw"), day = todayRiyadh();
   if (!box || !box.dataset.src || (box.dataset.day === day && box.firstElementChild)) return;
