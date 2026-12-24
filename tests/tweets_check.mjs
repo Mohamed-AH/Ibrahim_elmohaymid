@@ -58,6 +58,14 @@ t("the pages send their counts to /e", list.includes('<meta name="stats" content
 t("the tweets folder stays out of dist", !fs.existsSync(path.join(DIST, "tweets/collected")) && !fs.existsSync(path.join(DIST, "data/tweets.json")));
 const csp = read("_headers").match(/Content-Security-Policy: (.*)/)[1];
 t("CSP: our media host for pictures and video", /img-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp) && /media-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp), csp);
+{ /* the home page names the tweets (owner 2026-12-24: «the tweets page is not mentioned in the home page»): a chip, the count, the day's card */
+  const home = read("index.html"), m = home.match(/<meta name="tw" content="(\/data\/twdays\.[0-9a-f]{10}\.json)" data-n="(\d+)">/);
+  t("home: «تغريدات الشيخ» chip and the count in the hero, both to /tweets/", home.includes('<span>تغريدات الشيخ</span><small>٤</small>') && home.includes('<li><a href="/tweets/"><b>٤</b>تغريدة</a></li>'));
+  t("home: «من تغريدات الشيخ» with the day's tweet, no copy/share buttons", /<h2>من تغريدات الشيخ<\/h2>/.test(home) && /<div id="home-tw" data-src="\/data\/twdays\.[0-9a-f]{10}\.json" data-day="\d{4}-\d\d-\d\d"><section class="tw-today"/.test(home)
+    && !home.slice(home.indexOf('id="home-tw"'), home.indexOf("أحدث الدروس")).includes("data-twshare"));
+  const days = m && JSON.parse(fs.readFileSync(path.join(DIST, m[1].slice(1)), "utf8")).days;
+  t("home: the next 45 days' cards for the browser", m && m[2] === "4" && Object.keys(days).length === 45 && Object.values(days).every(h => h.startsWith('<section class="tw-today"') && !h.includes("<script")), m && m[0]);
+}
 t("the browser leaves the tweets pages to full page loads", fs.readFileSync(path.join(ROOT, "site/js/app.js"), "utf8").includes("SERVER_ONLY"));
 /* the other way («الكل إلا المستبعد»): every tweet offered for review shows, except the hidden ones; approved.json doesn't matter */
 fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ mode: "hide" }));

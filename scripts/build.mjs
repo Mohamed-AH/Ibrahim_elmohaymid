@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears, todayRiyadh, norm } from "../site/js/core.js";
-import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
+import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml, twHomeDay } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "site"), OUT = path.join(ROOT, "dist");
@@ -83,6 +83,11 @@ if (state.tweets.length) {
   state.twSrc = `/data/tw.${crypto.createHash("sha256").update(tw).digest("hex").slice(0, 10)}.json`;
   write(state.twSrc.slice(1), tw);
   state.buildDay = todayRiyadh();
+  /* the home page's «من تغريدات الشيخ» for the next 45 days (app.js shows the day's when the page was built on an earlier day) */
+  const days = {}; for (let i = 0; i < 45; i++) { const d = new Date(Date.parse(state.buildDay + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10); days[d] = twHomeDay(d); }
+  const dj = JSON.stringify({ days });
+  state.twDays = `/data/twdays.${crypto.createHash("sha256").update(dj).digest("hex").slice(0, 10)}.json`;
+  write(state.twDays.slice(1), dj);
   /* link-preview pictures of the tweets pages (tools/make_tweet_cards.py): og/tweets.png, og/tweets-<topic>.png */
   state.twOg = {};
   for (const k of ["home", ...state.tweetTopics.map(x => x.key)]) { const f = `og/tweets${k === "home" ? "" : "-" + k}.png`; if (fs.existsSync(path.join(SRC, f))) state.twOg[k] = "/" + f; }

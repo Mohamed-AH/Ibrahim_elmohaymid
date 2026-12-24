@@ -116,7 +116,18 @@ function wireArticle() {
   });
 }
 
+/* «من تغريدات الشيخ» on the home page: the day's card from /data/twdays.<hash>.json (scripts/build.mjs) when the page has none for today */
+const TWM = document.querySelector('meta[name="tw"]');
+if (TWM) { state.twDays = TWM.content; state.twN = Number(TWM.dataset.n) || 0; }
+function homeTweets() {
+  const box = app.querySelector("#home-tw"), day = todayRiyadh();
+  if (!box || !box.dataset.src || (box.dataset.day === day && box.firstElementChild)) return;
+  fetch(box.dataset.src).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => {
+    const h = j.days && j.days[day]; if (h && box.isConnected) { box.innerHTML = h; box.dataset.day = day; }
+  }).catch(() => {});
+}
 function wireHome() {
+  homeTweets();
   const f = app.querySelector("form.search"); if (!f) return;
   f.addEventListener("submit", e => { e.preventDefault(); const q = cleanQuery(f.q.value); go("/search/" + (q ? "?q=" + encodeURIComponent(q) : "")); });
 }

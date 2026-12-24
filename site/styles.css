@@ -101,7 +101,7 @@ h1,h2,h3{font-weight:700;line-height:1.45}
 :root[data-theme=dark] .page .search .ic{color:var(--mute)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .page .search .ic{color:var(--mute)}}
 .stats{display:flex;flex-wrap:wrap;gap:8px 34px;margin:26px 0 0;padding:0;list-style:none;color:var(--on-night-2);font-size:14px;line-height:1.3}
-.stats li{display:flex;flex-direction:column}
+.stats li,.stats li a{display:flex;flex-direction:column}.stats li a{color:inherit;text-decoration:none}
 .stats b{color:var(--brass);font-size:27px;font-weight:700;line-height:1.3}
 
 .feat{display:flex;gap:20px;align-items:center;padding:18px;border-radius:22px;background:var(--night-2);border:1px solid var(--night-line);transition:border-color .25s,transform .25s}
@@ -743,6 +743,7 @@ html:not(.js) .tw-acts{display:none}
 .tw-more{text-align:center;margin:26px 0 0}
 .tw-src{text-align:center;margin:16px 0 0;font-size:15px}.tw-src a{display:inline-flex;align-items:center;gap:7px;color:var(--link)}.tw-src a:hover{text-decoration:underline;text-underline-offset:4px}
 /* «فائدة اليوم»: the day's tweet under an arch, the night of the site's bands, with what else the day brings beside it */
+#home-tw .tw-today{margin-top:14px}#home-tw:empty{min-height:0}
 .tw-today{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:18px;margin:30px 0 0;align-items:stretch}
 .tw-daily{position:relative;padding:44px 34px 16px;border-radius:220px 220px 26px 26px/64px 64px 26px 26px;background-color:var(--night);background-image:var(--pattern);background-size:40px;color:var(--on-night);animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
 .tw-daily .tw-eye{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 14px;color:var(--brass);font-family:var(--kufi);font-size:19px;font-weight:700}
