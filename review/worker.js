@@ -10,6 +10,7 @@
      PUT  /api/reviews/:id   keep / leave out / back to pending (the owner also: wording, topics)
      GET  /api/tweets?year=, /api/reviews?year=   (owner) a whole year, for the full list
      GET|POST /api/publish   (owner) commit the choices    POST /api/mode  (owner) the site shows: "approve" the kept tweets only | "hide" all but the left out        POST /api/bot  (owner) register the bot's webhook
+     GET  /api/find?q=   a tweet by its link on X or on the site, its id, or words     POST /api/hide-now  {id, year}: «مستبعدة», and off the site at once
      GET  /api/progress  (owner) kept / left out / left, per year and per reviewer, the last 14 days, the latest choices
      GET|POST /api/people, DELETE /api/people/:tg   (owner) the bot's reviewers (plus the REVIEWERS secret) and who asked
      GET  /api/stats?days=7|30|90|365   (owner) the site's anonymous counts («الإحصاءات»; worker/stats.js on the site collects them)
@@ -21,7 +22,10 @@ import { repo, REPO, hijriSpan } from "./data.js";
 import { SECTIONS } from "../site/js/core.js";
 import { whoIs, mode, roleFor, sessionCookie, clearCookie } from "./auth.js";
 import { webhook, register } from "./bot.js";
-import { reviewPage, loginPage, FONTS } from "./page.js";
+import { findTweets, hideNow } from "./find.js";
+import { commitChoices } from "./github.js";
+export { commitChoices };
+import { reviewPage, loginPage, FONTS, FIND_SOURCE } from "./page.js";
 
 const SEC = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "strict-transport-security": "max-age=15552000",
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()", "x-robots-tag": "noindex, nofollow" };
@@ -55,17 +59,6 @@ export function choiceFiles(rows, mode = "approve") {
     "tweets/hidden.json": JSON.stringify(out.map(r => r.id), null, 1) + "\n",
     "tweets/edits.json": JSON.stringify(edits, null, 1) + "\n",
     "tweets/topic_edits.json": JSON.stringify(tedits, null, 1) + "\n" } };
-}
-export async function commitChoices(env, files, message, fetcher = fetch) {
-  const gh = (path, init = {}) => fetcher(`https://api.github.com/repos/${REPO}/${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json",
-    "user-agent": "almuhaymid-review", "x-github-api-version": "2022-11-28", ...(init.body ? { "content-type": "application/json" } : {}) } })
-    .then(async r => { if (!r.ok) throw new Error(`GitHub answered ${r.status} on ${path.split("/").slice(0, 2).join("/")}`); return r.json(); });
-  const ref = await gh("git/ref/heads/main"), head = await gh(`git/commits/${ref.object.sha}`);
-  const tree = await gh("git/trees", { method: "POST", body: JSON.stringify({ base_tree: head.tree.sha, tree: Object.entries(files).map(([path, content]) => ({ path, mode: "100644", type: "blob", content })) }) });
-  if (tree.sha === head.tree.sha) return { changed: false };
-  const commit = await gh("git/commits", { method: "POST", body: JSON.stringify({ message, tree: tree.sha, parents: [head.sha] }) });
-  await gh("git/refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: commit.sha }) });
-  return { changed: true };
 }
 
 /* the page's fonts: the site's own files, read from the repo once and kept by the edge and the browser (they never change
@@ -137,6 +130,7 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
     return m === "password" ? new Response(null, { status: 303, headers: { ...SEC, location: "/login" } }) : new Response("forbidden", { status: 403, headers: SEC });
   }
   if (path === "/") { const nonce = newNonce(); return html(reviewPage({ nonce, admin: me.admin, signOut: true }), nonce); }
+  if (path === "/find.js") return new Response(FIND_SOURCE, { headers: { ...SEC, "content-type": "text/javascript; charset=utf-8", "cache-control": "private, max-age=3600" } });   // «🔎 إخفاء تغريدة», loaded when opened
   if (!path.startsWith("/api/")) return new Response("not found", { status: 404, headers: SEC });
   if (req.method !== "GET" && req.headers.get("x-review") !== "1") return json({ error: "bad request" }, 400);   // only the page's own script (no cross-site forms)
   const p = url.searchParams, y = year(p.get("year"));
@@ -161,6 +155,17 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
         extra.topics = Array.isArray(b.topics) ? [...new Set(b.topics)].filter(k => keys.has(k)).slice(0, 3) : null;
       }
       return json({ ok: true, ...(await db.decide(rm[1], b.year, b.status, me.who, extra)) });
+    }
+    if (path === "/api/find" && req.method === "GET") {   // «🔎 إخفاء تغريدة»: a link, an id or words (every logged-in reviewer)
+      const q = String(p.get("q") || "").slice(0, 300);
+      return json(q.trim() ? await findTweets(data, db, q) : { list: [] });
+    }
+    if (path === "/api/hide-now" && req.method === "POST") {   // out of the site at once: only this change is committed
+      const b = await req.json().catch(() => ({}));
+      if (!/^\d{5,25}$/.test(String(b.id || "")) || !year(b.year)) return json({ error: "bad request" }, 400);
+      const t = (await data.year(b.year)).find(x => x.id === String(b.id));
+      if (!t) return json({ error: "not found" }, 404);
+      return json({ ok: true, ...(await hideNow(env, db, t, me.who, commitChoices, fetcher)) });
     }
     if (!me.admin) return json({ error: "owner only" }, 403);
     if (path === "/api/tweets" && req.method === "GET") return y ? json(await data.year(y)) : json({ error: "year" }, 400);

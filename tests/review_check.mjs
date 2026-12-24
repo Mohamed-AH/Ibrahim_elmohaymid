@@ -10,7 +10,8 @@ import { repo, smallPic, hijriSpan } from "../review/data.js";
 import { handleUpdate, webhookSecret, cardText } from "../review/bot.js";
 import { handle, choiceFiles } from "../review/worker.js";
 import { verifyAccess } from "../review/auth.js";
-import { SCRIPT_SOURCE, DESK_SOURCE } from "../review/page.js";
+import { SCRIPT_SOURCE, DESK_SOURCE, FIND_SOURCE } from "../review/page.js";
+import { parseRef, idYear, findTweets } from "../review/find.js";
 
 let ok = 0, bad = 0; const t = (n, c, info = "") => c ? ok++ : (bad++, console.log("  FAIL:", n, info));
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,6 +37,8 @@ const fetcher = async (url, o = {}) => {
   if (url.startsWith("https://api.telegram.org/")) { const m = url.split("/").pop(), p = JSON.parse(o.body); sent.push({ m, p }); return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } })); }
   if (url.startsWith("https://api.github.com/repos/Mohamed-AH/ibrahim_elmohaymid/")) {
     const p = url.split("/repos/Mohamed-AH/ibrahim_elmohaymid/")[1], b = o.body ? JSON.parse(o.body) : null;
+    const cm = p.match(/^contents\/(tweets\/[a-z]+\.json)\?ref=main$/);   // «أخفِها الآن» reads these two from main
+    if (cm) { gh.reads = (gh.reads || 0) + 1; return gh.main && cm[1] in gh.main ? new Response(gh.main[cm[1]]) : new Response("", { status: 404 }); }
     if (p === "git/ref/heads/main") return new Response(JSON.stringify({ object: { sha: gh.head } }));
     if (p === "git/commits/" + gh.head) return new Response(JSON.stringify({ tree: { sha: gh.tree } }));
     if (p === "git/trees") { gh.puts.push(b); const sha = "T:" + JSON.stringify(b.tree); return new Response(JSON.stringify({ sha })); }
@@ -120,6 +123,28 @@ for (let i = 0; i < 25; i++) await db.knock(5000 + i, "x" + i);
 t("only the 20 latest requests are kept", (await db.knocks()).length === 20);
 sent.length = 0; await go(press(SHEIKH, "k:2025:99999999999"));
 t("an id not in the repo is refused", sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
+
+/* ---------- «🔎 إخفاء تغريدة»: find one tweet fast and take it off the site (review/find.js) ---------- */
+t("a link on X, on twitter.com, on the site, or the bare id", parseRef("https://x.com/njde8/status/20260000002?s=20") === "20260000002" && parseRef("twitter.com/njde8/status/20260000002") === "20260000002"
+  && parseRef("https://mohaymid.com/tweet/20260000002/") === "20260000002" && parseRef(" 20260000002 ") === "20260000002" && parseRef("ابحث عن الصلاة") === "" && parseRef("https://x.com/njde8") === "");
+t("an X id gives its year", idYear("1600000000000000000") === 2022);
+let fr = await findTweets(data, db, "https://x.com/njde8/status/20260000002");
+t("found by its link, with its status", fr.byLink && fr.list.length === 1 && fr.list[0].id === "20260000002" && fr.list[0].year === 2026 && fr.list[0].status, JSON.stringify(fr));
+fr = await findTweets(data, db, "مختاره");   // ة/ه and the other spellings unified
+t("found by words, newest first, over every year", !fr.byLink && fr.list.map(x => x.id).join() === "20260000003,20250000003", JSON.stringify(fr.list.map(x => x.id)));
+t("a short reply is never offered, so not found", (await findTweets(data, db, "https://x.com/a/status/20250000002")).list.length === 0);
+sent.length = 0; await go(msg(SHEIKH, "https://x.com/njde8/status/20260000001"));
+const fc = sent.find(s => s.m === "sendMessage" && s.p.reply_markup);
+t("bot: a pasted link shows the tweet with «🚫 أخفِها من الموقع الآن»", fc && fc.p.text.startsWith("أولى") && fc.p.reply_markup.inline_keyboard[0][0].callback_data === "x:2026:20260000001", JSON.stringify(sent));
+sent.length = 0; await go(msg(SHEIKH, "ابحث ثانية"));
+t("bot: «ابحث» and words", sent.some(s => s.m === "sendMessage" && (s.p.text || "").startsWith("ثانية") && s.p.reply_markup));
+sent.length = 0; await go(msg(SHEIKH, "ابحث كلمةغيرموجودة"));
+t("bot: nothing found is said plainly", sent.length === 1 && sent[0].p.text.includes("لم أجد"));
+sent.length = 0; await go(press(SHEIKH, "x:2026:20260000001"));
+t("bot: hide now -> «مستبعدة» (no GH_TOKEN here: it leaves at the next update)", (await db.reviews(2026))["20260000001"].status === "skipped" && sent.some(s => s.m === "sendMessage" && s.p.text.includes("تحديثه القادم")), JSON.stringify(sent.map(s => s.p.text)));
+sent.length = 0; await go(press(STRANGER, "x:2026:20260000002"));
+t("bot: a stranger cannot hide", (await db.reviews(2026))["20260000002"].status !== "skipped" && sent.some(s => s.m === "answerCallbackQuery" && s.p.show_alert));
+await db.decide("20260000001", 2026, "pending", "reset");
 let w = await handle(new Request("https://r/tg", { method: "POST", body: "{}" }), env, { fetcher });
 t("webhook without Telegram's secret -> 403", w.status === 403);
 w = await handle(new Request("https://r/tg", { method: "POST", body: JSON.stringify(msg(SHEIKH, "التالي")), headers: { "x-telegram-bot-api-secret-token": await webhookSecret(TOKEN) } }), env, { fetcher });
@@ -149,7 +174,7 @@ w = await as("/api/state", ck.replace(/.$/, c => c === "A" ? "B" : "A")); t("a c
 w = await H(new Request("https://r/api/state", { headers: { cookie: ck } }), { ...penv, REVIEW_PASSWORD: "new-pass" }); t("changing the password signs the Sheikh out", w.status === 401);
 const pg = await as("/", ck), body = await pg.text(), nonce = /script-src 'nonce-([\w]+)'/.exec(pg.headers.get("content-security-policy"))[1];
 t("page: CSP nonce on its script, no owner's desk for the Sheikh", body.includes(`<script nonce="${nonce}">`) && !body.includes('data-tab="all"') && !body.includes("loadYear") && !/ style="/.test(body));
-t("the Sheikh's page is small", Buffer.byteLength(body) < 25000, Buffer.byteLength(body));
+t("the Sheikh's page is small", Buffer.byteLength(body) < 26000, Buffer.byteLength(body));   // 25 KB until the «🔎 إخفاء تغريدة» box (2026-12-24); its own script loads only when opened
 for (const [n, src] of [["simple", SCRIPT_SOURCE], ["desk", DESK_SOURCE]]) { let e = null; try { new Function(src); } catch (x) { e = x; } t(n + " script parses", !e, e && e.message); }
 t("page: the fonts come from this Worker only", /font-src 'self'/.test(pg.headers.get("content-security-policy")) && body.includes('href="/fonts/naskh.woff2"') && !/fonts\.googleapis|https:\/\/[^"']*\.woff2/.test(body));
 w = await H(new Request("https://r/fonts/kufi.woff2"));
@@ -242,6 +267,28 @@ w = await as("/api/publish", ack); t("publish info", (await w.json()).last.count
   w = await pub(ack); j = await w.json();
   t("publishing after a change of way commits settings.json", j.changed && j.mode === "hide" && JSON.parse(gh.puts.at(-1).tree.find(x => x.path === "tweets/settings.json").content).mode === "hide", JSON.stringify(j));
   await mode("approve");
+}
+{ /* «🔎 إخفاء تغريدة» on the page: every logged-in reviewer finds; hiding commits only approved.json and hidden.json */
+  const find = (q, c_ = ck) => H(new Request("https://r/api/find?q=" + encodeURIComponent(q), { headers: { cookie: c_ } }), genv);
+  const hide = (b, c_ = ck, e = genv) => H(new Request("https://r/api/hide-now", { method: "POST", body: JSON.stringify(b), headers: { cookie: c_, "x-review": "1" } }), e);
+  w = await find("https://mohaymid.com/tweet/20260000002/"); j = await w.json();
+  t("page: the Sheikh finds a tweet by its site link", w.status === 200 && j.list[0].id === "20260000002" && j.list[0].status === "approved", JSON.stringify(j));
+  w = await H(new Request("https://r/api/find?q=x"), genv); t("page: no login, no search", w.status === 401);
+  w = await hide({ id: "20260000002", year: 2026 }, "", genv); t("page: no login, no hiding", w.status === 401);
+  w = await H(new Request("https://r/api/hide-now", { method: "POST", body: JSON.stringify({ id: "20260000002", year: 2026 }), headers: { cookie: ck } }), genv); t("page: hiding only from the page's own script", w.status === 400);
+  w = await hide({ id: "99999999999", year: 2026 }); t("page: an unknown tweet is refused", w.status === 404);
+  gh.main = { "tweets/approved.json": JSON.stringify(["20250000001", "20260000002", "20260000003"]), "tweets/hidden.json": JSON.stringify(["20250000003"]) };
+  const before = gh.puts.length, head0 = gh.head;
+  w = await hide({ id: "20260000002", year: 2026 }); j = await w.json();
+  const tr = gh.puts.at(-1).tree;
+  t("page: hide now -> one commit with only approved.json and hidden.json", w.status === 200 && j.committed && j.changed && gh.puts.length === before + 1 && gh.head !== head0
+    && tr.map(x => x.path).sort().join() === "tweets/approved.json,tweets/hidden.json", JSON.stringify(j));
+  t("page: out of approved.json, into hidden.json; nothing else on main changes", JSON.parse(tr.find(x => x.path === "tweets/approved.json").content).join() === "20250000001,20260000003"
+    && JSON.parse(tr.find(x => x.path === "tweets/hidden.json").content).join() === "20250000003,20260000002" && (await db.reviews(2026))["20260000002"].status === "skipped");
+  w = await hide({ id: "20260000002", year: 2026 }, ck, { ...genv, GH_TOKEN: "" }); j = await w.json();
+  t("page: without GH_TOKEN it is still left out (leaves at the next update)", w.status === 200 && j.committed === false && (await db.reviews(2026))["20260000002"].status === "skipped");
+  t("page: the box's script parses and is served", (() => { try { new Function(FIND_SOURCE); return true; } catch { return false; } })() && (await H(new Request("https://r/find.js", { headers: { cookie: ck } }), genv)).status === 200);
+  await db.decide("20260000002", 2026, "approved", "reset");
 }
 
 /* ---------- the real tweets/ folder ---------- */

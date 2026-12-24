@@ -64,6 +64,18 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
 2. When you like: `git pull && python tools/fetch_tweet_media.py` (same `.env` as `tools/fetch_audio.py`), then commit
    `site/data/media.json`, so the approved tweets' pictures and videos show on the site instead of linking to X.
 
+## Hide one tweet fast («🔎 إخفاء تغريدة من الموقع»)
+
+For a tweet already on the site that should come off now. On the review page, open «🔎 إخفاء تغريدة من الموقع» at the top, paste the
+tweet's link (from X, or from mohaymid.com/tweet/…) or type a few words from it, then «أخفِها من الموقع الآن». In the bot, send the
+link, or «ابحث» and words; each match comes with «🚫 أخفِها من الموقع الآن».
+
+Either way the tweet is marked «مستبعدة» and one small commit goes to main with only `tweets/approved.json` (the id taken out) and
+`tweets/hidden.json` (the id added). Nothing else waiting in «تحديث الموقع» is published by it. The site's build then runs as for any
+commit, and the tweet is gone in a few minutes whichever way the site shows tweets. Without `GH_TOKEN` it is only marked, and leaves
+with the next «تحديث الموقع». «أعِدها» puts it back among the kept ones; it shows again after «تحديث الموقع». Any logged-in
+reviewer can do this. Code: `review/find.js` (`/api/find?q=`, `POST /api/hide-now {id, year}`), the page's `FIND` script (`/find.js`).
+
 ## Statistics («الإحصاءات», owner)
 
 Every page of the site sends one small batch, when the page is hidden, to `/e` on the site itself (`worker/stats.js`, binding
