@@ -75,12 +75,13 @@ if (kind === "home") {
 /* ---- a topic: words in the topic, Hijri year and month, order; «عرض المزيد» ---- */
 if (kind === "topic") {
   const key = body.dataset.topic, fbar = $("#tw-f"), out = $("#tw-out"), count = $("#tw-count");
+  const inKey = body.dataset.subj ? t => (t.subj || []).includes(key) : t => t.topics.includes(key);   // a subject page (tweets/subjects.json) or a topic
   trackOnce("page", "tw-" + key);
   const f = { q: $("#tw-fq"), y: $("#tw-fy"), m: $("#tw-fm"), o: $("#tw-fo") };
   fbar.hidden = false;
   const list = () => {
     const terms = twTerms(f.q.value), y = Number(f.y.value), m = Number(f.m.value), o = f.o.value;
-    let v = state.tweets.filter(t => t.topics.includes(key) && (!y || t.hy === y) && (!m || t.hm === m) && terms.every(w => nt(t).includes(w)));
+    let v = state.tweets.filter(t => inKey(t) && (!y || t.hy === y) && (!m || t.hm === m) && terms.every(w => nt(t).includes(w)));
     if (o === "old") v = v.slice().reverse(); else if (o === "feat") v = v.slice().sort((a, b) => (b.feat - a.feat) || b.at.localeCompare(a.at));
     return { v, terms };
   };

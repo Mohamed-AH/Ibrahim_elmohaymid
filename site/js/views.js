@@ -115,7 +115,7 @@ function home() {
     jsonld: [
       { "@context": "https://schema.org", "@type": "WebSite", name: OFFICIAL_NAME, alternateName: ["دروس الشيخ إبراهيم المحيميد", NAME_FULL], url: SITE + "/", inLanguage: "ar",
         potentialAction: { "@type": "SearchAction", target: `${SITE}/search/?q={search_term_string}`, "query-input": "required name=search_term_string" } },
-      { "@context": "https://schema.org", "@type": "Person", name: FULL_NAME, alternateName: ["إبراهيم المحيميد", "الشيخ إبراهيم المحيميد", "الشيخ د. إبراهيم بن صالح المحيميد"], honorificPrefix: "الشيخ", url: SITE + "/", sameAs: LINKS.map(x => x.h) },
+      { "@context": "https://schema.org", "@type": "Person", "@id": PERSON_ID, name: FULL_NAME, alternateName: ["إبراهيم المحيميد", "الشيخ إبراهيم المحيميد", "الشيخ د. إبراهيم بن صالح المحيميد"], honorificPrefix: "الشيخ", url: SITE + "/about/", sameAs: LINKS.map(x => x.h) },
     ],
   });
 }
@@ -202,7 +202,8 @@ function seriesPage(id) {
       ${audio ? `<select id="only" aria-label="تصفية حسب الاستماع" hidden><option value="">كل الدروس</option><option value="new">لم أستمع إليها</option><option value="part">لم أكملها</option></select>` : ""}</div>
     ${sections.length > 1 ? `<div class="pill-row" id="secs" role="group" aria-label="تصفية حسب الكتاب"><button type="button" class="pill on" aria-pressed="true" data-s="">الكل</button>${sections.map(x => `<button type="button" class="pill" aria-pressed="false" data-s="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}
     <p class="count" id="count" role="status">${counted(list.count, "lesson")}</p><div id="out">${list.html}${list.more ? moreBtn(list.count - SERIES_PAGE) : ""}</div>
-    ${list.more ? `<noscript>${seriesList(info, { ...st, shown: 1e9 }).html}</noscript>` : ""}`;   // visitors without scripts get the whole list; with scripts the browser never builds it, so big series stay light
+    ${list.more ? `<noscript>${seriesList(info, { ...st, shown: 1e9 }).html}</noscript>` : ""}
+    <section id="ser-tw" data-s="${esc(s.id)}">${seriesTweets(s.id)}</section>`;   // ser-tw: drawn in the browser from <meta name="tw"> data-ser (app.js). visitors without scripts get the whole list; with scripts the browser never builds it, so big series stay light
   return mkPage({
     nav: s.sec, path: href.series(s.id), html, wire: { t: "series", id: s.id }, ogType: "website",
     band: pageBand(c, art(s, "big"), esc(s.title), `${esc(s.description || sec.desc)} — ${counted(s.count, "lesson")}${hours(s.seconds) ? "، " + hours(s.seconds) : ""}`,
@@ -363,6 +364,8 @@ function articlePage(id) {
    /tweet/<id>/ (one tweet: newer / older, more from its topic). Every page is pre-rendered; js/tweets.js adds the search, the
    filters, «عرض المزيد», copy and share, and redraws «فائدة اليوم» when the page was built on another day. It reads the same
    cards from /data/tw.<hash>.json (state.twSrc), drawn by the same functions as here. app.js leaves these pages to full page loads. */
+/* one profile of the Sheikh for search engines (the about page's), named by every page that speaks of him */
+export const PERSON_ID = SITE + "/about/#person";
 const X_POST = id => `https://x.com/njde8/status/${encodeURIComponent(id)}`;
 export const hyLabel = y => `${fmtNum(y)} هـ`;
 const topicTitle = k => (state.tweetTopics.find(x => x.key === k) || {}).t || "";
@@ -405,6 +408,26 @@ const twMini = (t, label) => `<a class="tw-mini" href="${href.tweet(t.id)}"><spa
 export const twCount = n => `${counted(n, "tweet")}`;
 const countOf = k => state.tweets.filter(t => t.topics.includes(k)).length;
 const topicChips = (cur = "") => state.tweetTopics.length > 1 ? `<nav class="chips tw-chips" aria-label="التغريدات حسب الموضوع">${state.tweetTopics.map((x, i) => `<a class="chip" style="--i:${i}" href="${href.tweetTopic(x.key)}"${x.key === cur ? ' aria-current="page"' : ""}><span>${esc(x.t)}</span><small>${fmtNum(countOf(x.key))}</small></a>`).join("")}</nav>` : "";
+/* subject pages (tweets/subjects.json, core.js twSubjects): «الصلاة», «رمضان والصيام», «الدعوة في غينيا» … */
+const subjOf = k => state.tweetSubjects.find(x => x.key === k);
+const subjList = k => state.tweets.filter(t => t.subj && t.subj.includes(k));
+const subjChips = (keys, label, cur = "") => keys.length ? `<nav class="chips tw-chips tw-subj" aria-label="${label}">${keys.map((k, i) => `<a class="chip" style="--i:${i}" href="${href.tweetTopic(k)}"${k === cur ? ' aria-current="page"' : ""}><span>${esc(subjOf(k).t)}</span><small>${fmtNum(subjList(k).length)}</small></a>`).join("")}</nav>` : "";
+/* the subjects most found in a list (at least 3 of its tweets), most first */
+const subjIn = (list, but = "") => { const n = {}; for (const t of list) for (const k of t.subj || []) if (k !== but) n[k] = (n[k] || 0) + 1; return Object.keys(n).filter(k => n[k] >= 3 && subjOf(k)).sort((a, b) => n[b] - n[a]).slice(0, 8); };
+/* the opening line of a topic or subject page, for readers and search engines */
+const twIntro = (list, title) => { const ys = list.map(t => t.hy).filter(Boolean), lo = Math.min(...ys), hi = Math.max(...ys), f = list.filter(x => x.feat).length;
+  return `${counted(list.length, "tweet")} كتبها ${NAME_FULL} في ${esc(title)}${ys.length ? lo === hi ? `، سنة ${hyLabel(lo)}` : `، من سنة ${hyLabel(lo)} إلى سنة ${hyLabel(hi)}` : ""}${f ? `، منها ${fmtNum(f)} مختارة` : ""}.`; };
+/* a list page's structured data: the first tweets as a list */
+const twListLd = (name, path, list) => ({ "@context": "https://schema.org", "@type": "CollectionPage", name, url: SITE + path, inLanguage: "ar", about: name,
+  author: { "@id": PERSON_ID }, mainEntity: { "@type": "ItemList", numberOfItems: list.length, itemListElement: list.slice(0, TW_STEP).map((t, i) => ({ "@type": "ListItem", position: i + 1, url: SITE + href.tweet(t.id) })) } });
+/* a series page's «من تغريدات الشيخ في هذا الباب» (subjects.json "series"): three chosen tweets and the subject's page */
+export function seriesTweets(id) {
+  const sb = state.tweetSubjects.filter(x => x.series.includes(id)); if (!sb.length) return "";
+  const seen = new Set(), pick = [];
+  for (const x of sb) for (const t of subjList(x.key).slice().sort((a, b) => (b.feat - a.feat) || b.at.localeCompare(a.at))) { if (pick.length >= 3) break; if (!seen.has(t.id) && t.text.length > 60) { seen.add(t.id); pick.push(t); } }
+  if (!pick.length) return "";
+  return `${head2("من تغريدات الشيخ في هذا الباب", more(href.tweetTopic(sb[0].key), "كل تغريدات " + esc(sb[0].t)))}<div class="tw-side ser-tw">${pick.map(t => twMini(t, esc((subjOf(t.subj.find(k => sb.some(x => x.key === k))) || sb[0]).t))).join("")}</div>`;
+}
 const yearChips = (cur = 0) => tweetYears().length > 1 ? `<nav class="chips tw-chips" aria-label="التغريدات بالسنة الهجرية">${tweetYears().map((y, i) => `<a class="chip" style="--i:${i}" href="${href.tweetYear(y)}"${y === cur ? ' aria-current="page"' : ""}><span>${hyLabel(y)}</span><small>${fmtNum(state.tweets.filter(t => t.hy === y).length)}</small></a>`).join("")}</nav>` : "";
 const TW_ICON = `<span class="sec-ic" aria-hidden="true">${ic("message-square-text", 34)}</span>`;
 /* the three ways in, and the search over all tweets (shown once js/tweets.js runs: it needs the data file) */
@@ -450,6 +473,7 @@ function tweetsPage() {
   const list = state.tweets; if (!list.length) return null;
   const c = crumbs([{ t: "التغريدات" }]), years = tweetYears();
   const body = `<div id="tw-today">${twToday(state.buildDay || todayRiyadh())}</div>
+      ${state.tweetSubjects.length ? `${head2("تصفّح حسب المسألة")}${subjChips(state.tweetSubjects.map(x => x.key), "التغريدات حسب المسألة")}` : ""}
       ${head2("أحدث التغريدات", years.length ? more(href.tweetYear(years[0]), "تغريدات سنة " + hyLabel(years[0])) : "")}<div class="tws">${list.slice(0, 6).map((t, i) => tweetCard(t, i)).join("")}</div>`;
   return mkPage({
     nav: "tweets", path: href.tweets(),
@@ -460,24 +484,45 @@ function tweetsPage() {
   });
 }
 /* filters on a topic page: words in the topic, Hijri year, Hijri month, order (js/tweets.js) */
-const twFilters = (key, list) => `<div class="bar tw-fbar" id="tw-f" hidden>${searchBox(`ابحث في ${topicTitle(key)}`, "", "tw-fq")}
+const twFilters = (key, list, title = topicTitle(key)) => `<div class="bar tw-fbar" id="tw-f" hidden>${searchBox(`ابحث في ${esc(title)}`, "", "tw-fq")}
     <select id="tw-fy" aria-label="السنة الهجرية"><option value="">كل السنوات</option>${[...new Set(list.map(t => t.hy))].sort((a, b) => b - a).map(y => `<option value="${y}">${hyLabel(y)}</option>`).join("")}</select>
     <select id="tw-fm" aria-label="الشهر الهجري"><option value="">كل الشهور</option>${HM.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select>
     <select id="tw-fo" aria-label="الترتيب"><option value="new">الأحدث أولًا</option><option value="feat">المختارة أولًا</option><option value="old">الأقدم أولًا</option></select></div>`;
 function tweetTopicPage(t) {
   const list = state.tweets.filter(x => x.topics.includes(t.key)); if (!list.length) return null;
   const feat = list.filter(x => x.feat).slice(0, 10), c = crumbs([{ t: "التغريدات", h: href.tweets() }, { t: t.t }]);
-  const body = `${topicChips(t.key)}
+  const inside = subjIn(list);
+  const body = `${topicChips(t.key)}${inside.length ? `<p class="tw-subj-h">${ic("compass", 15)} في هذا الموضوع:</p>${subjChips(inside, `مواضيع في ${esc(t.t)}`)}` : ""}
     ${feat.length > 1 ? `${head2(`المختارة في ${esc(t.t)}`)}<div class="tw-strip" tabindex="0" aria-label="المختارة في ${esc(t.t)}">${feat.map((x, i) => tweetCard(x, i)).join("")}</div>` : ""}
     ${head2("كل التغريدات")}${twFilters(t.key, list)}
     <p class="count" id="tw-count" role="status">${twCount(list.length)}</p><div class="tws" id="tw-out">${list.slice(0, TW_STEP).map((x, i) => tweetCard(x, i)).join("")}</div>
     ${list.length > TW_STEP ? moreBtn(list.length - TW_STEP).replace('id="more"', 'id="tw-more"') : ""}`;
   return mkPage({
     nav: "tweets", path: href.tweetTopic(t.key),
-    band: pageBand(c, TW_ICON, `تغريدات في ${esc(t.t)}`, `${counted(list.length, "tweet")}${feat.length ? `، منها ${fmtNum(list.filter(x => x.feat).length)} مختارة` : ""}.`),
+    band: pageBand(c, TW_ICON, `تغريدات في ${esc(t.t)}`, twIntro(list, t.t)),
     html: twCol("topic", body, "topic", ` data-topic="${esc(t.key)}"`),
-    title: withSite(`تغريدات الشيخ: ${t.t}`), description: `تغريدات ${NAME_FULL} في ${t.t}: ${counted(list.length, "tweet")}، مع بحث وتصفية بالسنة والشهر الهجري.`,
-    jsonld: [c.ld], image: state.twOg && state.twOg[t.key] ? SITE + state.twOg[t.key] : OG_DEFAULT,
+    title: withSite(`تغريدات الشيخ: ${t.t}`), description: clip(`${twIntro(list, t.t)} مع بحث وتصفية بالسنة والشهر الهجري.`, 160),
+    jsonld: [c.ld, twListLd(`تغريدات ${NAME_FULL} في ${t.t}`, href.tweetTopic(t.key), list)], image: state.twOg && state.twOg[t.key] ? SITE + state.twOg[t.key] : OG_DEFAULT,
+  });
+}
+/* a subject page (tweets/subjects.json): like a topic page, with the lessons on it and the subjects found beside it */
+function tweetSubjectPage(sb) {
+  const list = subjList(sb.key); if (list.length < 1) return null;
+  const feat = list.filter(x => x.feat).slice(0, 10), c = crumbs([{ t: "التغريدات", h: href.tweets() }, { t: sb.t }]);
+  const ser = sb.series.map(id => seriesById[id]).filter(Boolean), near = subjIn(list, sb.key).slice(0, 6);
+  const body = `${sb.intro ? `<p class="tw-intro">${esc(sb.intro)}</p>` : ""}
+    ${feat.length > 1 ? `${head2(`المختارة في ${esc(sb.t)}`)}<div class="tw-strip" tabindex="0" aria-label="المختارة في ${esc(sb.t)}">${feat.map((x, i) => tweetCard(x, i)).join("")}</div>` : ""}
+    ${ser.length ? `${head2(`دروس الشيخ في ${esc(sb.t.replace(/^من /, ""))}`)}${tiles(ser)}` : ""}
+    ${head2("كل التغريدات")}${twFilters(sb.key, list, sb.t)}
+    <p class="count" id="tw-count" role="status">${twCount(list.length)}</p><div class="tws" id="tw-out">${list.slice(0, TW_STEP).map((x, i) => tweetCard(x, i)).join("")}</div>
+    ${list.length > TW_STEP ? moreBtn(list.length - TW_STEP).replace('id="more"', 'id="tw-more"') : ""}
+    ${near.length ? `${head2("مواضيع قريبة")}${subjChips(near, "مواضيع قريبة")}` : ""}`;
+  return mkPage({
+    nav: "tweets", path: href.tweetTopic(sb.key),
+    band: pageBand(c, TW_ICON, `تغريدات الشيخ: ${esc(sb.t)}`, twIntro(list, sb.t)),
+    html: twCol("topic", body, "topic", ` data-topic="${esc(sb.key)}" data-subj="1"`),
+    title: withSite(`${sb.t}: تغريدات الشيخ`), description: clip(`${twIntro(list, sb.t)}${ser.length ? " ودروسه في " + ser.slice(0, 2).map(x => x.title).join("، و") + "." : ""}`, 160),
+    jsonld: [c.ld, twListLd(`${sb.t}: تغريدات ${NAME_FULL}`, href.tweetTopic(sb.key), list)], image: state.twOg && state.twOg.home ? SITE + state.twOg.home : OG_DEFAULT,
   });
 }
 /* «على مرّ السنين»: one Hijri year, month by month, the chosen ones first in each month */
@@ -499,7 +544,7 @@ function tweetYearPage(year) {
 function tweetListPage(key) {
   if (/^\d{4}$/.test(key)) return tweetYearPage(parseInt(key, 10));
   const t = state.tweetTopics.find(x => x.key === key);
-  return t ? tweetTopicPage(t) : null;
+  return t ? tweetTopicPage(t) : subjOf(key) ? tweetSubjectPage(subjOf(key)) : null;
 }
 /* the same topic's chosen tweets nearest in time (four) */
 function twRelated(t) {
@@ -513,18 +558,22 @@ function tweetPage(id) {
   const k = t.topics.find(hasTopic), p = state.tweets.indexOf(t), newer = state.tweets[p - 1], older = state.tweets[p + 1], rel = twRelated(t);
   const c = crumbs([{ t: "التغريدات", h: href.tweets() }, ...(k ? [{ t: topicTitle(k), h: href.tweetTopic(k) }] : [{ t: hyLabel(t.hy), h: href.tweetYear(t.hy) }]), { t: fmtDate(t.date) }]), url = SITE + href.tweet(t.id);
   const pic = t.media.find(m => m.type === "photo" && !m.x), summary = clip(t.text.replace(/https:\/\/\S+/g, ""), 160) || "تغريدة للشيخ";
+  const sk = (t.subj || []).filter(subjOf), ser = [...new Set(sk.flatMap(k => subjOf(k).series))].map(id => seriesById[id]).filter(Boolean).slice(0, 2);   // its subjects, and their lessons
   const keep = t.feat || t.text.replace(/\s+/g, " ").trim().length >= 80;   // short replies that weren't chosen: a page for their links, out of the index
   return mkPage({
-    nav: "tweets", path: href.tweet(t.id), ogType: "article", noindex: !keep, ...(pic ? { image: pic.src } : state.twOg && state.twOg[k] ? { image: SITE + state.twOg[k] } : {}),
+    nav: "tweets", path: href.tweet(t.id), ogType: "article", noindex: !keep, lastmod: t.date, images: t.media.filter(m => m.type === "photo" && !m.x).map(m => m.src).slice(0, 4), ...(pic ? { image: pic.src } : state.twOg && state.twOg[k] ? { image: SITE + state.twOg[k] } : {}),
     band: pageBand(c, TW_ICON, k ? `تغريدة للشيخ في ${esc(topicTitle(k))}` : "تغريدة للشيخ", `${NAME_FULL}، ${fmtDate(t.date)}`),
     html: `<div id="tw-body" data-kind="tweet" data-src="${esc(state.twSrc || "")}"><div class="tws one">${tweetCard(t, 0, { own: true })}</div>
       <p class="tw-src"><a href="${X_POST(t.id)}" target="_blank" rel="noopener">${brand("x-twitter", 15)} عرض التغريدة على منصة إكس ${ic("external-link", 14)}</a></p>
+      ${sk.length ? subjChips(sk, "مواضيع هذه التغريدة") : ""}
+      ${ser.length ? `${head2("من دروس الشيخ في هذا الباب")}${tiles(ser)}` : ""}
       ${newer || older ? `<nav class="tw-pn" aria-label="تغريدات أخرى">${newer ? twMini(newer, "تغريدة أحدث") : "<span></span>"}${older ? twMini(older, "تغريدة أقدم") : "<span></span>"}</nav>` : ""}
       ${rel.length ? `${head2(`من ${esc(topicTitle(k))} أيضًا`, more(href.tweetTopic(k), "كل تغريدات الموضوع"))}<div class="tws">${rel.map((x, i) => tweetCard(x, i)).join("")}</div>` : ""}
       <p class="tw-more"><a class="btn pri" href="${href.tweets()}">${ic("sparkles", 16)} فائدة اليوم وكل التغريدات</a></p></div>`,
     title: withSite(clip(summary, 70)), description: summary,
     jsonld: [c.ld, { "@context": "https://schema.org", "@type": "SocialMediaPosting", headline: clip(summary, 110), articleBody: t.text, url, mainEntityOfPage: url, datePublished: t.at, inLanguage: "ar", sameAs: X_POST(t.id),
-      author: { "@type": "Person", name: FULL_NAME, honorificPrefix: "الشيخ", url: SITE + "/" } }],
+      author: { "@type": "Person", "@id": PERSON_ID, name: FULL_NAME, url: SITE + "/about/" },
+      ...(t.subj && t.subj.length ? { about: t.subj.map(k => subjOf(k)).filter(Boolean).map(x => x.t) } : {}) }],
   });
 }
 
@@ -630,7 +679,7 @@ function aboutPage() {
   return mkPage({
     nav: "about", path: "/about/", html, ogType: "profile",
     title: withSite("عن الشيخ"), description: clip(b.summary || `نبذة عن ${NAME_FULL}.`, 160),
-    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Person", name: FULL_NAME, alternateName: ["إبراهيم المحيميد", "الشيخ إبراهيم المحيميد", "الشيخ د. إبراهيم بن صالح المحيميد"], honorificPrefix: "الشيخ", url: SITE + "/about/", ...(photo ? { image: photo.startsWith("/") ? SITE + photo : photo } : {}), sameAs: LINKS.map(x => x.h) }],
+    jsonld: [c.ld, { "@context": "https://schema.org", "@type": "Person", "@id": PERSON_ID, name: FULL_NAME, alternateName: ["إبراهيم المحيميد", "الشيخ إبراهيم المحيميد", "الشيخ د. إبراهيم بن صالح المحيميد"], honorificPrefix: "الشيخ", url: SITE + "/about/", ...(photo ? { image: photo.startsWith("/") ? SITE + photo : photo } : {}), sameAs: LINKS.map(x => x.h) }],
   });
 }
 
@@ -769,6 +818,6 @@ export function headHtml(p) {
 <meta id="og-url" property="og:url" content="${esc(url)}"><meta id="og-img" property="og:image" content="${esc(p.image)}">${p.image === OG_DEFAULT ? `
 <meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(OFFICIAL_NAME)} حفظه الله ورعاه">` : ""}
 <meta name="twitter:card" content="summary_large_image"><meta id="tw-title" name="twitter:title" content="${esc(ogTitle(p))}"><meta id="tw-desc" name="twitter:description" content="${esc(p.description)}"><meta id="tw-img" name="twitter:image" content="${esc(p.image)}">
-<meta name="theme-color" content="#16224a">${state.statsUrl ? `<meta name="stats" content="${esc(state.statsUrl)}">` : ""}${state.twDays ? `<meta name="tw" content="${esc(state.twDays)}" data-n="${state.tweets.length}">` : ""}
+<meta name="theme-color" content="#16224a">${state.statsUrl ? `<meta name="stats" content="${esc(state.statsUrl)}">` : ""}${state.twDays ? `<meta name="tw" content="${esc(state.twDays)}" data-n="${state.tweets.length}"${state.twSer ? ` data-ser="${esc(state.twSer)}"` : ""}>` : ""}
 ${p.jsonld.length ? `<script id="ld" type="application/ld+json">${jsonLd(p.jsonld)}</script>` : '<script id="ld" type="application/ld+json">[]</script>'}`;
 }

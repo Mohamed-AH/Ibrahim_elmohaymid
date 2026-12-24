@@ -23,6 +23,7 @@ fs.writeFileSync(path.join(dir, "edits.json"), JSON.stringify({ "213476335790313
 fs.writeFileSync(path.join(dir, "topic_edits.json"), JSON.stringify({ "1200000000000000001": ["fiqh", "../evil"] }));
 fs.writeFileSync(path.join(dir, "topics.json"), JSON.stringify({ topics: [{ key: "aqeedah", t: "العقيدة والتوحيد" }, { key: "fiqh", t: "الفقه والأحكام" }], tags: { "1100000000000000003": ["aqeedah"], "1200000000000000001": ["aqeedah"] } }));
 fs.writeFileSync(path.join(dir, "scores.json"), JSON.stringify({ "2134763357903134866": ["featured", 5, 0, 2026] }));
+fs.writeFileSync(path.join(dir, "subjects.json"), JSON.stringify({ min: 1, subjects: [{ key: "links", t: "الروابط", w: ["رابط", "روابط"], series: ["kitab-ilm"] }, { key: "pics", t: "الصور", w: ["صور*"] }, { key: "aqeedah", t: "يتعارض مع موضوع", w: ["نص"] }, { key: "none", t: "لا شيء", w: ["كلمةغائبة"] }] }));
 const media = {
   "https://video.twimg.com/v/480.mp4": { url: "https://media.mohaymid.com/tweets/aaaaaaaaaaaaaaaa.mp4" },
   "https://pbs.twimg.com/amplify_video_thumb/1/img/p.jpg": { url: "https://media.mohaymid.com/tweets/bbbbbbbbbbbbbbbb.jpg" },
@@ -46,8 +47,8 @@ t("featured ones marked", /class="tw pick"/.test(list) && !/class="tw feat"/.tes
 t("one tweet page: link to X, structured data", one.includes("https://x.com/njde8/status/2134763357903134866") && one.includes("SocialMediaPosting"));
 t("quoted tweet linked", read("tweets/1440/index.html").includes("https://x.com/i/status/1100000000000000000"));
 t("nav and footer link the tweets", read("index.html").includes('href="/tweets/"'));
-t("in the sitemap", read("sitemap.xml").includes("/tweet/2134763357903134866/"));
-t("short tweets not chosen: a page, out of the index", fs.existsSync(path.join(DIST, "tweet/1200000000000000001/index.html")) && !read("sitemap.xml").includes("/tweet/1200000000000000001/") && read("tweet/1200000000000000001/index.html").includes("noindex"));
+t("in the tweets sitemap, with its date", read("sitemap-tweets.xml").includes("<loc>https://mohaymid.com/tweet/2134763357903134866/</loc><lastmod>2026-12-21</lastmod>") && read("sitemap.xml").includes("<sitemapindex") && read("sitemap.xml").includes("/sitemap-tweets.xml"), read("sitemap-tweets.xml").slice(0, 600));
+t("short tweets not chosen: a page, out of the index", fs.existsSync(path.join(DIST, "tweet/1200000000000000001/index.html")) && !read("sitemap-tweets.xml").includes("/tweet/1200000000000000001/") && read("tweet/1200000000000000001/index.html").includes("noindex"));
 const src = (list.match(/data-src="(\/data\/tw\.[0-9a-f]{10}\.json)"/) || [])[1] || "", data = src ? JSON.parse(read(src.slice(1)) || "{}") : {};
 t("the browser's data file: the published cards only", data.tweets && data.tweets.length === 4 && !JSON.stringify(data).includes("لم تُعتمد بعد") && JSON.stringify(data).includes("نص بعد التعديل"), src);
 t("tabs, search and «فائدة اليوم»", list.includes('class="tw-tabs"') && list.includes('id="tw-q"') && /class="tw-today" data-day="\d{4}-\d\d-\d\d"/.test(list));
@@ -59,12 +60,26 @@ t("the tweets folder stays out of dist", !fs.existsSync(path.join(DIST, "tweets/
 const csp = read("_headers").match(/Content-Security-Policy: (.*)/)[1];
 t("CSP: our media host for pictures and video", /img-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp) && /media-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp), csp);
 { /* the home page names the tweets (owner 2026-12-24: «the tweets page is not mentioned in the home page»): a chip, the count, the day's card */
-  const home = read("index.html"), m = home.match(/<meta name="tw" content="(\/data\/twdays\.[0-9a-f]{10}\.json)" data-n="(\d+)">/);
+  const home = read("index.html"), m = home.match(/<meta name="tw" content="(\/data\/twdays\.[0-9a-f]{10}\.json)" data-n="(\d+)"/);
   t("home: «تغريدات الشيخ» chip and the count in the hero, both to /tweets/", home.includes('<span>تغريدات الشيخ</span><small>٤</small>') && home.includes('<li><a href="/tweets/"><b>٤</b>تغريدة</a></li>'));
   t("home: «من تغريدات الشيخ» with the day's tweet, no copy/share buttons", /<h2>من تغريدات الشيخ<\/h2>/.test(home) && /<div id="home-tw" data-src="\/data\/twdays\.[0-9a-f]{10}\.json" data-day="\d{4}-\d\d-\d\d"><section class="tw-today"/.test(home)
     && !home.slice(home.indexOf('id="home-tw"'), home.indexOf("أحدث الدروس")).includes("data-twshare"));
   const days = m && JSON.parse(fs.readFileSync(path.join(DIST, m[1].slice(1)), "utf8")).days;
   t("home: the next 45 days' cards for the browser", m && m[2] === "4" && Object.keys(days).length === 45 && Object.values(days).every(h => h.startsWith('<section class="tw-today"') && !h.includes("<script")), m && m[0]);
+}
+{ /* search engines (owner 2026-12-24: «use the tweets for enhancing seo»): subject pages, one profile, tweets and lessons both ways */
+  const sp = read("tweets/links/index.html");
+  t("subject page: its tweets, an opening line, its lessons, a list for search engines", sp.includes("<title>الروابط: تغريدات الشيخ") && sp.includes("تغريدة واحدة كتبها") && sp.includes('data-subj="1"') && sp.includes("/series/kitab-ilm/")
+    && sp.includes('"@type":"CollectionPage"') && sp.includes('"url":"https://mohaymid.com/tweet/2134763357903134866/"'), sp.match(/class="lede">[^<]*/));
+  t("subject pages: a subject's key can't take a topic's, and an empty one gets no page", !fs.existsSync(path.join(DIST, "tweets/none/index.html")) && !read("tweets/aqeedah/index.html").includes("يتعارض مع موضوع"));
+  t("subjects listed on /tweets/ and in the tweets sitemap", read("tweets/index.html").includes("تصفّح حسب المسألة") && read("tweets/index.html").includes('href="/tweets/links/"') && read("sitemap-tweets.xml").includes("/tweets/links/"));
+  const tp = read("tweet/2134763357903134866/index.html");
+  t("tweet page: one profile of the Sheikh, its subjects, the lessons", tp.includes('"author":{"@type":"Person","@id":"https://mohaymid.com/about/#person"') && tp.includes('"about":["الروابط"]') && tp.includes("مواضيع هذه التغريدة") && tp.includes("من دروس الشيخ في هذا الباب"));
+  t("the same profile on the home page", read("index.html").includes('"@id":"https://mohaymid.com/about/#person"'));
+  const sr = read("series/kitab-ilm/index.html"), meta = read("index.html").match(/data-ser="(\/data\/twser\.[0-9a-f]{10}\.json)"/);
+  t("series page: «من تغريدات الشيخ في هذا الباب», and the same for the browser", sr.includes("من تغريدات الشيخ في هذا الباب") && sr.includes('href="/tweet/2134763357903134866/"') && meta
+    && JSON.parse(fs.readFileSync(path.join(DIST, meta[1].slice(1)), "utf8"))["kitab-ilm"].includes("/tweets/links/"));
+  t("the data file carries the subjects for the filters", (() => { const f = read("tweets/links/index.html").match(/data-src="(\/data\/tw\.[0-9a-f]{10}\.json)"/); const d = f && JSON.parse(fs.readFileSync(path.join(DIST, f[1].slice(1)), "utf8")); return d && d.subjects.some(x => x.key === "links") && d.tweets.some(x => (x.subj || []).includes("links")); })());
 }
 t("the browser leaves the tweets pages to full page loads", fs.readFileSync(path.join(ROOT, "site/js/app.js"), "utf8").includes("SERVER_ONLY"));
 /* the other way («الكل إلا المستبعد»): every tweet offered for review shows, except the hidden ones; approved.json doesn't matter */
