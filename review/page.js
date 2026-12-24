@@ -109,7 +109,8 @@ button.go{font:700 1.2rem var(--k);min-height:3.4rem;border:0;border-radius:.9re
 .hb .b{height:.65rem;border-radius:999px;background:var(--soft);overflow:hidden}.hb .b i{display:block;height:100%;background:var(--ind);border-radius:999px}
 .tt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;padding:.6rem 0;border-bottom:1px solid var(--line);font-size:.98rem;line-height:1.8}.tt:last-child{border:0}
 .tt a{color:inherit;text-decoration:none}.tt a:hover{color:var(--ind)}.tt .v{font:700 1rem var(--k);color:var(--ind);white-space:nowrap}
-.days.wide{gap:2px}.days.wide i{max-width:none}.days.wide span{display:none}
+.sseg{margin:1.2rem 0 0;flex-wrap:wrap}.tt small{font-size:.85rem}
+.days.many{gap:2px}.days.many i{max-width:none}.days.many span{display:none}
 `;
 
 const SCRIPT = String.raw`
@@ -448,24 +449,42 @@ const DESK = String.raw`
       return el("div", { class: "hb" }, [el("span", { class: "l", title: name(k), text: name(k) }), b, el("span", { class: "v", text: N(n) })]); }) : [el("p", { class: "note", text: "لا شيء بعد." })]; };
   const tlist = (list, text) => list.length ? list.map(([id, n]) => el("div", { class: "tt" }, [el("a", { href: "https://mohaymid.com/tweet/" + id + "/", target: "_blank", rel: "noopener", dir: "auto", text: text[id] || id }), el("span", { class: "v", text: N(n) })]))
     : [el("p", { class: "note", text: "لا شيء بعد." })];
+  const PAGES = { home: "الرئيسية", library: "كل الأقسام", search: "البحث", books: "الكتب والرسائل", articles: "المقالات", about: "عن الشيخ", schedule: "جدول الدروس", announcements: "الإعلانات", tazkiyat: "التزكيات", contact: "التواصل", lesson: "صفحات الدروس", other: "صفحات أخرى" };
+  const days = (box, daily, kind, since, n) => {
+    const byDay = {}; for (const r of daily) if (r.kind === kind) byDay[r.day] = r.n;
+    const list = [], start = new Date(since + "T12:00:00Z");
+    for (let i = 0; i < n; i++) { const d = new Date(start.getTime() + i * 86400e3).toISOString().slice(0, 10); list.push([d, byDay[d] || 0]); }
+    const max = Math.max(1, ...list.map(x => x[1])); box.classList.toggle("many", n > 31);
+    box.replaceChildren(...list.map(([d, v]) => { const bar = el("i", { title: d + ": " + v }); bar.style.height = Math.round(85 * v / max) + "%";
+      return el("div", {}, [v && n <= 31 ? el("b", { text: N(v) }) : null, bar, el("span", { text: new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-arab", { day: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")) })]); }));
+  };
+  const llist = (list, L) => list.length ? list.map(([id, n]) => el("div", { class: "tt" }, [el("a", { href: "https://mohaymid.com/lesson/" + encodeURIComponent(id) + "/", target: "_blank", rel: "noopener" },
+      [el("span", { text: (L[id] && L[id].t) || id }), L[id] && L[id].s ? el("small", { class: "note", text: " · " + L[id].s }) : null]), el("span", { class: "v", text: N(n) })]))
+    : [el("p", { class: "note", text: "لا شيء بعد." })];
   async function statsLoad() {
     const j = await api("GET", "/api/stats?days=" + $("#sdays").value), tot = k => j.total[k] || 0;
     const TOP = Object.fromEntries(j.topics.map(x => [x.key, x.t]));
-    const pageName = k => k === "tweets" ? "فائدة اليوم (الرئيسية)" : k === "tweet" ? "صفحات التغريدات المفردة" : k.startsWith("tw-") ? (TOP[k.slice(3)] || k.slice(3)) : k.startsWith("ty-") ? "سنة " + N(Number(k.slice(3))) + " هـ" : k;
-    $("#sv").textContent = N(tot("visit")); $("#sp").textContent = N(tot("page")); $("#so").textContent = N(tot("open")); $("#ss").textContent = N(tot("shared")); $("#sc").textContent = N(tot("copy"));
+    const tw = k => k === "tweets" || k === "tweet" || /^t[wy]-/.test(k);
+    const pageName = k => k === "tweets" ? "التغريدات: فائدة اليوم" : k === "tweet" ? "التغريدات: صفحات التغريدات المفردة" : k.startsWith("tw-") ? "التغريدات: " + (TOP[k.slice(3)] || k.slice(3))
+      : k.startsWith("ty-") ? "التغريدات: سنة " + N(Number(k.slice(3))) + " هـ" : PAGES[k] || j.names[k] || (k.startsWith("art-") ? "مقال: " + k.slice(4) : k);
+    $("#sv").textContent = N(tot("visit")); $("#sp").textContent = N(tot("page")); $("#sl").textContent = N(tot("play")); $("#so").textContent = N(tot("open")); $("#sq").textContent = N(tot("ssearch") + tot("search"));
     const nv = Object.fromEntries(j.visit); $("#snew").textContent = tot("visit") ? "منها " + N(nv.new || 0) + " من متصفح جديد و" + N(nv.back || 0) + " لزائر عائد." : "لا زيارات مسجّلة في هذه المدة بعد.";
-    const byDay = {}; for (const r of j.daily) if (r.kind === "visit") byDay[r.day] = r.n;
-    const list = [], start = new Date(j.since + "T12:00:00Z");
-    for (let i = 0; i < j.days; i++) { const d = new Date(start.getTime() + i * 86400e3).toISOString().slice(0, 10); list.push([d, byDay[d] || 0]); }
-    const max = Math.max(1, ...list.map(x => x[1])), box = $("#sdaily"); box.classList.toggle("wide", j.days > 31);
-    box.replaceChildren(...list.map(([d, n]) => { const bar = el("i", { title: d + ": " + n }); bar.style.height = Math.round(85 * n / max) + "%";
-      return el("div", {}, [n && j.days <= 31 ? el("b", { text: N(n) }) : null, bar, el("span", { text: new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-arab", { day: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")) })]); }));
+    days($("#sdaily"), j.daily, "visit", j.since, j.days); days($("#splayd"), j.daily, "play", j.since, j.days);
     $("#sfrom").replaceChildren(...hbars(j.from, k => FROM[k] || k));
+    $("#spage").replaceChildren(...hbars(j.page.slice(0, 20), pageName));
+    $("#sseries").replaceChildren(...hbars(j.series, k => k));
+    $("#slive").textContent = tot("live") ? "فُتح " + N(tot("live")) + " مرة." : "لم يُفتح في هذه المدة بعد.";
+    $("#splay").replaceChildren(...llist(j.play, j.lessons)); $("#sdone").replaceChildren(...llist(j.done, j.lessons)); $("#sdl").replaceChildren(...llist(j.dl, j.lessons)); $("#svplay").replaceChildren(...llist(j.vplay, j.lessons));
+    $("#stwpage").replaceChildren(...hbars(j.page.filter(([k]) => tw(k)), pageName));
     $("#sshare").replaceChildren(...hbars(j.share, k => SHARE[k] || k));
-    $("#spage").replaceChildren(...hbars(j.page, pageName));
     $("#sopen").replaceChildren(...tlist(j.open, j.text)); $("#sshared").replaceChildren(...tlist(j.shared, j.text)); $("#scopy").replaceChildren(...tlist(j.copy, j.text));
     $("#ssearch").replaceChildren(...hbars(j.search, k => k)); $("#ssearch0").replaceChildren(...hbars(j.search0, k => k));
+    $("#sssearch").replaceChildren(...hbars(j.ssearch, k => k)); $("#sssearch0").replaceChildren(...hbars(j.ssearch0, k => k));
   }
+  document.querySelectorAll("[data-stab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-stab]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    document.querySelectorAll("[data-spane]").forEach(p => p.classList.toggle("hidden", p.dataset.spane !== b.dataset.stab));
+  }));
   $("#sdays").addEventListener("change", () => statsLoad().catch(() => toast("تعذّر التحميل")));
 
   const tabs = { review: $("#v-review"), all: $("#v-all"), prog: $("#v-prog"), ppl: $("#v-ppl"), stats: $("#v-stats"), pub: $("#v-pub") };
@@ -540,15 +559,32 @@ ${admin ? `<section id="v-all" class="hidden">
   <div class="panel"><h2>المراجعة من المتصفح</h2><p class="note">من يدخل هذه الصفحة يُحدَّد في Cloudflare Access (أو بكلمتي المرور)، لا من هنا.</p></div>
 </section>
 <section id="v-stats" class="hidden">
-  <div class="panel"><div class="stats"><div><span class="num" id="sv">…</span><span class="lbl">زيارة</span></div><div><span class="num" id="sp">…</span><span class="lbl">صفحة تغريدات</span></div><div><span class="num" id="so">…</span><span class="lbl">تغريدة فُتحت</span></div><div><span class="num" id="ss">…</span><span class="lbl">مشاركة</span></div><div><span class="num" id="sc">…</span><span class="lbl">نسخ</span></div>
+  <div class="panel"><div class="stats"><div><span class="num" id="sv">…</span><span class="lbl">زيارة</span></div><div><span class="num" id="sp">…</span><span class="lbl">صفحة</span></div><div><span class="num" id="sl">…</span><span class="lbl">درس استُمع إليه</span></div><div><span class="num" id="so">…</span><span class="lbl">تغريدة فُتحت</span></div><div><span class="num" id="sq">…</span><span class="lbl">بحث</span></div>
     <div class="ctl"><select id="sdays" aria-label="المدة"><option value="7">آخر ٧ أيام</option><option value="30" selected>آخر ٣٠ يومًا</option><option value="90">آخر ٩٠ يومًا</option><option value="365">آخر سنة</option></select></div></div>
     <p class="note" id="snew"></p></div>
-  <h2 class="h2">الزيارات كل يوم</h2><div class="panel"><div class="days" id="sdaily"></div></div>
-  <div class="sgrid"><div class="panel"><h2>من أين جاؤوا</h2><div id="sfrom"></div></div><div class="panel"><h2>كيف شاركوا</h2><div id="sshare"></div></div><div class="panel"><h2>الصفحات</h2><div id="spage"></div></div></div>
-  <h2 class="h2">أكثر التغريدات فتحًا</h2><div class="panel" id="sopen"></div>
-  <h2 class="h2">أكثر التغريدات مشاركة</h2><div class="panel" id="sshared"></div>
-  <h2 class="h2">أكثر التغريدات نسخًا</h2><div class="panel" id="scopy"></div>
-  <div class="sgrid"><div class="panel"><h2>عمّا بحثوا</h2><div id="ssearch"></div></div><div class="panel"><h2>بحث لم يجد شيئًا</h2><div id="ssearch0"></div></div></div>
+  <div class="seg sseg" role="group" aria-label="أقسام الإحصاءات"><button type="button" data-stab="over" aria-pressed="true">نظرة عامة</button><button type="button" data-stab="les" aria-pressed="false">الدروس</button><button type="button" data-stab="tw" aria-pressed="false">التغريدات</button><button type="button" data-stab="find" aria-pressed="false">البحث</button></div>
+  <div data-spane="over">
+    <h2 class="h2">الزيارات كل يوم</h2><div class="panel"><div class="days" id="sdaily"></div></div>
+    <div class="sgrid"><div class="panel"><h2>من أين جاؤوا</h2><div id="sfrom"></div></div><div class="panel"><h2>أكثر الصفحات زيارة</h2><div id="spage"></div></div></div>
+  </div>
+  <div data-spane="les" class="hidden">
+    <h2 class="h2">الاستماع كل يوم</h2><div class="panel"><div class="days" id="splayd"></div></div>
+    <div class="sgrid"><div class="panel"><h2>السلاسل الأكثر استماعًا</h2><div id="sseries"></div></div><div class="panel"><h2>البث المتواصل ٢٤ ساعة</h2><p class="note" id="slive"></p></div></div>
+    <h2 class="h2">أكثر الدروس استماعًا</h2><div class="panel" id="splay"></div>
+    <h2 class="h2">سُمعت إلى آخرها</h2><div class="panel" id="sdone"></div>
+    <h2 class="h2">أكثر الدروس تحميلًا</h2><div class="panel" id="sdl"></div>
+    <h2 class="h2">المقاطع المرئية التي شُغّلت</h2><div class="panel" id="svplay"></div>
+  </div>
+  <div data-spane="tw" class="hidden">
+    <div class="sgrid"><div class="panel"><h2>صفحات التغريدات</h2><div id="stwpage"></div></div><div class="panel"><h2>كيف شاركوا</h2><div id="sshare"></div></div></div>
+    <h2 class="h2">أكثر التغريدات فتحًا</h2><div class="panel" id="sopen"></div>
+    <h2 class="h2">أكثر التغريدات مشاركة</h2><div class="panel" id="sshared"></div>
+    <h2 class="h2">أكثر التغريدات نسخًا</h2><div class="panel" id="scopy"></div>
+  </div>
+  <div data-spane="find" class="hidden">
+    <div class="sgrid"><div class="panel"><h2>البحث في الدروس</h2><p class="note">من صفحة البحث ومربع البحث في الرئيسية.</p><div id="sssearch"></div></div><div class="panel"><h2>بحث في الدروس لم يجد شيئًا</h2><div id="sssearch0"></div></div></div>
+    <div class="sgrid"><div class="panel"><h2>البحث في التغريدات</h2><div id="ssearch"></div></div><div class="panel"><h2>بحث في التغريدات لم يجد شيئًا</h2><div id="ssearch0"></div></div></div>
+  </div>
   <p class="note">عدّادات بلا أسماء ولا عناوين ولا ملفات تعريف: عدد لكل يوم فقط. الزيارات والدول والأجهزة كاملةً في Cloudflare Web Analytics.</p>
 </section>
 <section id="v-pub" class="hidden">

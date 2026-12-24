@@ -68,8 +68,11 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
 
 Every page of the site sends one small batch, when the page is hidden, to `/e` on the site itself (`worker/stats.js`, binding
 `STATS` in `../wrangler.jsonc`: this same D1 database). Counted: visits (new or returning browser) and where they came from
-(Google, WhatsApp, X, Telegram, a shared link …), the tweets pages seen, each tweet opened, copied or shared and how
-(WhatsApp, X, Telegram, link, picture, the phone's own share), and the words searched in the tweets (and those that found nothing).
+(Google, WhatsApp, X, Telegram, a shared link …); the pages seen (home, the library, each section and series, the books, articles
+and tweets pages; lesson pages together); each lesson started, heard to the end and downloaded, each lesson video played, and opens
+of the 24-hour channel; each tweet opened, copied or shared and how (WhatsApp, X, Telegram, link, picture, the phone's own share);
+and the words searched in the library (the search page and the home page's search box) and in the tweets, with those that found
+nothing. The tab has four parts: نظرة عامة، الدروس، التغريدات، البحث. Lesson and series titles come from `site/data/library.json` on main.
 Links shared from the tweets pages carry `?s=wa` (or `x`, `tg`, `link`, `more`, `copy`), so a visit from a share is counted as
 such, and the page takes the parameter off the address. No cookies, IP addresses or identifiers: one count per Riyadh day and key,
 only known kinds, at most five per visit for a key; rows older than 400 days are dropped. The table `stats` is made on first use.

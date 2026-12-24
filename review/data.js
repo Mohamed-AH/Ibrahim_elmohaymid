@@ -23,6 +23,7 @@ export function repo(env, fetcher = fetch) {
     index: () => get("tweets/collected/index.json"),
     scores: () => get("tweets/scores.json"),
     topics: () => get("tweets/topics.json"),
+    library: () => get("site/data/library.json"),   // lesson and series titles for «الإحصاءات»
     /* the years that have tweets to review, newest first */
     async years() {
       const [idx, sc] = await Promise.all([api.index(), api.scores()]), n = {};

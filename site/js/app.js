@@ -1,6 +1,6 @@
 /* Browser app. Pages arrive pre-rendered (scripts/build.mjs); this script wires them up and handles client-side navigation. */
 import { CONTACT_MSG, counted, init, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
-import { visit } from "./stats.js";
+import { visit, track, trackOnce, trackSearch, pageKey } from "./stats.js";
 import { resolve, searchResults, seriesInfo, seriesList, listenOrder, moreBtn, SERIES_PAGE, ogTitle, coverColor, speedLabel, SPEEDS } from "./views.js";
 
 const $ = s => document.querySelector(s);
@@ -61,6 +61,7 @@ function route(initial) {
   const hydrated = initial && app.dataset.route === p.path && p.status === 200;
   if (!hydrated) { app.innerHTML = p.html; app.dataset.route = p.path; applyMeta(p); }
   markNav(p.nav);
+  track("page", pageKey(p.status === 200 ? p.path : ""));   // anonymous counts (js/stats.js)
   schedView();
   contactForm();
   wire(p, !initial);
@@ -176,6 +177,7 @@ function wireSearch() {
   const nfmt = new Intl.NumberFormat("ar-EG", { useGrouping: false });
   const paint = () => {
     const r = searchResults(st);
+    if (st.q) trackSearch(st.q, r.count, "ssearch");   // the words settled on, counted once (js/stats.js)
     count.textContent = r.count ? counted(r.count, "result") : "";
     out.innerHTML = r.html + (r.more ? `<button type="button" class="more" id="more">عرض المزيد</button>` : "");
     const m = $("#more"); if (m) m.onclick = () => { st.shown += PAGE; paint(); m.blur(); };
@@ -195,6 +197,7 @@ function wireLesson(w, byNavigation) {
   const lite = $(".player.lite");   // YouTube is only loaded when the visitor presses play (faster, more private)
   if (lite) lite.querySelector(".lite-play").addEventListener("click", () => {
     const id = safeYt(lite.dataset.yt); if (!id) return;
+    const lid = $("#lp")?.dataset.id || decodeURIComponent((location.pathname.match(/^\/lesson\/([^/]+)\//) || [])[1] || ""); if (lid) trackOnce("vplay", lid);
     const f = document.createElement("iframe");
     f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`; f.title = $(".w-title")?.textContent || "";
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
@@ -318,8 +321,10 @@ let lastSave = 0;
 aud.addEventListener("timeupdate", () => { paint(); if (Date.now() - lastSave > 5000) { lastSave = Date.now(); remember(); } });
 ["play", "pause", "loadedmetadata", "ratechange"].forEach(ev => aud.addEventListener(ev, paint));
 aud.addEventListener("pause", () => remember(true));
+aud.addEventListener("play", () => { if (P.l) trackOnce("play", P.l.id); });   // each lesson counts once per page load (js/stats.js)
 aud.addEventListener("ended", () => {
   const done = P.l; if (!done) return;
+  trackOnce("done", done.id);
   remember(true); markDone(done);
   const n = nextInQueue();
   if (!n) return paint();
@@ -421,6 +426,14 @@ const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchM
 const paintTheme = () => { themeBtn.innerHTML = ic(isDark() ? "sun" : "moon", 20); themeBtn.setAttribute("aria-label", isDark() ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي"); };
 themeBtn.addEventListener("click", () => { root.dataset.theme = isDark() ? "light" : "dark"; try { localStorage.setItem("theme", root.dataset.theme); } catch {} paintTheme(); });
 paintTheme();
+
+/* downloads of a lesson and the 24-hour channel, counted from the click (the link itself does the rest) */
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href]"); if (!a) return;
+  if (/\/rebroadcast(\/|\?|#|$)/.test(a.getAttribute("href") || "")) { trackOnce("live", "open"); return; }
+  const lp = $("#lp");
+  if (a.hasAttribute("download") && lp && lp.dataset.id && a.closest("#app")) track("dl", lp.dataset.id);
+});
 
 /* ───────── Boot ───────── */
 visit();   // anonymous counts (js/stats.js): new or returning, and where the visit came from

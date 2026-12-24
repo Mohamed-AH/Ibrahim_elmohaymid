@@ -18,6 +18,7 @@
    Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
 import { store, STATUSES, ensureSchema, nextPending } from "./db.js";
 import { repo, REPO, hijriSpan } from "./data.js";
+import { SECTIONS } from "../site/js/core.js";
 import { whoIs, mode, roleFor, sessionCookie, clearCookie } from "./auth.js";
 import { webhook, register } from "./bot.js";
 import { reviewPage, loginPage, FONTS } from "./page.js";
@@ -87,7 +88,7 @@ export async function stats(DB, data, d) {
   await DB.prepare(STATS_SCHEMA).run();
   const [{ results: rows = [] }, { results: daily = [] }] = await Promise.all([
     DB.prepare("SELECT kind, key, SUM(n) AS n FROM stats WHERE day >= ? GROUP BY kind, key ORDER BY n DESC").bind(since).all(),
-    DB.prepare("SELECT day, kind, SUM(n) AS n FROM stats WHERE day >= ? AND kind IN ('visit', 'page', 'open', 'shared', 'copy') GROUP BY day, kind ORDER BY day").bind(since).all(),
+    DB.prepare("SELECT day, kind, SUM(n) AS n FROM stats WHERE day >= ? AND kind IN ('visit', 'page', 'play', 'open', 'shared', 'copy') GROUP BY day, kind ORDER BY day").bind(since).all(),
   ]);
   const by = {}; for (const r of rows) (by[r.kind] ||= []).push([r.key, r.n]);
   const top = (k, n = 15) => (by[k] || []).slice(0, n);
@@ -95,9 +96,18 @@ export async function stats(DB, data, d) {
   const years = new Set([...ids].map(id => new Date(Number(BigInt(id) >> 22n) + 1288834974657).getUTCFullYear()));   // a tweet id carries its time
   for (const y of years) for (const t of await data.year(y).catch(() => [])) if (ids.has(t.id)) text[t.id] = String(t.text || "").slice(0, 220);
   const topics = (await data.topics().catch(() => ({ topics: [] }))).topics || [];
+  /* lessons: the titles of those in the top lists, and the plays added up per series (site/data/library.json on main) */
+  const lib = await data.library().catch(() => ({ lessons: [], series: [] }));
+  const ser = Object.fromEntries((lib.series || []).map(x => [x.id, x.title])), les = Object.fromEntries((lib.lessons || []).map(l => [l.id, l]));
+  const lessons = {};
+  for (const [id] of [...top("play", 30), ...top("done", 30), ...top("dl", 30), ...top("vplay", 30)]) { const l = les[id]; if (l) lessons[id] = { t: String(l.title || "").slice(0, 160), s: ser[l.series] || "" }; }
+  const bySeries = {}; for (const [id, n] of by.play || []) { const l = les[id]; if (l && ser[l.series]) bySeries[ser[l.series]] = (bySeries[ser[l.series]] || 0) + n; }
+  const names = { ...Object.fromEntries(SECTIONS.map(x => ["sec-" + x.id, x.title])), ...Object.fromEntries(Object.entries(ser).map(([k, t]) => ["ser-" + k, t])) };
   return { days, since, daily, total: Object.fromEntries(Object.entries(by).map(([k, l]) => [k, l.reduce((a, [, n]) => a + n, 0)])),
-    visit: by.visit || [], from: by.from || [], page: top("page", 40), open: top("open"), shared: top("shared"), copy: top("copy"), share: by.share || [],
-    search: top("search", 30), search0: top("search0", 30), text, topics: topics.map(x => ({ key: x.key, t: x.t })) };
+    visit: by.visit || [], from: by.from || [], page: top("page", 60), open: top("open"), shared: top("shared"), copy: top("copy"), share: by.share || [],
+    search: top("search", 30), search0: top("search0", 30), ssearch: top("ssearch", 30), ssearch0: top("ssearch0", 30),
+    play: top("play", 30), done: top("done", 30), dl: top("dl", 30), vplay: top("vplay", 30), series: Object.entries(bySeries).sort((a, b) => b[1] - a[1]).slice(0, 20),
+    lessons, names, text, topics: topics.map(x => ({ key: x.key, t: x.t })) };
 }
 
 export async function handle(req, env, { fetcher = fetch } = {}) {
