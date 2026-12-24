@@ -54,7 +54,7 @@ export function row(l, opts = {}) {
     <span class="tt"><span class="t">${esc(mainTitle(l, !opts.noSection))}</span><span class="s">${sub}${pg?.done ? `<span class="mk">${ic("circle-check", 14)} تم الاستماع</span>` : ""}</span></span>
     ${l.duration ? `<span class="d">${dur(l.duration)}</span>` : ""}${pg && !pg.done && pg.p > 0 ? `<span class="pgb" style="--p:${Math.round(Math.min(1, pg.p) * 100)}%" title="استمعت إلى جزء منه"></span>` : ""}</a>`;
 }
-const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${s.id === "articles" ? href.articles() : href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
+const chip = (s, n, i = 0) => `<a class="chip" style="--i:${i}" href="${s.id === "articles" ? href.articles() : s.id === "tweets" ? href.tweets() : href.section(s)}">${ic(s.icon, 18)}<span>${s.title}</span><small>${fmtNum(n)}</small></a>`;
 const tile = (s, n) => `<a class="tile" href="${href.section(s)}"><span class="tile-ic">${ic(s.icon, 24)}</span>
     <span class="tile-b"><strong>${s.title}</strong><span>${s.desc}</span></span><span class="tile-n">${fmtNum(n)}</span></a>`;
 /* announcement posters: a strip on the home page, a grid on /announcements/ */
@@ -86,7 +86,7 @@ function home() {
   const DB = state.DB, vis = visible();
   const top = DB.series.slice().sort((a, b) => b.count - a.count).slice(0, 8);
   const latest = DB.lessons.filter(l => l.date).slice(0, 8), f = latest[0], fs = f && seriesById[f.series];
-  const bio = state.bio;
+  const bio = state.bio, twn = state.tweets.length || state.twN || 0;   // in the browser the tweets aren't loaded: the count and the day's cards come from <meta name="tw"> (app.js)
   const hours_ = Math.floor(DB.lessons.reduce((a, l) => a + (l.duration || 0), 0) / 36e4) * 100;
   const feat = f ? `<a class="feat" href="${href.lesson(f.id)}">${art(fs)}<span class="feat-b"><span class="k">أحدث درس${ldate(f) ? "، " + ldate(f) : ""}</span>
       <span class="ft">${esc(fullTitle(f))}</span>${f.duration ? `<span class="m">${ic("clock", 14)} ${dur(f.duration)}</span>` : ""}<span class="go">${ic("play", 17)} استمع الآن</span></span></a>` : "";
@@ -95,17 +95,18 @@ function home() {
       ${ROLE ? `<p class="role">${ROLE}</p>` : ""}
       <p class="hero-p">مجالس الشيخ في التفسير والحديث والعقيدة، ومحاضراته وكلماته، ودروسه لطلاب العلم في أفريقيا، مرتّبة في سلاسل للاستماع والتحميل.</p>
       ${searchBox("ابحث عن درس أو كتاب أو باب…", "", "q", true)}
-      <ul class="stats"><li><b>${fmtNum(DB.lessons.length)}</b>مادة صوتية</li><li><b>${fmtNum(DB.series.length)}</b>سلسلة علمية</li>${hours_ ? `<li><b>${fmtNum(hours_)}</b>ساعة وأكثر</li>` : ""}${DB.books.length ? `<li><b>${fmtNum(DB.books.length)}</b>${DB.books.length > 10 ? "كتابًا ورسالة" : "كتب ورسائل"}</li>` : ""}</ul></div>
+      <ul class="stats"><li><b>${fmtNum(DB.lessons.length)}</b>مادة صوتية</li><li><b>${fmtNum(DB.series.length)}</b>سلسلة علمية</li>${hours_ ? `<li><b>${fmtNum(hours_)}</b>ساعة وأكثر</li>` : ""}${DB.books.length ? `<li><b>${fmtNum(DB.books.length)}</b>${DB.books.length > 10 ? "كتابًا ورسالة" : "كتب ورسائل"}</li>` : ""}${twn ? `<li><a href="${href.tweets()}"><b>${fmtNum(twn)}</b>تغريدة</a></li>` : ""}</ul></div>
     ${feat}`, "hero");
   const html = `
     <div id="dj-live"></div>
-    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}${state.articles.length ? chip({ id: "articles", title: "مقالات الشيخ", icon: "file-text" }, state.articles.length, vis.length) : ""}</nav>
+    <nav class="chips" aria-label="أقسام المكتبة">${vis.map((s, i) => chip(s, sectionCount(s.id), i)).join("")}${state.articles.length ? chip({ id: "articles", title: "مقالات الشيخ", icon: "file-text" }, state.articles.length, vis.length) : ""}${twn ? chip({ id: "tweets", title: "تغريدات الشيخ", icon: "message-square-text" }, twn, vis.length + 1) : ""}</nav>
     ${SCHEDULE.items.length ? `${head2("جدول الدروس الأسبوعي", more(href.schedule(), "الجدول وإعلانه"))}${scheduleTable()}` : ""}
     ${state.ann.length ? `${head2("إعلانات الدروس", more(href.announcements(), "كل الإعلانات"))}<div class="posters strip">${state.ann.slice(0, 6).map((a, i) => poster(a, i)).join("")}</div>` : ""}
     ${hasDocs() ? `${head2("التزكيات والوصايا", more(href.documents(), "عرض الكل"))}<div class="posters strip">${docsHome()}</div>` : ""}
     ${bio ? `<section class="about-teaser" aria-labelledby="ab-h"><h2 id="ab-h">عن الشيخ</h2>${bio.summary ? `<p>${esc(bio.summary)}</p>` : ""}<a class="btn" href="${href.about()}">اقرأ المزيد ${ic("chevron-left", 16)}</a></section>` : ""}
     ${head2("السلاسل", more(href.library(), "كل الأقسام"))}${tiles(top)}
     ${state.articles.length ? `${head2("من مقالات الشيخ", more(href.articles(), "كل المقالات"))}<div class="acards">${state.articles.slice(0, 3).map((a, i) => articleCard(a, i)).join("")}</div>` : ""}
+    ${twn ? `${head2("من تغريدات الشيخ", more(href.tweets(), "كل التغريدات"))}<div id="home-tw" data-src="${esc(state.twDays || "")}" data-day="${esc(state.buildDay || "")}">${state.tweets.length ? twHomeDay(state.buildDay || todayRiyadh()) : ""}</div>` : ""}
     ${head2("أحدث الدروس", more(href.search(), "الكل"))}${eps(latest)}`;
   return mkPage({
     nav: "home", path: "/", band: bandHtml, bandCls: "band-hero", html, wire: { t: "home" },
@@ -418,22 +419,31 @@ const twCol = (on, body, kind, extra = "") => `<div class="tw-top">${twTabs(on)}
 
 /* «فائدة اليوم» and the shelves: they change every day (Riyadh), the same for everyone; js/tweets.js redraws them when the page is older */
 const POOL_NOT = new Set(["manhaj", "rulers", "lessons", "dawah"]);
-export function twToday(day = todayRiyadh()) {
-  const all = state.tweets; if (!all.length) return "";
+/* «فائدة اليوم»: the day's tweet and, beside it, the same Hijri day in earlier years and the season. acts: copy and share (tweets pages only) */
+const dayCard = (day, pick, side, acts = true) => `<section class="tw-today" data-day="${esc(day)}">
+    <article class="tw-daily" data-tw="${esc(pick.id)}"><p class="tw-eye">${ic("sparkles", 18)} فائدة اليوم</p><blockquote>${tweetText(pick.text)}</blockquote>${tweetMedia(pick)}
+      <div class="tw-f"><a href="${href.tweet(pick.id)}">${ic("calendar", 14)} ${fmtDate(pick.date)}</a>${pick.topics.filter(hasTopic).map(k => `<a class="tw-t" href="${href.tweetTopic(k)}">${esc(topicTitle(k))}</a>`).join("")}${acts ? twActs(pick) : `<a class="tw-t" href="${href.tweet(pick.id)}">${ic("chevron-left", 14)} اقرأها كاملة</a>`}</div></article>
+    ${side.length ? `<div class="tw-side">${side.join("")}</div>` : ""}</section>`;
+/* the home page's «من تغريدات الشيخ»: the same card, without the shelves (scripts/build.mjs writes the next days' for app.js) */
+export function twHomeDay(day = todayRiyadh()) { const r = twPick(day); return r ? dayCard(day, r.pick, r.side, false) : ""; }
+function twPick(day) {
+  const all = state.tweets; if (!all.length) return null;
   const feat = all.filter(t => t.feat), daily = all.filter(t => t.daily), pool = daily.length ? daily : feat.length ? feat : all;
   const n = dayNo(day), pick = pool[n % pool.length], [hy, hm, hd] = hijriParts(day), next = hm % 12 + 1;
   const otd = (feat.length ? feat : all).filter(t => t !== pick && t.hm === hm && Math.abs(t.hd - hd) <= 2 && t.hy !== hy).slice(0, 2);
   const season = feat.filter(t => t !== pick && t.topics.includes("seasons") && (t.hm === hm || t.hm === next));
   const side = [...otd.map(t => twMini(t, `في مثل هذا اليوم، ${hyLabel(t.hy)}`)), ...(season.length ? [twMini(season[n % season.length], "من مواسم هذه الأيام")] : [])];
   if (!side.length && pool.length > 1) side.push(twMini(pool[(n + 7) % pool.length], "فائدة أخرى"));
+  return { pick, side, feat, all, n };
+}
+export function twToday(day = todayRiyadh()) {
+  const r = twPick(day); if (!r) return "";
+  const { pick, side, feat, all, n } = r;
   const shelves = state.tweetTopics.filter(x => x.key !== "lessons").map(x => {
     const f = feat.filter(t => t.topics.includes(x.key) && t !== pick), l = f.length ? f : all.filter(t => t.topics.includes(x.key) && t !== pick);
     return [x, l.length ? l[n % l.length] : null, countOf(x.key)];
   }).filter(x => x[1]);
-  return `<section class="tw-today" data-day="${esc(day)}">
-    <article class="tw-daily" data-tw="${esc(pick.id)}"><p class="tw-eye">${ic("sparkles", 18)} فائدة اليوم</p><blockquote>${tweetText(pick.text)}</blockquote>${tweetMedia(pick)}
-      <div class="tw-f"><a href="${href.tweet(pick.id)}">${ic("calendar", 14)} ${fmtDate(pick.date)}</a>${pick.topics.filter(hasTopic).map(k => `<a class="tw-t" href="${href.tweetTopic(k)}">${esc(topicTitle(k))}</a>`).join("")}${twActs(pick)}</div></article>
-    ${side.length ? `<div class="tw-side">${side.join("")}</div>` : ""}</section>
+  return `${dayCard(day, pick, side)}
   ${shelves.length ? `${head2("من كل موضوع", `<span class="sec-n">تتجدد كل يوم</span>`)}<div class="tw-shelves">${shelves.map(([x, t, c], i) => `<section class="tw-shelf" style="--i:${i}"><div class="tw-shelf-h"><h3>${esc(x.t)}</h3>${more(href.tweetTopic(x.key), "الكل " + fmtNum(c))}</div>${tweetCard(t, 0)}</section>`).join("")}</div>` : ""}`;
 }
 function tweetsPage() {
@@ -759,6 +769,6 @@ export function headHtml(p) {
 <meta id="og-url" property="og:url" content="${esc(url)}"><meta id="og-img" property="og:image" content="${esc(p.image)}">${p.image === OG_DEFAULT ? `
 <meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(OFFICIAL_NAME)} حفظه الله ورعاه">` : ""}
 <meta name="twitter:card" content="summary_large_image"><meta id="tw-title" name="twitter:title" content="${esc(ogTitle(p))}"><meta id="tw-desc" name="twitter:description" content="${esc(p.description)}"><meta id="tw-img" name="twitter:image" content="${esc(p.image)}">
-<meta name="theme-color" content="#16224a">${state.statsUrl ? `<meta name="stats" content="${esc(state.statsUrl)}">` : ""}
+<meta name="theme-color" content="#16224a">${state.statsUrl ? `<meta name="stats" content="${esc(state.statsUrl)}">` : ""}${state.twDays ? `<meta name="tw" content="${esc(state.twDays)}" data-n="${state.tweets.length}">` : ""}
 ${p.jsonld.length ? `<script id="ld" type="application/ld+json">${jsonLd(p.jsonld)}</script>` : '<script id="ld" type="application/ld+json">[]</script>'}`;
 }
