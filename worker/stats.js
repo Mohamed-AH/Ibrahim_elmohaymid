@@ -1,15 +1,20 @@
 /* POST /e: the site's anonymous counts (site/js/stats.js), as on the sheikhmaher site. One small batch per page view, sent when the
-   page is hidden. Kept as a count per Riyadh day for each kind and key, in the review database (binding STATS, the same D1 as
+   page is hidden, from every page of the site. Kept as a count per Riyadh day for each kind and key, in the review database (binding STATS, the same D1 as
    review/wrangler.jsonc), where the review page's «الإحصاءات» tab reads them. No cookies, IP addresses or identifiers; only known
    kinds with keys of a known shape; one visit counts a key at most five times; rows older than 400 days are dropped.
    Without the STATS binding nothing is kept (the site works as before). */
+export const LESSON = /^[a-z_]{2,30}-\d{1,6}$/i;
 export const KINDS = {
   visit: /^(new|back)$/,
   from: /^(wa|x|tg|link|img|more|copy|google|bing|social|other|direct)$/,
-  page: /^(tweets|tweet|tw-[a-z]{2,20}|ty-1[34]\d\d)$/,
+  // the pages of the whole site (site/js/stats.js pageKey): one key per kind of page, and per section, series and tweets page
+  page: /^(home|library|search|books|articles|about|schedule|announcements|tazkiyat|contact|lesson|other|tweets|tweet|sec-[a-z]{2,20}|ser-[a-z0-9-]{2,40}|art-[a-z0-9-]{2,60}|tw-[a-z]{2,20}|ty-1[34]\d\d)$/,
+  // lessons: started (once per page load), heard to the end, downloaded, the video played; the 24-hour channel opened
+  play: LESSON, done: LESSON, dl: LESSON, vplay: LESSON, live: /^open$/,
   open: /^\d{5,25}$/, copy: /^\d{5,25}$/, shared: /^\d{5,25}$/,
   share: /^(wa|x|tg|link|img|more)$/,
-  search: /^.{3,60}$/su, search0: /^.{3,60}$/su,
+  search: /^.{3,60}$/su, search0: /^.{3,60}$/su,     // the tweets search (and what found nothing)
+  ssearch: /^.{3,60}$/su, ssearch0: /^.{3,60}$/su,   // the library search: the search page, and the home page's search box that leads to it
 };
 const SCHEMA = "CREATE TABLE IF NOT EXISTS stats (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, key))";
 const ready = new WeakMap();
@@ -24,7 +29,8 @@ export function parse(raw) {
   const n = new Map();
   for (const x of ev.slice(0, 40)) {
     if (!Array.isArray(x) || typeof x[0] !== "string" || typeof x[1] !== "string" || !Object.hasOwn(KINDS, x[0])) continue;
-    const v = x[1].normalize("NFC").replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+    let v = x[1].normalize("NFC").replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+    if (/search/.test(x[0])) v = v.toLowerCase();   // lesson ids keep their case
     if (!KINDS[x[0]].test(v)) continue;
     const k = x[0] + "\u0001" + v; n.set(k, Math.min(5, (n.get(k) || 0) + 1));
   }

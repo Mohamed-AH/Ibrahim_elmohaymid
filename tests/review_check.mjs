@@ -172,12 +172,17 @@ w = await as("/api/progress", ck); t("progress: owner only", w.status === 403);
   const sid = (await data.year(2026).catch(() => []))[0]?.id || "2134763357903134866";
   await collect(ev([["visit", "new"], ["from", "wa"], ["page", "tweets"], ["open", sid], ["open", sid], ["share", "wa"], ["shared", sid], ["search", "صيام عاشوراء"], ["search0", "كلمة لا توجد"], ["evil", "x"], ["page", "../etc"], ["open", "not-an-id"]]), { STATS: DB });
   await collect(ev([["open", sid]]), { STATS: DB });
+  await collect(ev([["page", "home"], ["page", "sec-hadith"], ["page", "lesson"], ["play", "mohaymid-153"], ["play", "Ibrahim_elmohaymid_cours-12"], ["done", "mohaymid-153"], ["dl", "mohaymid-153"], ["vplay", "mohaymid-153"],
+    ["live", "open"], ["ssearch", "رياض الصالحين"], ["ssearch0", "لا شيء"], ["play", "<b>"], ["page", "lesson/x"]]), { STATS: DB });
   await collect(new Request("https://mohaymid.com/e", { method: "POST", headers: { origin: "https://evil.example" }, body: JSON.stringify({ e: [["open", sid]] }) }), { STATS: DB });
   t("/e: only known kinds and keys", !parse(JSON.stringify({ e: [["evil", "x"], ["page", "<script>"]] })) && parse(JSON.stringify({ e: Array(9).fill(["open", sid]) })).get("open\u0001" + sid) === 5);
   w = await as("/api/stats", ck); t("stats: owner only", w.status === 403);
   w = await as("/api/stats?days=7", ack); const sj = await w.json();
   t("stats: totals, sources, top tweets with their words, searches", w.status === 200 && sj.days === 7 && sj.total.open === 3 && sj.total.visit === 1 && sj.from[0][0] === "wa" && sj.open[0][0] === sid && sj.open[0][1] === 3
     && typeof sj.text === "object" && sj.search[0][0] === "صيام عاشوراء" && sj.search0.length === 1 && !sj.total.evil && sj.daily.some(r => r.kind === "visit"), JSON.stringify(sj).slice(0, 400));
+  t("stats for the whole site: pages, lessons (ids keep their case), library searches, names of sections", sj.total.page === 4 && sj.total.play === 2 && sj.play.some(([k]) => k === "Ibrahim_elmohaymid_cours-12")
+    && sj.done[0][0] === "mohaymid-153" && sj.dl.length === 1 && sj.vplay.length === 1 && sj.total.live === 1 && sj.ssearch[0][0] === "رياض الصالحين" && sj.ssearch0.length === 1
+    && sj.names["sec-hadith"] === "الحديث" && typeof sj.lessons === "object" && Array.isArray(sj.series), JSON.stringify(sj).slice(0, 300));
 }
 w = await as("/api/progress", ack); const pj = await w.json();
 t("progress: per year, per reviewer, two weeks, latest choices", w.status === 200 && pj.years.length === 2 && pj.reviewers.some(r => r.by === "tg:" + SHEIKH && r.approved >= 1 && r.last)
