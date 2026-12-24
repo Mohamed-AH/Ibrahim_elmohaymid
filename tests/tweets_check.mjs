@@ -42,14 +42,31 @@ t("https links linked, http and javascript: not", /<a href="https:\/\/example\.o
 t("our copies of the video", one.includes("https://media.mohaymid.com/tweets/aaaaaaaaaaaaaaaa.mp4") && one.includes('preload="none"'));
 t("year pages (Hijri) and topic pages", ["tweets/1448/", "tweets/1441/", "tweets/1440/", "tweets/aqeedah/", "tweets/fiqh/"].every(p => fs.existsSync(path.join(DIST, p, "index.html"))) && list.includes('href="/tweets/fiqh/"'));
 t("topic edits win over suggestions, unknown keys dropped", read("tweets/fiqh/index.html").includes("تغريدة بصورة") && !read("tweets/aqeedah/index.html").includes("تغريدة بصورة") && !fs.existsSync(path.join(DIST, "tweets/../evil")));
-t("featured ones marked", /class="tw feat"/.test(list));
+t("featured ones marked", /class="tw pick"/.test(list) && !/class="tw feat"/.test(list));
 t("one tweet page: link to X, structured data", one.includes("https://x.com/njde8/status/2134763357903134866") && one.includes("SocialMediaPosting"));
 t("quoted tweet linked", read("tweets/1440/index.html").includes("https://x.com/i/status/1100000000000000000"));
 t("nav and footer link the tweets", read("index.html").includes('href="/tweets/"'));
-t("in the sitemap", read("sitemap.xml").includes("/tweet/1200000000000000001/"));
+t("in the sitemap", read("sitemap.xml").includes("/tweet/2134763357903134866/"));
+t("short tweets not chosen: a page, out of the index", fs.existsSync(path.join(DIST, "tweet/1200000000000000001/index.html")) && !read("sitemap.xml").includes("/tweet/1200000000000000001/") && read("tweet/1200000000000000001/index.html").includes("noindex"));
+const src = (list.match(/data-src="(\/data\/tw\.[0-9a-f]{10}\.json)"/) || [])[1] || "", data = src ? JSON.parse(read(src.slice(1)) || "{}") : {};
+t("the browser's data file: the published cards only", data.tweets && data.tweets.length === 4 && !JSON.stringify(data).includes("لم تُعتمد بعد") && JSON.stringify(data).includes("نص بعد التعديل"), src);
+t("tabs, search and «فائدة اليوم»", list.includes('class="tw-tabs"') && list.includes('id="tw-q"') && /class="tw-today" data-day="\d{4}-\d\d-\d\d"/.test(list));
+t("a topic page has its filters", read("tweets/aqeedah/index.html").includes('id="tw-fy"') && read("tweets/aqeedah/index.html").includes('id="tw-fm"'));
+t("a year page goes month by month", /class="tw-month" data-month="\d+"/.test(read("tweets/1441/index.html")));
+t("a tweet page: newer or older, copy and share", /class="tw-pn"/.test(one) && one.includes("data-twshare") && one.includes("data-twcopy"));
+t("the pages send their counts to /e", list.includes('<meta name="stats" content="/e">'));
 t("the tweets folder stays out of dist", !fs.existsSync(path.join(DIST, "tweets/collected")) && !fs.existsSync(path.join(DIST, "data/tweets.json")));
 const csp = read("_headers").match(/Content-Security-Policy: (.*)/)[1];
 t("CSP: our media host for pictures and video", /img-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp) && /media-src [^;]*https:\/\/media\.mohaymid\.com/.test(csp), csp);
 t("the browser leaves the tweets pages to full page loads", fs.readFileSync(path.join(ROOT, "site/js/app.js"), "utf8").includes("SERVER_ONLY"));
+/* the other way («الكل إلا المستبعد»): every tweet offered for review shows, except the hidden ones; approved.json doesn't matter */
+fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ mode: "hide" }));
+fs.writeFileSync(path.join(dir, "hidden.json"), JSON.stringify(["1100000000000000003"]));
+fs.writeFileSync(path.join(dir, "approved.json"), JSON.stringify([]));
+fs.writeFileSync(path.join(dir, "scores.json"), JSON.stringify({ "2134763357903134866": ["featured", 5, 0, 2026], "2134763357903134867": ["archive", 1, 0, 2026], "1100000000000000003": ["featured", 3, 0, 2019], "1200000000000000001": ["reply", 0, 0, 2020] }));
+const out2 = execFileSync("node", [path.join(ROOT, "scripts/build.mjs")], { env: { ...process.env, TWEETS_DIR: dir, MEDIA_JSON: path.join(dir, "media.json") }, encoding: "utf8" });
+const list2 = read("tweets/index.html");
+t("«الكل إلا المستبعد»: all offered but the hidden", /2 tweets published \(all but the hidden\)/.test(out2) && list2.includes("لم تُعتمد بعد") && !fs.existsSync(path.join(DIST, "tweet/1100000000000000003/index.html"))
+  && !fs.existsSync(path.join(DIST, "tweet/1200000000000000001/index.html")), out2);
 console.log(`tweets: ${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

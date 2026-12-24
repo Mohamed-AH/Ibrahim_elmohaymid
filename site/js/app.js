@@ -1,5 +1,6 @@
 /* Browser app. Pages arrive pre-rendered (scripts/build.mjs); this script wires them up and handles client-side navigation. */
 import { CONTACT_MSG, counted, init, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
+import { visit } from "./stats.js";
 import { resolve, searchResults, seriesInfo, seriesList, listenOrder, moreBtn, SERIES_PAGE, ogTitle, coverColor, speedLabel, SPEEDS } from "./views.js";
 
 const $ = s => document.querySelector(s);
@@ -422,6 +423,8 @@ themeBtn.addEventListener("click", () => { root.dataset.theme = isDark() ? "ligh
 paintTheme();
 
 /* ───────── Boot ───────── */
+visit();   // anonymous counts (js/stats.js): new or returning, and where the visit came from
+if (SERVER_ONLY.test(location.pathname)) import("./tweets.js").catch(e => console.error(e));   // the tweets pages need only their own data
 const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 const hasBio = !!document.querySelector('a[href="/about/"]');   // the build links /about/ only when data/bio.json exists: no 404 request while the bio is dormant
 const hasArticles = !!document.querySelector('a[href="/articles/"]');   // the same for the articles (the footer links them when there are any)

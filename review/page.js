@@ -103,6 +103,13 @@ button.go{font:700 1.2rem var(--k);min-height:3.4rem;border:0;border-radius:.9re
 .days i{display:block;width:100%;max-width:2.2rem;background:var(--ind);border-radius:.4rem .4rem 0 0;min-height:2px}.days b{font:700 .8rem var(--k);color:var(--ind)}
 .pp{display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--line)}.pp:last-child{border:0}.pp span{flex:1;min-width:0}.pp small{color:var(--mute);font-size:.85rem}
 .pp button{font-size:.95rem;min-height:42px;border-radius:.7rem;border:1.5px solid var(--line);background:transparent;padding:0 .9rem}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:1rem;margin-top:1rem}.sgrid .panel{margin:0}
+.hb{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) auto;gap:.3rem .8rem;align-items:center;padding:.35rem 0;font-size:.95rem}
+.hb .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb .v{font:700 .95rem var(--k);color:var(--ind)}
+.hb .b{height:.65rem;border-radius:999px;background:var(--soft);overflow:hidden}.hb .b i{display:block;height:100%;background:var(--ind);border-radius:999px}
+.tt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;padding:.6rem 0;border-bottom:1px solid var(--line);font-size:.98rem;line-height:1.8}.tt:last-child{border:0}
+.tt a{color:inherit;text-decoration:none}.tt a:hover{color:var(--ind)}.tt .v{font:700 1rem var(--k);color:var(--ind);white-space:nowrap}
+.days.wide{gap:2px}.days.wide i{max-width:none}.days.wide span{display:none}
 `;
 
 const SCRIPT = String.raw`
@@ -385,7 +392,10 @@ const DESK = String.raw`
   }
   async function pubLoad() {
     const j = await api("GET", "/api/publish");
-    $("#pubinfo").textContent = "المحفوظة الآن: " + j.approved + ". " + (j.last ? "آخر نشر: " + day(j.last.at) + " (" + j.last.count + " تغريدة)." : "لم يُنشر شيء بعد.");
+    document.querySelectorAll("[data-mode-site]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modeSite === j.mode)));
+    $("#modeinfo").textContent = j.mode === "hide" ? "يظهر في الموقع كل التغريدات المعروضة للمراجعة (" + j.offered + ") إلا المستبعدة (" + j.hidden + ")، أي " + j.shown + " تغريدة، ومنها ما لم يُراجَع بعد."
+      : "يظهر في الموقع المحفوظ فقط: " + j.approved + " تغريدة. ما لم يُراجَع لا يظهر.";
+    $("#pubinfo").textContent = (j.last ? "آخر تحديث: " + day(j.last.at) + "." : "لم يُحدَّث الموقع بعد.") + " يُطبَّق تغيير الطريقة عند الضغط على «تحديث الموقع».";
   }
   /* ---------- «التقدم» ---------- */
   const N = n => new Intl.NumberFormat("ar-EG").format(n), pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
@@ -430,7 +440,35 @@ const DESK = String.raw`
   }
   $("#padd").addEventListener("submit", e => { e.preventDefault(); add($("#ptg").value.trim(), $("#pname").value.trim()).then(ok => { if (ok) $("#padd").reset(); }); });
 
-  const tabs = { review: $("#v-review"), all: $("#v-all"), prog: $("#v-prog"), ppl: $("#v-ppl"), pub: $("#v-pub") };
+  /* ---------- «الإحصاءات»: the site's anonymous counts (worker/stats.js) ---------- */
+  const FROM = { direct: "مباشرة أو من تطبيق", google: "بحث Google", bing: "محركات بحث أخرى", wa: "واتساب", x: "إكس", tg: "تيليجرام", social: "شبكات أخرى", other: "مواقع أخرى", link: "رابط منسوخ", copy: "نص منسوخ", more: "مشاركة الهاتف", img: "صورة" };
+  const SHARE = { wa: "واتساب", x: "إكس", tg: "تيليجرام", link: "نسخ الرابط", img: "صورة للحالة", more: "مشاركة الهاتف" };
+  const hbars = (list, name) => { const max = Math.max(1, ...list.map(x => x[1]));
+    return list.length ? list.map(([k, n]) => { const b = el("span", { class: "b" }), i = el("i"); i.style.width = Math.max(2, Math.round(100 * n / max)) + "%"; b.append(i);
+      return el("div", { class: "hb" }, [el("span", { class: "l", title: name(k), text: name(k) }), b, el("span", { class: "v", text: N(n) })]); }) : [el("p", { class: "note", text: "لا شيء بعد." })]; };
+  const tlist = (list, text) => list.length ? list.map(([id, n]) => el("div", { class: "tt" }, [el("a", { href: "https://mohaymid.com/tweet/" + id + "/", target: "_blank", rel: "noopener", dir: "auto", text: text[id] || id }), el("span", { class: "v", text: N(n) })]))
+    : [el("p", { class: "note", text: "لا شيء بعد." })];
+  async function statsLoad() {
+    const j = await api("GET", "/api/stats?days=" + $("#sdays").value), tot = k => j.total[k] || 0;
+    const TOP = Object.fromEntries(j.topics.map(x => [x.key, x.t]));
+    const pageName = k => k === "tweets" ? "فائدة اليوم (الرئيسية)" : k === "tweet" ? "صفحات التغريدات المفردة" : k.startsWith("tw-") ? (TOP[k.slice(3)] || k.slice(3)) : k.startsWith("ty-") ? "سنة " + N(Number(k.slice(3))) + " هـ" : k;
+    $("#sv").textContent = N(tot("visit")); $("#sp").textContent = N(tot("page")); $("#so").textContent = N(tot("open")); $("#ss").textContent = N(tot("shared")); $("#sc").textContent = N(tot("copy"));
+    const nv = Object.fromEntries(j.visit); $("#snew").textContent = tot("visit") ? "منها " + N(nv.new || 0) + " من متصفح جديد و" + N(nv.back || 0) + " لزائر عائد." : "لا زيارات مسجّلة في هذه المدة بعد.";
+    const byDay = {}; for (const r of j.daily) if (r.kind === "visit") byDay[r.day] = r.n;
+    const list = [], start = new Date(j.since + "T12:00:00Z");
+    for (let i = 0; i < j.days; i++) { const d = new Date(start.getTime() + i * 86400e3).toISOString().slice(0, 10); list.push([d, byDay[d] || 0]); }
+    const max = Math.max(1, ...list.map(x => x[1])), box = $("#sdaily"); box.classList.toggle("wide", j.days > 31);
+    box.replaceChildren(...list.map(([d, n]) => { const bar = el("i", { title: d + ": " + n }); bar.style.height = Math.round(85 * n / max) + "%";
+      return el("div", {}, [n && j.days <= 31 ? el("b", { text: N(n) }) : null, bar, el("span", { text: new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-arab", { day: "numeric", timeZone: "UTC" }).format(new Date(d + "T12:00:00Z")) })]); }));
+    $("#sfrom").replaceChildren(...hbars(j.from, k => FROM[k] || k));
+    $("#sshare").replaceChildren(...hbars(j.share, k => SHARE[k] || k));
+    $("#spage").replaceChildren(...hbars(j.page, pageName));
+    $("#sopen").replaceChildren(...tlist(j.open, j.text)); $("#sshared").replaceChildren(...tlist(j.shared, j.text)); $("#scopy").replaceChildren(...tlist(j.copy, j.text));
+    $("#ssearch").replaceChildren(...hbars(j.search, k => k)); $("#ssearch0").replaceChildren(...hbars(j.search0, k => k));
+  }
+  $("#sdays").addEventListener("change", () => statsLoad().catch(() => toast("تعذّر التحميل")));
+
+  const tabs = { review: $("#v-review"), all: $("#v-all"), prog: $("#v-prog"), ppl: $("#v-ppl"), stats: $("#v-stats"), pub: $("#v-pub") };
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
     const t = b.dataset.tab;
     for (const k in tabs) tabs[k].classList.toggle("hidden", k !== t);
@@ -440,6 +478,7 @@ const DESK = String.raw`
     if (t === "pub") pubLoad().catch(() => {});
     if (t === "prog") progLoad().catch(() => toast("تعذّر التحميل"));
     if (t === "ppl") pplLoad().catch(() => toast("تعذّر التحميل"));
+    if (t === "stats") statsLoad().catch(() => toast("تعذّر التحميل"));
   }));
   document.querySelectorAll("[data-st]").forEach(b => b.addEventListener("click", () => { filter = b.dataset.st; shown = 40; draw(); }));
   let qt; $("#lq").addEventListener("input", e => { clearTimeout(qt); qt = setTimeout(() => { q = e.target.value.trim(); shown = 40; draw(); }, 300); });
@@ -447,10 +486,13 @@ const DESK = String.raw`
   $("#lsort").addEventListener("change", e => { sort = e.target.value; draw(); });
   $("#ltopic").addEventListener("change", e => { topicF = e.target.value; shown = 40; draw(); });
   $("#lmore").addEventListener("click", () => { shown += 40; draw(); });
+  document.querySelectorAll("[data-mode-site]").forEach(b => b.addEventListener("click", async () => {
+    try { await api("POST", "/api/mode", { mode: b.dataset.modeSite }); toast(b.dataset.modeSite === "hide" ? "الطريقة: كل التغريدات إلا المستبعدة" : "الطريقة: المحفوظ فقط"); pubLoad(); } catch (e) { toast("تعذّر الحفظ"); }
+  }));
   $("#pub").addEventListener("click", async () => {
     if (!confirm("تحديث الموقع بكل التغريدات المحفوظة (في كل السنوات)، بنصّها المعدّل وموضوعاتها؟")) return;
     const b = $("#pub"); b.disabled = true; $("#pubmsg").textContent = "جارٍ النشر…";
-    try { const j = await api("POST", "/api/publish", {}); $("#pubmsg").textContent = j.changed ? "تم: " + j.count + " تغريدة محفوظة أُرسلت إلى الموقع، وتظهر بعد بضع دقائق." : "لا جديد: الموقع فيه هذه الاختيارات نفسها."; pubLoad(); }
+    try { const j = await api("POST", "/api/publish", {}); $("#pubmsg").textContent = j.changed ? (j.mode === "hide" ? "تم: يظهر في الموقع كل التغريدات إلا " + j.hidden + " مستبعدة، بعد بضع دقائق." : "تم: " + j.count + " تغريدة محفوظة أُرسلت إلى الموقع، وتظهر بعد بضع دقائق.") : "لا جديد: الموقع فيه هذه الاختيارات نفسها."; pubLoad(); }
     catch (e) { $("#pubmsg").textContent = "تعذّر النشر (" + e.message + ")."; }
     b.disabled = false;
   });
@@ -468,7 +510,7 @@ const brand = `<div class="brand">${MARK}<div><b>مراجعة التغريدات
 
 export function reviewPage({ nonce, admin, signOut }) {
   return `${head(nonce, "مراجعة التغريدات", admin ? CSS + DESK_CSS : CSS)}<body data-admin="${admin ? 1 : 0}">
-<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="prog" aria-pressed="false">التقدم</button><button type="button" data-tab="ppl" aria-pressed="false">المراجعون</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
+<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="prog" aria-pressed="false">التقدم</button><button type="button" data-tab="ppl" aria-pressed="false">المراجعون</button><button type="button" data-tab="stats" aria-pressed="false">الإحصاءات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
 <main>
 <section id="v-review">
   <div class="panel"><div class="stats"><div><span class="num" id="ndone">…</span><span class="lbl">تمت مراجعتها</span></div><div><span class="num" id="nleft">…</span><span class="lbl">باقية</span></div>
@@ -497,8 +539,22 @@ ${admin ? `<section id="v-all" class="hidden">
   <div class="panel"><h2>طلبات</h2><p class="note">من كتب إلى البوت وليس مراجعًا (آخر ٢٠).</p><div id="pknock"></div></div>
   <div class="panel"><h2>المراجعة من المتصفح</h2><p class="note">من يدخل هذه الصفحة يُحدَّد في Cloudflare Access (أو بكلمتي المرور)، لا من هنا.</p></div>
 </section>
+<section id="v-stats" class="hidden">
+  <div class="panel"><div class="stats"><div><span class="num" id="sv">…</span><span class="lbl">زيارة</span></div><div><span class="num" id="sp">…</span><span class="lbl">صفحة تغريدات</span></div><div><span class="num" id="so">…</span><span class="lbl">تغريدة فُتحت</span></div><div><span class="num" id="ss">…</span><span class="lbl">مشاركة</span></div><div><span class="num" id="sc">…</span><span class="lbl">نسخ</span></div>
+    <div class="ctl"><select id="sdays" aria-label="المدة"><option value="7">آخر ٧ أيام</option><option value="30" selected>آخر ٣٠ يومًا</option><option value="90">آخر ٩٠ يومًا</option><option value="365">آخر سنة</option></select></div></div>
+    <p class="note" id="snew"></p></div>
+  <h2 class="h2">الزيارات كل يوم</h2><div class="panel"><div class="days" id="sdaily"></div></div>
+  <div class="sgrid"><div class="panel"><h2>من أين جاؤوا</h2><div id="sfrom"></div></div><div class="panel"><h2>كيف شاركوا</h2><div id="sshare"></div></div><div class="panel"><h2>الصفحات</h2><div id="spage"></div></div></div>
+  <h2 class="h2">أكثر التغريدات فتحًا</h2><div class="panel" id="sopen"></div>
+  <h2 class="h2">أكثر التغريدات مشاركة</h2><div class="panel" id="sshared"></div>
+  <h2 class="h2">أكثر التغريدات نسخًا</h2><div class="panel" id="scopy"></div>
+  <div class="sgrid"><div class="panel"><h2>عمّا بحثوا</h2><div id="ssearch"></div></div><div class="panel"><h2>بحث لم يجد شيئًا</h2><div id="ssearch0"></div></div></div>
+  <p class="note">عدّادات بلا أسماء ولا عناوين ولا ملفات تعريف: عدد لكل يوم فقط. الزيارات والدول والأجهزة كاملةً في Cloudflare Web Analytics.</p>
+</section>
 <section id="v-pub" class="hidden">
-  <div class="panel"><h2>تحديث الموقع</h2><p>يكتب اختياراتكم في المستودع بتعديل واحد (tweets/approved.json وtweets/edits.json وtweets/topic_edits.json)، فيُبنى الموقع من جديد بالتغريدات المحفوظة وحدها، بنصّها المعدّل وموضوعاتها. تظهر بعد بضع دقائق.</p>
+  <div class="panel"><h2>ما يظهر في الموقع</h2><div class="seg" role="group" aria-label="ما يظهر في الموقع"><button type="button" data-mode-site="approve" aria-pressed="true">المحفوظ فقط</button><button type="button" data-mode-site="hide" aria-pressed="false">الكل إلا المستبعد</button></div>
+  <p class="note" id="modeinfo"></p></div>
+  <div class="panel"><h2>تحديث الموقع</h2><p>يكتب اختياراتكم والطريقة المختارة في المستودع بتعديل واحد (مجلد tweets/)، فيُبنى الموقع من جديد بنصّها المعدّل وموضوعاتها. تظهر بعد بضع دقائق.</p>
   <p id="pubinfo" class="note"></p><button type="button" class="go" id="pub">تحديث الموقع</button><p id="pubmsg" aria-live="polite"></p></div>
   <div class="panel"><h2>بوت تيليجرام</h2><p>بعد نشر هذا العامل أول مرة، اضغطوا هنا ليرسل تيليجرام ضغطات الشيخ إلى هذا العنوان.</p><button type="button" class="sm" id="hook">ربط البوت</button><p id="hookmsg" aria-live="polite"></p></div>
 </section>` : ""}

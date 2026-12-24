@@ -2,9 +2,10 @@
 /* Pre-renders the site: site/ (+ data) -> dist/ with one real HTML file per page, sitemap.xml, robots.txt, _redirects, 404.html.
    No dependencies. Run:  node scripts/build.mjs   (wrangler.jsonc runs it automatically on every deploy). */
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears } from "../site/js/core.js";
+import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears, todayRiyadh, norm } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,18 +37,30 @@ setAnnouncements(readJSON("data/announcements.json", true));   // posters whose 
 {
   const TD = process.env.TWEETS_DIR ? path.resolve(process.env.TWEETS_DIR) : path.join(ROOT, "tweets");
   const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(TD, f), "utf8")); } catch { return d; } };
-  const approved = new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
+  /* Two ways, set by the owner in the review page («النشر», written to tweets/settings.json): "approve" (default) publishes only the
+     tweets he kept (approved.json); "hide" publishes every tweet offered for review (featured and archive in scores.json) except
+     those he left out (hidden.json). Wording and topic changes apply either way. */
+  const mode = rd("settings.json", {}).mode === "hide" ? "hide" : "approve", hidden = new Set(rd("hidden.json", []));
+  const scored = rd("scores.json", {}), offered = id => scored[id] && (scored[id][0] === "featured" || scored[id][0] === "archive");
+  const approved = mode === "hide" ? new Set(Object.keys(scored).filter(id => offered(id) && !hidden.has(id))) : new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
   const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : "";
   const rows = [];
+  /* «فائدة اليوم» is drawn from tweets that teach: chosen, long enough, citing the Quran, a hadith or a scholar, and not about
+     refutations, rulers, lessons or the Africa trips (as sheikhmaher's tools/tweets_publish.py) */
+  const CITES = /قال تعالي|قوله تعالي|قال رسول الله|قال النبي|رواه|اخرجه|متفق عليه|قال ابن|قال شيخ الاسلام|قال الامام|ابن القيم|ابن تيميه|ابن باز|ابن عثيمين|الالباني|﴿/;
+  const NOT_DAILY = new Set(["manhaj", "rulers", "lessons", "dawah"]);
   if (approved.size) for (const f of fs.readdirSync(path.join(TD, "collected")).filter(f => /^\d{4}\.json$/.test(f))) for (const t of rd("collected/" + f, [])) {
     if (!approved.has(t.id)) continue;
-    rows.push({ id: t.id, at: t.date, text: typeof edits[t.id] === "string" ? edits[t.id] : t.text, topics: tedits[t.id] || tp.tags[t.id] || [], feat: (sc[t.id] || [])[0] === "featured", quote: t.quote,
+    const text = typeof edits[t.id] === "string" ? edits[t.id] : t.text, topics = tedits[t.id] || tp.tags[t.id] || [], feat = (sc[t.id] || [])[0] === "featured";
+    rows.push({ id: t.id, at: t.date, text, topics, feat, quote: t.quote,
+      daily: feat && text.length > 80 && CITES.test(norm(text)) && topics.length > 0 && !topics.some(k => NOT_DAILY.has(k)),
       media: (t.media || []).map(m => m.type === "video" ? (ours(m.url) && ours(m.video) ? { type: "video", poster: ours(m.url), src: ours(m.video), dur: m.dur } : { type: "video", x: true })
         : ours(m.url) ? { type: "photo", src: ours(m.url) } : { type: "photo", x: true }) });
   }
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { return new URL(m.url).origin; } catch { return ""; } }).filter(o => o.startsWith("https://")))];
   setTweets({ tweets: rows, topics: tp.topics }, new RegExp("^(" + (hosts.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)") + ")/"));
-  if (approved.size) console.log(`${state.tweets.length} approved tweets published (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
+  state.twHosts = hosts;
+  if (approved.size) console.log(`${state.tweets.length} ${mode === "hide" ? "tweets published (all but the hidden)" : "approved tweets published"} (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -59,9 +72,23 @@ const fill = (tpl, map) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => map[k]);   //
    Worker (not this repo), drawn into the home page's #dj-live slot. Only the home page loads it. */
 const LIVE_TAG = '<script src="/rebroadcast/mini.js" defer></script>';
 const render = p => fill(shell, { HEAD: headHtml(p), TOP: chromeTop(p.nav), MAIN: p.html, FOOT: footer(), BOTTOM: chromeBottom(p.nav), ROUTE: p.path,
-  TAIL: p.path === "/" ? LIVE_TAG : "" });
+  TAIL: (p.path === "/" ? LIVE_TAG : "") + BEACON });
+/* Cloudflare Web Analytics (visits, countries, devices): CF_BEACON_TOKEN=<token from Cloudflare → Analytics → Web Analytics> */
+const BEACON = /^[0-9a-f]{32}$/.test(process.env.CF_BEACON_TOKEN || "") ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${process.env.CF_BEACON_TOKEN}"}'></script>` : "";
 const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));
+/* the tweets the browser loads for search, filters and «عرض المزيد» (js/tweets.js): the published cards, under a content-hashed name */
+if (state.tweets.length) {
+  const tw = JSON.stringify({ hosts: state.twHosts, topics: state.tweetTopics, tweets: state.tweets.map(({ id, at, text, topics, feat, daily, quote, media }) => ({ id, at, text, topics, ...(feat ? { feat } : {}), ...(daily ? { daily } : {}), ...(quote ? { quote } : {}), ...(media.length ? { media } : {}) })) });
+  state.twSrc = `/data/tw.${crypto.createHash("sha256").update(tw).digest("hex").slice(0, 10)}.json`;
+  write(state.twSrc.slice(1), tw);
+  state.buildDay = todayRiyadh();
+  /* link-preview pictures of the tweets pages (tools/make_tweet_cards.py): og/tweets.png, og/tweets-<topic>.png */
+  state.twOg = {};
+  for (const k of ["home", ...state.tweetTopics.map(x => x.key)]) { const f = `og/tweets${k === "home" ? "" : "-" + k}.png`; if (fs.existsSync(path.join(SRC, f))) state.twOg[k] = "/" + f; }
+}
+/* anonymous counts (worker/stats.js, the review page's «الإحصاءات»): the pages send them to /e on this site. STATS=0 turns it off. */
+state.statsUrl = process.env.STATS === "0" ? "" : "/e";
 if (state.articles.length) write("data/articles.json", JSON.stringify({ articles: state.articles }));   // the browser loads it only when the footer links /articles/   // the one library file browsers load: all sources merged, mirrored links applied
 { /* CSP: allow audio only from the hosts our own copies live on (MEDIA_BASE of tools/fetch_audio.py) */
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { const u = new URL(m.url); return u.protocol === "https:" ? u.origin : ""; } catch { return ""; } }).filter(Boolean))].sort();

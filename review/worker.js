@@ -9,9 +9,10 @@
      GET  /api/state     years, counts, topics          GET  /api/next     the next pending tweets (simple view)
      PUT  /api/reviews/:id   keep / leave out / back to pending (the owner also: wording, topics)
      GET  /api/tweets?year=, /api/reviews?year=   (owner) a whole year, for the full list
-     GET|POST /api/publish   (owner) commit the choices        POST /api/bot  (owner) register the bot's webhook
+     GET|POST /api/publish   (owner) commit the choices    POST /api/mode  (owner) the site shows: "approve" the kept tweets only | "hide" all but the left out        POST /api/bot  (owner) register the bot's webhook
      GET  /api/progress  (owner) kept / left out / left, per year and per reviewer, the last 14 days, the latest choices
      GET|POST /api/people, DELETE /api/people/:tg   (owner) the bot's reviewers (plus the REVIEWERS secret) and who asked
+     GET  /api/stats?days=7|30|90|365   (owner) the site's anonymous counts («الإحصاءات»; worker/stats.js on the site collects them)
      GET  /fonts/naskh.woff2, /fonts/kufi.woff2   the page's two fonts (the site's own, site/fonts/ on main), cached a year
 
    Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
@@ -40,12 +41,17 @@ async function tooMany(db, ip, add) {
 }
 
 /* ---------- GitHub: «نشر» writes the choices to main in one commit (the site rebuilds from main) ---------- */
-export function choiceFiles(rows) {
-  const ok = rows.filter(r => r.status === "approved").sort((a, b) => a.id.localeCompare(b.id));
+/* the files «تحديث الموقع» writes. mode "approve": the site shows the kept tweets only; "hide": every tweet offered for review
+   except the ones left out (scripts/build.mjs reads tweets/settings.json). Wording and topic changes go with every tweet not left out. */
+export const MODES = ["approve", "hide"];
+export function choiceFiles(rows, mode = "approve") {
+  const ok = rows.filter(r => r.status === "approved").sort((a, b) => a.id.localeCompare(b.id)), out = rows.filter(r => r.status === "skipped").sort((a, b) => a.id.localeCompare(b.id));
   const edits = {}, tedits = {};
-  for (const r of ok) { if (r.text) edits[r.id] = r.text; if (r.topics) tedits[r.id] = JSON.parse(r.topics); }
-  return { count: ok.length, edited: Object.keys(edits).length, files: {
+  for (const r of rows.filter(r => r.status !== "skipped").sort((a, b) => a.id.localeCompare(b.id))) { if (r.text) edits[r.id] = r.text; if (r.topics) tedits[r.id] = JSON.parse(r.topics); }
+  return { count: ok.length, hidden: out.length, edited: Object.keys(edits).length, files: {
+    "tweets/settings.json": JSON.stringify({ mode: MODES.includes(mode) ? mode : "approve" }, null, 1) + "\n",
     "tweets/approved.json": JSON.stringify(ok.map(r => r.id), null, 1) + "\n",
+    "tweets/hidden.json": JSON.stringify(out.map(r => r.id), null, 1) + "\n",
     "tweets/edits.json": JSON.stringify(edits, null, 1) + "\n",
     "tweets/topic_edits.json": JSON.stringify(tedits, null, 1) + "\n" } };
 }
@@ -70,6 +76,28 @@ async function font(name, env, fetcher) {
   const r = await fetcher(base + file, { cf: { cacheTtl: 2592000, cacheEverything: true } }).catch(() => null);
   if (!r || !r.ok) return new Response("font unavailable", { status: 502, headers: { ...SEC, "cache-control": "no-store" } });
   return new Response(r.body, { headers: { ...SEC, "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } });
+}
+
+/* «الإحصاءات» (owner): the site's anonymous counts (worker/stats.js writes them to this database) for the last N days: totals,
+   visits and shares per day, the top keys of each kind, and the words of the tweets in the top lists (read from tweets/ on main) */
+const STATS_SCHEMA = "CREATE TABLE IF NOT EXISTS stats (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, key))";
+export async function stats(DB, data, d) {
+  const days = [7, 30, 90, 365].includes(Number(d)) ? Number(d) : 30;
+  const since = new Date(Date.now() + 3 * 3600e3 - (days - 1) * 86400e3).toISOString().slice(0, 10);
+  await DB.prepare(STATS_SCHEMA).run();
+  const [{ results: rows = [] }, { results: daily = [] }] = await Promise.all([
+    DB.prepare("SELECT kind, key, SUM(n) AS n FROM stats WHERE day >= ? GROUP BY kind, key ORDER BY n DESC").bind(since).all(),
+    DB.prepare("SELECT day, kind, SUM(n) AS n FROM stats WHERE day >= ? AND kind IN ('visit', 'page', 'open', 'shared', 'copy') GROUP BY day, kind ORDER BY day").bind(since).all(),
+  ]);
+  const by = {}; for (const r of rows) (by[r.kind] ||= []).push([r.key, r.n]);
+  const top = (k, n = 15) => (by[k] || []).slice(0, n);
+  const ids = new Set([...top("open"), ...top("shared"), ...top("copy")].map(([id]) => id)), text = {};
+  const years = new Set([...ids].map(id => new Date(Number(BigInt(id) >> 22n) + 1288834974657).getUTCFullYear()));   // a tweet id carries its time
+  for (const y of years) for (const t of await data.year(y).catch(() => [])) if (ids.has(t.id)) text[t.id] = String(t.text || "").slice(0, 220);
+  const topics = (await data.topics().catch(() => ({ topics: [] }))).topics || [];
+  return { days, since, daily, total: Object.fromEntries(Object.entries(by).map(([k, l]) => [k, l.reduce((a, [, n]) => a + n, 0)])),
+    visit: by.visit || [], from: by.from || [], page: top("page", 40), open: top("open"), shared: top("shared"), copy: top("copy"), share: by.share || [],
+    search: top("search", 30), search0: top("search0", 30), text, topics: topics.map(x => ({ key: x.key, t: x.t })) };
 }
 
 export async function handle(req, env, { fetcher = fetch } = {}) {
@@ -127,13 +155,24 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
     if (!me.admin) return json({ error: "owner only" }, 403);
     if (path === "/api/tweets" && req.method === "GET") return y ? json(await data.year(y)) : json({ error: "year" }, 400);
     if (path === "/api/reviews" && req.method === "GET") return y ? json(await db.reviews(y)) : json({ error: "year" }, 400);
-    if (path === "/api/publish" && req.method === "GET") { const last = await db.getMeta("published"); return json({ approved: choiceFiles(await db.all()).count, last: last ? JSON.parse(last) : null }); }
+    const siteMode = async () => { const m = await db.getMeta("mode"); return MODES.includes(m) ? m : "approve"; };
+    if (path === "/api/publish" && req.method === "GET") {
+      const [last, mode, rows, ys] = await Promise.all([db.getMeta("published"), siteMode(), db.all(), data.years()]), c = choiceFiles(rows);
+      const offered = ys.reduce((a, y) => a + y.count, 0);
+      return json({ mode, approved: c.count, hidden: c.hidden, offered, shown: mode === "hide" ? offered - c.hidden : c.count, last: last ? JSON.parse(last) : null });
+    }
+    if (path === "/api/mode" && req.method === "POST") {   // which tweets the site shows; takes effect at the next «تحديث الموقع»
+      const b = await req.json().catch(() => ({}));
+      if (!MODES.includes(b.mode)) return json({ error: "bad request" }, 400);
+      await db.setMeta("mode", b.mode);
+      return json({ ok: true, mode: b.mode });
+    }
     if (path === "/api/publish" && req.method === "POST") {
       if (!env.GH_TOKEN) return json({ error: "GH_TOKEN is not set" }, 503);
-      const c = choiceFiles(await db.all());
-      const r = await commitChoices(env, c.files, `Tweets: ${c.count} approved, ${c.edited} reworded (from the review page)`, fetcher);
-      if (r.changed) await db.setMeta("published", JSON.stringify({ at: new Date().toISOString(), count: c.count, by: me.who }));
-      return json({ ok: true, changed: r.changed, count: c.count });
+      const mode = await siteMode(), c = choiceFiles(await db.all(), mode);
+      const r = await commitChoices(env, c.files, mode === "hide" ? `Tweets: all shown but ${c.hidden} hidden, ${c.edited} reworded (from the review page)` : `Tweets: ${c.count} approved, ${c.edited} reworded (from the review page)`, fetcher);
+      if (r.changed) await db.setMeta("published", JSON.stringify({ at: new Date().toISOString(), count: c.count, hidden: c.hidden, mode, by: me.who }));
+      return json({ ok: true, changed: r.changed, count: c.count, hidden: c.hidden, mode });
     }
     if (path === "/api/progress" && req.method === "GET") {
       const since = new Date(Date.now() - 13 * 86400e3).toISOString().slice(0, 10);
@@ -144,6 +183,7 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
         reviewers: pr.reviewers.map(r => ({ ...r, name: names[r.by] || "" })), days: pr.days,
         recent: pr.recent.map(r => ({ ...r, name: names[r.by] || "", text: (texts[r.id] || "").slice(0, 160) })) });
     }
+    if (path === "/api/stats" && req.method === "GET") return json(await stats(env.DB, data, p.get("days")));
     if (path === "/api/people" && req.method === "GET") {
       const fixed = String(env.REVIEWERS || "").split(/[,\s]+/).filter(x => /^\d{3,15}$/.test(x));
       return json({ people: await db.people(), fixed, knocks: await db.knocks() });
