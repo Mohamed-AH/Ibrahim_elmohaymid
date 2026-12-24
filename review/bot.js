@@ -9,6 +9,8 @@
    Messages are sent as plain text (no parse_mode), so nothing in a post can format or link anything in the chat. */
 import { store, nextPending } from "./db.js";
 import { repo, smallPic, hijriSpan } from "./data.js";
+import { parseRef, findTweets, hideNow } from "./find.js";
+import { commitChoices } from "./github.js";
 
 const AR = n => new Intl.NumberFormat("ar-EG", { useGrouping: true }).format(n);
 const ARY = n => new Intl.NumberFormat("ar-EG", { useGrouping: false }).format(n);
@@ -39,10 +41,12 @@ export const WELCOME = "السلام عليكم ورحمة الله وبركات
   + "• اضغطوا «✅ احتفظ» إذا أردتم أن تظهر التغريدة في موقعكم الرسمي.\n"
   + "• واضغطوا «✖️ استبعد» إذا لم تريدوها في الموقع. لا يُحذف شيء من حسابكم في إكس.\n"
   + "• «⏭ لاحقًا» يؤجّلها، و«↩️ تراجع» يعيد آخر اختيار.\n\n"
-  + "توقفوا متى شئتم، وأبدأ معكم من حيث توقفتم. للعودة اكتبوا: التالي";
+  + "توقفوا متى شئتم، وأبدأ معكم من حيث توقفتم. للعودة اكتبوا: التالي\n\n"
+  + "لإخفاء تغريدة بعينها من الموقع: أرسلوا رابطها (من إكس أو من الموقع)، أو اكتبوا: ابحث ثم كلمات منها.";
 const HELP = "• «✅ احتفظ»: تظهر في الموقع بعد النشر.\n• «✖️ استبعد»: لا تظهر في الموقع (ولا تُحذف من إكس).\n"
   + "• «⏭ لاحقًا»: تعود إليها في آخر المراجعة.\n• «↩️ تراجع»: يلغي آخر اختيار ويعرض التغريدة مرة أخرى.\n"
-  + "• «📅 السنوات»: مراجعة سنة واحدة.\n• «📊 التقدم»: كم بقي.\n\nللمتابعة اكتبوا: التالي";
+  + "• «📅 السنوات»: مراجعة سنة واحدة.\n• «📊 التقدم»: كم بقي.\n"
+  + "• لإخفاء تغريدة من الموقع: أرسلوا رابطها، أو اكتبوا «ابحث» ثم كلمات منها، ثم اضغطوا «🚫 أخفِها من الموقع الآن».\n\nللمتابعة اكتبوا: التالي";
 
 export function cardText(p, left, topicName = k => k) {
   const v = p.media.find(m => m.type === "video"), pics = p.media.filter(m => m.type === "photo").length;
@@ -61,6 +65,10 @@ export function cardKeyboard(p) {
     [{ text: "📅 السنوات", callback_data: "y" }, { text: "📊 التقدم", callback_data: "p" }],
   ]);
 }
+const STATUS = { approved: "✅ محفوظة", skipped: "✖️ مستبعدة", pending: "لم تُراجع بعد" };
+const foundKeyboard = p => kb(p.status === "skipped" ? [[{ text: "✅ أعِدها إلى المحفوظة", callback_data: "k:" + ref(p) }]]
+  : [[{ text: "🚫 أخفِها من الموقع الآن", callback_data: "x:" + ref(p) }], ...(p.status === "approved" ? [] : [[{ text: "✅ احتفظ", callback_data: "k:" + ref(p) }]])]);
+const foundText = p => `${(p.text || "(بدون نص)").slice(0, 700)}\n\n📅 ${hijriDay(p.date)}\nالحالة: ${STATUS[p.status] || p.status}`;
 const doneKeyboard = (p, status) => kb([[{ text: status === "approved" ? "✅ احتفظتم بها (اضغط للتراجع)" : status === "skipped" ? "✖️ استبعدتموها (اضغط للتراجع)" : "⏭ أُجّلت (اضغط لعرضها)", callback_data: (status === "pending" ? "o:" : "r:") + ref(p) }]]);
 
 export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
@@ -119,6 +127,12 @@ export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
       }
       const p = /^\d{5,25}$/.test(id || "") ? await find(y, id) : null;
       if (!p) return answer("لم أجد هذه التغريدة.", true);
+      if (op === "x") {   // off the site at once (review/find.js): only this change is committed
+        await answer("جارٍ الإخفاء…");
+        const r = await hideNow(env, db, p, who, commitChoices, fetcher);
+        await tg("editMessageReplyMarkup", { chat_id: chat, message_id: q.message.message_id, reply_markup: kb([[{ text: "✖️ أُخفيت (اضغط لإعادتها)", callback_data: "k:" + ref(p) }]]) }).catch(() => {});
+        return say(chat, r.committed ? "🚫 أُخفيت التغريدة، وتختفي من الموقع خلال دقائق. لم يُحذف شيء من إكس." : "✖️ استُبعدت، وتختفي من الموقع عند تحديثه القادم.");
+      }
       if (op === "k" || op === "h") {
         const me = await db.me(who), status = op === "k" ? "approved" : "skipped", r = await db.decide(p.id, p.year, status, who);
         await answer(op === "k" ? "✅ احتفظتم بها" : "✖️ استبعدتموها");
@@ -164,6 +178,14 @@ export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
     if (/^\/help/.test(text) || /^(مساعدة|طريقة)/.test(text)) return say(chat, HELP);
     if (/^\/years/.test(text) || /^السنوات/.test(text)) return years(chat);
     if (/^\/progress/.test(text) || /^التقدم/.test(text)) return progress(chat);
+    const words = text.match(/^(?:ابحث|بحث|\/find)\s+(.+)/s);
+    if (parseRef(text) || words) {   // a link or id, or «ابحث …»: the tweet(s) with «🚫 أخفِها من الموقع الآن»
+      const r = await findTweets(data, db, words ? words[1] : text, 5);
+      if (!r.list.length) return say(chat, r.byLink ? "لم أجد هذه التغريدة بين التغريدات المعروضة للمراجعة (الردود القصيرة والإعلانات لا تُنشر في الموقع أصلًا)." : "لم أجد تغريدة فيها هذه الكلمات. جرّبوا كلمة أقصر.");
+      if (!r.byLink) await say(chat, r.total > r.list.length ? `وجدت ${AR(r.total)}، وهذه أحدث ${AR(r.list.length)}:` : `وجدت ${AR(r.list.length)}:`);
+      for (const p of r.list) await say(chat, foundText(p), { reply_markup: foundKeyboard(p) });
+      return;
+    }
     return showNext(chat, who);   // anything else («التالي», a greeting …): the next post
   } catch (e) { console.log("review bot: " + e.message); return say(chat, "تعذّر ذلك الآن، حاولوا مرة أخرى بعد قليل."); }
 }
@@ -181,6 +203,6 @@ export async function webhook(req, env, deps) {
 export async function register(env, origin, fetcher = fetch) {
   const tg = telegram(env, fetcher);
   await tg("setWebhook", { url: origin + "/tg", secret_token: await webhookSecret(env.REVIEW_BOT_TOKEN), allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
-  await tg("setMyCommands", { commands: [{ command: "start", description: "البدء" }, { command: "years", description: "اختيار السنة" }, { command: "progress", description: "كم بقي" }, { command: "help", description: "طريقة الاستخدام" }] });
+  await tg("setMyCommands", { commands: [{ command: "start", description: "البدء" }, { command: "years", description: "اختيار السنة" }, { command: "progress", description: "كم بقي" }, { command: "find", description: "البحث عن تغريدة لإخفائها" }, { command: "help", description: "طريقة الاستخدام" }] });
   return true;
 }

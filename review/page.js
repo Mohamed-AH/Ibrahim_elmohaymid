@@ -52,6 +52,7 @@ select,input[type=search],input[type=password]{font-size:1.05rem;padding:.25rem 
 .foot{margin-top:.7rem;font-size:.9rem}.foot a,.note{color:var(--mute)}.note{font-size:1rem}
 .acts{position:fixed;inset:auto 0 0 0;background:#fffffff5;border-top:1px solid var(--line);box-shadow:0 -10px 30px -20px #16224a59;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom))}
 body.mode-list .acts{display:none}.acts .in{max-width:46rem;margin:0 auto}
+.find{margin-bottom:1rem}.find summary{cursor:pointer;font:700 1.15rem var(--k);color:var(--ind);min-height:44px;display:flex;align-items:center}
 .row{display:flex;gap:.6rem}.row+.row{margin-top:.55rem}.card .row{margin-top:1rem}
 .big{flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;font:700 1.55rem var(--k);min-height:4.4rem;border:0;border-radius:1.1rem;color:#fff}
 .big svg{width:1.5rem;height:1.5rem;flex:none}.card .big{font-size:1.25rem;min-height:3.7rem}
@@ -313,8 +314,64 @@ const SCRIPT = String.raw`
   syncLine(); flush();
   loadState().catch(function () {});
   setMode(mode);
+
+  /* «🔎 إخفاء تغريدة»: FIND, loaded when opened */
+  var NONCE = document.currentScript && document.currentScript.nonce, fd = $("#find");
+  if (fd) fd.addEventListener("toggle", function () { if (!fd.open || window.RV.find) return; window.RV.find = 1; window.RV.nonce = NONCE; var sc = document.createElement("script"); sc.src = "/find.js"; if (NONCE) sc.nonce = NONCE; document.body.appendChild(sc); });
 })();
 `;
+
+/* «🔎 إخفاء تغريدة» on the review page: paste a link (X or the site) or type words, then take it off the site at once
+   (review/find.js). Served at /find.js and loaded only when the box is opened, so the Sheikh's page stays small. */
+const FIND = String.raw`
+(function () {
+  "use strict";
+  var api = window.RV.api, day = window.RV.day, el = window.RV.el, $ = function (s) { return document.querySelector(s); };
+  var css = document.createElement("style"); css.nonce = window.RV.nonce || "";
+  css.textContent = ".frow{display:flex;gap:.5rem;margin-top:.6rem}.frow input{flex:1;min-width:0;font-size:1.1rem}.find .card .text{font-size:1.25rem}.find .card .big{font-size:1.15rem;min-height:3.4rem}";
+  document.head.appendChild(css);
+  $("#fbox").innerHTML = '<form id="fform" class="frow" role="search"><input type="search" id="fq" placeholder="الصقوا رابط التغريدة أو اكتبوا كلمات منها" aria-label="رابط التغريدة أو كلمات منها" autocomplete="off"><button class="go" type="submit">ابحث</button></form>'
+    + '<p class="note">يقبل رابطها في إكس أو في الموقع. «أخفِها من الموقع الآن» يزيلها من الموقع خلال دقائق، ولا يمسّ حسابكم في إكس.</p><div id="fres"></div>';
+  var SAY = { approved: "محفوظة", skipped: "مستبعدة", pending: "لم تُراجع" };
+  function findCard(t) {
+    var msg = el("p", { class: "note", "aria-live": "polite" });
+    var btns = el("div", { class: "row" });
+    function draw() {
+      btns.replaceChildren();
+      if (t.status !== "skipped") btns.appendChild(el("button", { type: "button", class: "big hide", text: "أخفِها من الموقع الآن", onclick: function (e) {
+        var b = e.currentTarget; if (!confirm("إخفاء هذه التغريدة من الموقع الآن؟ تبقى في إكس كما هي.")) return;
+        b.disabled = true; msg.textContent = "جارٍ الإخفاء…";
+        api("POST", "/api/hide-now", { id: t.id, year: t.year }).then(function (j) {
+          t.status = "skipped"; chip.textContent = SAY.skipped; draw();
+          msg.textContent = j.committed ? "أُخفيت. تختفي من الموقع خلال دقائق." : "استُبعدت. تختفي من الموقع عند «تحديث الموقع» القادم.";
+        }).catch(function (e) { b.disabled = false; msg.textContent = e.auth ? "انتهى الدخول، أعيدوا تحميل الصفحة." : "تعذّر الإخفاء، حاولوا مرة أخرى."; });
+      } }));
+      else btns.appendChild(el("button", { type: "button", class: "sm", text: "أعِدها (تظهر بعد «تحديث الموقع»)", onclick: function (e) {
+        var b = e.currentTarget; b.disabled = true;
+        api("PUT", "/api/reviews/" + t.id, { status: "approved", year: t.year }).then(function () { t.status = "approved"; chip.textContent = SAY.approved; draw(); msg.textContent = "أُعيدت إلى المحفوظة."; })
+          .catch(function () { b.disabled = false; msg.textContent = "تعذّر ذلك، حاولوا مرة أخرى."; });
+      } }));
+    }
+    var chip = el("span", { class: "chip", text: SAY[t.status] || t.status });
+    draw();
+    return el("div", { class: "card" }, [el("div", { class: "meta" }, [chip, t.feat ? el("span", { class: "chip feat", text: "مختارة" }) : null, el("span", { class: "chip", text: day(t.date) })]),
+      el("div", { class: "text", dir: "auto", text: t.text || "(بدون نص)" }), el("p", { class: "foot" }, [el("a", { href: "https://x.com/i/status/" + t.id, target: "_blank", rel: "noopener", text: "التغريدة على إكس" })]), btns, msg]);
+  }
+  var ff = $("#fform");
+  if (ff) ff.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = $("#fq").value.trim(), out = $("#fres"); if (!q) return;
+    out.replaceChildren(el("p", { class: "note", text: "جارٍ البحث…" }));
+    api("GET", "/api/find?q=" + encodeURIComponent(q)).then(function (j) {
+      var head = j.list.length ? (j.byLink ? "" : "وُجدت " + (j.total || j.list.length) + (j.total > j.list.length ? "، وهذه أحدث " + j.list.length : "") + ".")
+        : (j.byLink ? "لم أجد هذه التغريدة بين التغريدات المعروضة للمراجعة. الردود القصيرة والإعلانات لا تُنشر في الموقع أصلًا." : "لم أجد تغريدة فيها هذه الكلمات. جرّبوا كلمة أقصر.");
+      out.replaceChildren.apply(out, [head ? el("p", { class: "note", text: head }) : null].filter(Boolean).concat(j.list.map(findCard)));
+    }).catch(function (e) { out.replaceChildren(el("p", { class: "note", text: e.auth ? "انتهى الدخول، أعيدوا تحميل الصفحة." : "تعذّر البحث، حاولوا مرة أخرى." })); });
+  });
+  var q0 = $("#fq"); if (q0) q0.focus();
+})();
+`;
+export const FIND_SOURCE = FIND;
 
 /* The owner's desk (only on the owner's page; a modern browser is fine here): the sheikhmaher review desk, a year at a time. */
 const DESK = String.raw`
@@ -532,6 +589,7 @@ export function reviewPage({ nonce, admin, signOut }) {
 <header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="prog" aria-pressed="false">التقدم</button><button type="button" data-tab="ppl" aria-pressed="false">المراجعون</button><button type="button" data-tab="stats" aria-pressed="false">الإحصاءات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
 <main>
 <section id="v-review">
+  <details class="panel find" id="find"><summary>🔎 إخفاء تغريدة من الموقع</summary><div id="fbox"></div></details>
   <div class="panel"><div class="stats"><div><span class="num" id="ndone">…</span><span class="lbl">تمت مراجعتها</span></div><div><span class="num" id="nleft">…</span><span class="lbl">باقية</span></div>
     <div class="ctl"><select id="year" aria-label="السنة"><option value="0">كل السنوات</option></select>
     <div class="seg" role="group" aria-label="طريقة العرض"><button type="button" data-mode="one" aria-pressed="false">واحدة واحدة</button><button type="button" data-mode="list" aria-pressed="false">قائمة</button></div></div></div>
