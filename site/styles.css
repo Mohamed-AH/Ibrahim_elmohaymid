@@ -730,6 +730,18 @@ body{line-height:1.85}
 .tw-m.n2,.tw-m.n3,.tw-m.n4{grid-template-columns:1fr 1fr}
 .tw-m img,.tw-m video{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;border-radius:12px;background:var(--hover);border:1px solid var(--line)}
 .tw-m.n2 img,.tw-m.n3 img,.tw-m.n4 img{aspect-ratio:1;object-fit:cover}
+/* tweets' videos: on cards a still picture with a play button and the length, the player only once tapped (app.js) */
+.tw-v{position:relative;display:block;border-radius:12px;overflow:hidden;color:#fff}
+.tw-v img{border:0}
+.tw-m.n2 .tw-v img,.tw-m.n3 .tw-v img,.tw-m.n4 .tw-v img{aspect-ratio:1;object-fit:cover}
+.tw-play{position:absolute;inset:0;margin:auto;width:58px;height:58px;display:grid;place-items:center;border-radius:50%;background:rgba(22,34,74,.72);box-shadow:0 0 0 3px rgba(255,255,255,.85);transition:transform .2s}
+.tw-play svg{margin-inline-start:4px}
+.tw-v:hover .tw-play,.tw-v:focus-visible .tw-play{transform:scale(1.08)}
+.tw-d{position:absolute;bottom:8px;inset-inline-start:8px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.66);font-size:13px;direction:ltr}
+.tw-vf{margin:0}
+.tw-vf figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:14px;color:var(--mute)}
+.tw-vf figcaption a{color:var(--link)}
+.tw-m video.tw-vp{width:100%}
 .tw-q{font-size:14.5px}.tw-q a{display:inline-flex;align-items:center;gap:6px;color:var(--mute)}.tw-q a:hover{color:var(--link)}
 .tw-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .tw-f a,.tw-f span{display:inline-flex;align-items:center;gap:6px}.tw-f a:hover{color:var(--link)}

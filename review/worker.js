@@ -85,7 +85,7 @@ export async function stats(DB, data, d) {
   ]);
   const by = {}; for (const r of rows) (by[r.kind] ||= []).push([r.key, r.n]);
   const top = (k, n = 15) => (by[k] || []).slice(0, n);
-  const ids = new Set([...top("open"), ...top("shared"), ...top("copy")].map(([id]) => id)), text = {};
+  const ids = new Set([...top("open"), ...top("shared"), ...top("copy"), ...top("stw"), ...top("twplay")].map(([id]) => id)), text = {};
   const years = new Set([...ids].map(id => new Date(Number(BigInt(id) >> 22n) + 1288834974657).getUTCFullYear()));   // a tweet id carries its time
   for (const y of years) for (const t of await data.year(y).catch(() => [])) if (ids.has(t.id)) text[t.id] = String(t.text || "").slice(0, 220);
   const topics = (await data.topics().catch(() => ({ topics: [] }))).topics || [];
@@ -98,7 +98,7 @@ export async function stats(DB, data, d) {
   const names = { ...Object.fromEntries(SECTIONS.map(x => ["sec-" + x.id, x.title])), ...Object.fromEntries(Object.entries(ser).map(([k, t]) => ["ser-" + k, t])) };
   return { days, since, daily, total: Object.fromEntries(Object.entries(by).map(([k, l]) => [k, l.reduce((a, [, n]) => a + n, 0)])),
     visit: by.visit || [], from: by.from || [], page: top("page", 60), open: top("open"), shared: top("shared"), copy: top("copy"), share: by.share || [],
-    search: top("search", 30), search0: top("search0", 30), ssearch: top("ssearch", 30), ssearch0: top("ssearch0", 30),
+    search: top("search", 30), search0: top("search0", 30), ssearch: top("ssearch", 30), ssearch0: top("ssearch0", 30), stw: top("stw"), twplay: top("twplay"),
     play: top("play", 30), done: top("done", 30), dl: top("dl", 30), vplay: top("vplay", 30), series: Object.entries(bySeries).sort((a, b) => b[1] - a[1]).slice(0, 20),
     lessons, names, text, topics: topics.map(x => ({ key: x.key, t: x.t })) };
 }

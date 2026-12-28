@@ -5,7 +5,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears, todayRiyadh, norm, twSubjects } from "../site/js/core.js";
+import { init, setAnnouncements, setTweets, applyMedia, mergeLibraries, state, SITE, OFFICIAL_NAME, SHORT_NAME, byId, seriesById, SECTIONS, secById, isFlat, href, SCHEDULE, hasDocs, CONTACT, tweetYears, todayRiyadh, norm, twSubjects, X_PATH } from "../site/js/core.js";
 import { resolve, notFoundPage, chromeTop, chromeBottom, footer, headHtml, twHomeDay, seriesTweets } from "../site/js/views.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -32,7 +32,8 @@ setAnnouncements(readJSON("data/announcements.json", true));   // posters whose 
 /* The Sheikh's X tweets that he approved, as on the sheikhmaher site: tweets/collected/<year>.json (tools/tweets_merge.py) and
    tweets/topics.json are in the repo; the review Worker's «تحديث الموقع» (review/README.md) commits tweets/approved.json (the ids he
    kept), tweets/edits.json (reworded) and tweets/topic_edits.json. Only approved tweets are published. Pictures and videos show from
-   our R2 copies once tools/fetch_tweet_media.py has made them (media.json); until then the tweet links to them on X.
+   the archive of his X media once tools/web_tweet_media.py has written tweets/xmedia.json (served at /x/ by worker/xmedia.js);
+   until then the tweet links to them on X.
    TWEETS_DIR=<folder>: tests (a folder laid out like tweets/). */
 {
   const TD = process.env.TWEETS_DIR ? path.resolve(process.env.TWEETS_DIR) : path.join(ROOT, "tweets");
@@ -44,6 +45,16 @@ setAnnouncements(readJSON("data/announcements.json", true));   // posters whose 
   const scored = rd("scores.json", {}), offered = id => scored[id] && (scored[id][0] === "featured" || scored[id][0] === "archive");
   const approved = mode === "hide" ? new Set(Object.keys(scored).filter(id => offered(id) && !hidden.has(id))) : new Set(rd("approved.json", [])), edits = rd("edits.json", {}), tedits = rd("topic_edits.json", {}), tp = rd("topics.json", { topics: [], tags: {} }), sc = rd("scores.json", {});
   const ours = u => MEDIA && typeof u === "string" && Object.prototype.hasOwnProperty.call(MEDIA, u) && /^https:\/\//.test(MEDIA[u].url || "") ? MEDIA[u].url : "";
+  /* our copies from the archive of his X media (tools/web_tweet_media.py -> tweets/xmedia.json; the Worker serves them at /x/ from the
+     private bucket, worker/xmedia.js): 640 px and 1200 px pictures, the archived video and, when that one is heavy, a light copy */
+  const XM = rd("xmedia.json", {}).m || {}, xp = p => typeof p === "string" && X_PATH.test("/x/" + p) ? "/x/" + p : "";
+  const fromX = m => { const x = Object.prototype.hasOwnProperty.call(XM, m.url) ? XM[m.url] : null; if (!x || !xp(x.l)) return null;
+    const dims = { w: x.w, h: x.h }, sm = xp(x.s) || xp(x.l);
+    if (m.type !== "video") return { type: "photo", src: xp(x.l), sm, ...dims };
+    if (!xp(x.v)) return null;
+    const light = xp(x.lt);
+    return { type: "video", poster: xp(x.l), sm, src: light || xp(x.v), ...(light ? { hi: xp(x.v), hb: x.vb, mb: x.lb } : { mb: x.vb }), dur: m.dur || x.d, ...dims };
+  };
   const rows = [], subjects = (rd("subjects.json", {}).subjects || []).filter(x => x && Array.isArray(x.w) && x.w.length);   // subject pages (core.js twSubjects)
   /* «فائدة اليوم» is drawn from tweets that teach: chosen, long enough, citing the Quran, a hadith or a scholar, and not about
      refutations, rulers, lessons or the Africa trips (as sheikhmaher's tools/tweets_publish.py) */
@@ -54,13 +65,15 @@ setAnnouncements(readJSON("data/announcements.json", true));   // posters whose 
     const text = typeof edits[t.id] === "string" ? edits[t.id] : t.text, topics = tedits[t.id] || tp.tags[t.id] || [], feat = (sc[t.id] || [])[0] === "featured";
     rows.push({ id: t.id, at: t.date, text, topics, feat, quote: t.quote, subj: twSubjects(text, subjects),
       daily: feat && text.length > 80 && CITES.test(norm(text)) && topics.length > 0 && !topics.some(k => NOT_DAILY.has(k)),
-      media: (t.media || []).map(m => m.type === "video" ? (ours(m.url) && ours(m.video) ? { type: "video", poster: ours(m.url), src: ours(m.video), dur: m.dur } : { type: "video", x: true })
-        : ours(m.url) ? { type: "photo", src: ours(m.url) } : { type: "photo", x: true }) });
+      media: (t.media || []).map(m => fromX(m) || (m.type === "video" ? (ours(m.url) && ours(m.video) ? { type: "video", poster: ours(m.url), src: ours(m.video), dur: m.dur } : { type: "video", x: true })
+        : ours(m.url) ? { type: "photo", src: ours(m.url) } : { type: "photo", x: true })) });
   }
   const hosts = [...new Set(Object.values(MEDIA || {}).map(m => { try { return new URL(m.url).origin; } catch { return ""; } }).filter(o => o.startsWith("https://")))];
   setTweets({ tweets: rows, topics: tp.topics, subjects, subjectMin: rd("subjects.json", {}).min }, new RegExp("^(" + (hosts.map(h => h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") || "(?!)") + ")/"));
   state.twHosts = hosts;
-  if (approved.size) console.log(`${state.tweets.length} ${mode === "hide" ? "tweets published (all but the hidden)" : "approved tweets published"} (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/fetch_tweet_media.py)`);
+  /* the files the Worker may serve from the private bucket: those of the tweets published now (a hidden tweet's are left out) */
+  state.xAllow = [...new Set(state.tweets.flatMap(t => t.media.flatMap(m => [m.src, m.sm, m.poster, m.hi]).filter(u => u && u.startsWith("/x/")).map(u => u.slice(3))))].sort();
+  if (approved.size) console.log(`${state.tweets.length} ${mode === "hide" ? "tweets published (all but the hidden)" : "approved tweets published"} (${state.tweets.reduce((n, t) => n + t.media.filter(m => m.x).length, 0)} pictures or videos still link to X: tools/web_tweet_media.py; ${state.xAllow.length} files served from the archive)`);
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -78,10 +91,15 @@ const BEACON = /^[0-9a-f]{32}$/.test(process.env.CF_BEACON_TOKEN || "") ? `<scri
 const write = (rel, html) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 write("data/library.json", JSON.stringify(applyMedia(LIB, MEDIA)));
 /* the tweets the browser loads for search, filters and «عرض المزيد» (js/tweets.js): the published cards, under a content-hashed name */
+write("data/xallow.json", JSON.stringify(state.xAllow || []));
 if (state.tweets.length) {
   const tw = JSON.stringify({ hosts: state.twHosts, topics: state.tweetTopics, subjects: state.tweetSubjects, tweets: state.tweets.map(({ id, at, text, topics, subj, feat, daily, quote, media }) => ({ id, at, text, topics, ...(subj.length ? { subj } : {}), ...(feat ? { feat } : {}), ...(daily ? { daily } : {}), ...(quote ? { quote } : {}), ...(media.length ? { media } : {}) })) });
   state.twSrc = `/data/tw.${crypto.createHash("sha256").update(tw).digest("hex").slice(0, 10)}.json`;
   write(state.twSrc.slice(1), tw);
+  /* the library search page asks the Worker for the best tweets (worker/xmedia.js /api/tws): one line per tweet, its words
+     normalised as the search compares them, then the card's data; and the files of these tweets that /x/ may serve */
+  const card = ({ id, at, text, topics, subj, feat, daily, quote, media }) => ({ id, at, text, topics, ...(subj.length ? { subj } : {}), ...(feat ? { feat } : {}), ...(daily ? { daily } : {}), ...(quote ? { quote } : {}), ...(media.length ? { media } : {}) });
+  write("data/tws.txt", "#" + JSON.stringify({ topics: state.tweetTopics }) + "\n" + state.tweets.map(t => `${t.id}\t${norm(t.text).replace(/[\t\r\n]+/g, " ")}\t${JSON.stringify(card(t))}`).join("\n") + "\n");
   state.buildDay = todayRiyadh();
   /* the home page's «من تغريدات الشيخ» for the next 45 days (app.js shows the day's when the page was built on an earlier day) */
   const days = {}; for (let i = 0; i < 45; i++) { const d = new Date(Date.parse(state.buildDay + "T12:00:00Z") + i * 864e5).toISOString().slice(0, 10); days[d] = twHomeDay(d); }

@@ -15,6 +15,9 @@ export const KINDS = {
   share: /^(wa|x|tg|link|img|more)$/,
   search: /^.{3,60}$/su, search0: /^.{3,60}$/su,     // the tweets search (and what found nothing)
   ssearch: /^.{3,60}$/su, ssearch0: /^.{3,60}$/su,   // the library search: the search page, and the home page's search box that leads to it
+                                                     // (since 2026-12-28 it shows tweets too: ssearch0 = no lesson and no tweet)
+  stw: /^\d{5,25}$/,       // a tweet opened from the library search's «من تغريدات الشيخ»
+  twplay: /^\d{5,25}$/,    // a tweet's video started (views.js tweetMedia, app.js)
 };
 const SCHEMA = "CREATE TABLE IF NOT EXISTS stats (day TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, key))";
 const ready = new WeakMap();

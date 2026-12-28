@@ -250,7 +250,9 @@ export const parseBody = text => String(text ?? "").split("\n").map(l => l.trim(
 
 /* ───────── The Sheikh's X tweets that he approved ─────────  scripts/build.mjs reads them from tweets/ (as on the sheikhmaher
    site: tweets/collected/<year>.json, and tweets/approved.json written by the review Worker) and passes { tweets: [{ id, at, text, topics,
-   feat, quote?, media: [{ type: "photo", src } | { type: "video", src, poster, dur } | { type, x: true } (not copied yet: link to X)] }],
+   feat, quote?, media: [{ type: "photo", src, sm?, w?, h? } | { type: "video", src, poster, dur, sm?, hi?, hb?, mb?, w?, h? } | { type, x: true }
+   (not copied yet: link to X)] }]. src/poster: 1200 px picture (or the light video), sm: 640 px, hi: the archived video when src
+   is its light copy, mb/hb: their bytes, w/h: the picture's own size (for its shape before it loads).
    topics: [{ key, t }] }. Everything is whitelisted again here; the text is plain (one line = one paragraph). */
 export const tweetById = Object.create(null);
 const hijriYMD = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { year: "numeric", month: "numeric", day: "numeric", timeZone: "UTC" });
@@ -273,6 +275,8 @@ export function twSubjects(text, subjects) {
   return subjects.filter(sb => sb.w.some(hit)).map(sb => sb.key);
 }
 export const TW_SUBJECT_MIN = 8;   // a subject with fewer tweets gets no page
+/* our copies of his X media, served by the Worker from the private archive bucket (worker/xmedia.js; tools/web_tweet_media.py) */
+export const X_PATH = /^\/x\/(?:media|web)\/\d{1,25}\/[A-Za-z0-9_-]{1,80}\.(?:jpg|jpeg|png|webp|gif|mp4)$/;
 export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) {
   const given = raw && typeof raw === "object" && Array.isArray(raw.tweets) ? raw.tweets : [], seen = new Set(), out = [];
   const topics = (raw && Array.isArray(raw.topics) ? raw.topics : []).filter(x => x && /^[a-z]{2,20}$/.test(x.key) && typeof x.t === "string").map(x => ({ key: x.key, t: CLIP(x.t, 60) }));
@@ -280,12 +284,14 @@ export function cleanTweets(raw, mediaOk = /^https:\/\/media\.mohaymid\.com\//) 
   const subjects = (raw && Array.isArray(raw.subjects) ? raw.subjects : []).filter(x => x && /^[a-z]{2,20}$/.test(x.key) && !keys.has(x.key) && typeof x.t === "string")
     .map(x => ({ key: x.key, t: CLIP(x.t, 60), ...(typeof x.intro === "string" && x.intro ? { intro: CLIP(x.intro, 400) } : {}), series: (Array.isArray(x.series) ? x.series : []).filter(k => typeof k === "string" && /^[a-z0-9-]{1,40}$/.test(k)).slice(0, 8) }));
   const skeys = new Set(subjects.map(x => x.key));
-  const url = u => typeof u === "string" && mediaOk.test(u) && !/["'<>\s]/.test(u) ? u : "";
+  const url = u => typeof u === "string" && (mediaOk.test(u) || X_PATH.test(u)) && !/["'<>\s]/.test(u) ? u : "";
+  const int = (v, max) => Number.isInteger(v) && v > 0 && v <= max ? v : 0, wh = m => int(m.w, 20000) && int(m.h, 20000) ? { w: m.w, h: m.h } : {};
   for (const x of given) {
     if (!x || typeof x !== "object" || !/^\d{5,25}$/.test(String(x.id)) || seen.has(String(x.id)) || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(String(x.at))) continue;
     const media = (Array.isArray(x.media) ? x.media : []).slice(0, 4).map(m => !m || (m.type !== "video" && m.type !== "photo") ? null : m.x === true ? { type: m.type, x: true }
-      : m.type === "video" ? (url(m.src) && url(m.poster) ? { type: "video", src: url(m.src), poster: url(m.poster), dur: Number.isInteger(m.dur) && m.dur > 0 ? m.dur : 0 } : { type: "video", x: true })
-      : url(m.src) ? { type: "photo", src: url(m.src) } : { type: "photo", x: true }).filter(Boolean);
+      : m.type === "video" ? (url(m.src) && url(m.poster) ? { type: "video", src: url(m.src), poster: url(m.poster), dur: Number.isInteger(m.dur) && m.dur > 0 ? m.dur : 0,
+          ...(url(m.sm) ? { sm: url(m.sm) } : {}), ...(url(m.hi) && m.hi !== m.src ? { hi: url(m.hi), ...(int(m.hb, 1e10) ? { hb: m.hb } : {}) } : {}), ...(int(m.mb, 1e10) ? { mb: m.mb } : {}), ...wh(m) } : { type: "video", x: true })
+      : url(m.src) ? { type: "photo", src: url(m.src), ...(url(m.sm) ? { sm: url(m.sm) } : {}), ...wh(m) } : { type: "photo", x: true }).filter(Boolean);
     const text = CLIP(x.text, 5000);
     if (!text && !media.length) continue;
     seen.add(String(x.id));

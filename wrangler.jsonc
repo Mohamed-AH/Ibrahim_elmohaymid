@@ -15,14 +15,16 @@
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
     "binding": "ASSETS",
-    "run_worker_first": ["/dl/*", "/health", "/e"]
+    "run_worker_first": ["/dl/*", "/health", "/e", "/x/*", "/api/tws"]
   },
   "workers_dev": true,      // serve at almuhaymid.<subdomain>.workers.dev (the preview address until there is a domain)
   "preview_urls": true,
   "observability": { "enabled": true },
   "keep_vars": true,
   // The audio bucket (tools/fetch_audio.py uploads to it; public at media.mohaymid.com). /dl/<hash> reads it to save a lesson under its title.
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "almuhaymid-media" }],
+  // XMEDIA: the PRIVATE archive of his X media (tools/archive_tweet_media.py, tools/web_tweet_media.py); /x/ serves the files of
+  // the tweets on the site only (worker/xmedia.js, the build's data/xallow.json). The bucket has no public address.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "almuhaymid-media" }, { "binding": "XMEDIA", "bucket_name": "almuhaymid-x-archive" }],
   // The anonymous counts of /e (worker/stats.js) go to the review database, where the review page's «الإحصاءات» reads them
   "d1_databases": [{ "binding": "STATS", "database_name": "almuhaymid-review", "database_id": "2539a154-d72a-4f25-a4f4-57fa16b2acf7" }],
   "previews": {}

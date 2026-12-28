@@ -1,9 +1,11 @@
-/* Serves the static site (dist/, via the ASSETS binding) and five dynamic routes (/health, /bot, /contact and /e are below):
+/* Serves the static site (dist/, via the ASSETS binding) and seven dynamic routes (/health, /bot, /contact, /e below; /x/ and
+   /api/tws in worker/xmedia.js):
    /dl/<16 hex>?n=<title>  ->  R2 object audio/<hex>.m4a with Content-Disposition: attachment, so the lesson page's
    «تحميل» button saves the file under the lesson's title instead of opening it in a new tab (cross-origin `download` is ignored). */
 import { webhook } from "./bot.js";
 import { contact } from "./contact.js";
 import { collect } from "./stats.js";
+import { xmedia, tweetSearch } from "./xmedia.js";
 
 const KEY = /^\/dl\/([0-9a-f]{16})$/;
 const BAD = /[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩/\\:*?"<>|]/g;
@@ -52,9 +54,11 @@ export default {
     if (wf) await dispatch(wf, env);
   },
 
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), m = KEY.exec(url.pathname);
     if (url.pathname === "/health") return health(env);
+    if (url.pathname.startsWith("/x/")) return xmedia(req, env, ctx);              // the tweets' pictures and videos (worker/xmedia.js)
+    if (url.pathname === "/api/tws") return tweetSearch(req, env, ctx);           // tweets in the library search (worker/xmedia.js)
     if (url.pathname === "/e") return collect(req, env);   // anonymous counts from the pages (worker/stats.js)
     if (url.pathname === "/bot") return webhook(req, env, { dispatch });   // the announcements bot (Telegram webhook, worker/bot.js)
     if (url.pathname === "/contact") return req.method === "POST" ? contact(req, env) : env.ASSETS.fetch(req);   // the contact form (worker/contact.js)

@@ -1,7 +1,7 @@
 /* Browser app. Pages arrive pre-rendered (scripts/build.mjs); this script wires them up and handles client-side navigation. */
-import { CONTACT_MSG, counted, init, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
+import { CONTACT_MSG, counted, init, cleanTweets, twTerms, setAnnouncements, todayRiyadh, state, byId, seriesById, secById, ic, safeYt, safeUrl, cleanQuery, oneOf, hashToPath, href, dur, fullTitle, esc, NAME, PAGE, SECTIONS } from "./core.js";
 import { visit, track, trackOnce, trackSearch, pageKey } from "./stats.js";
-import { resolve, searchResults, seriesInfo, seriesList, listenOrder, moreBtn, SERIES_PAGE, ogTitle, coverColor, speedLabel, SPEEDS } from "./views.js";
+import { resolve, searchResults, searchTweets, seriesInfo, seriesList, listenOrder, moreBtn, SERIES_PAGE, ogTitle, coverColor, speedLabel, SPEEDS } from "./views.js";
 
 const $ = s => document.querySelector(s);
 const app = $("#app"), live = $("#sr-live");
@@ -74,6 +74,22 @@ function route(initial) {
   }
 }
 addEventListener("popstate", () => route(false));
+/* a tweet's video on a card (views.js tweetMedia): its still picture until tapped, then the player in its place, playing */
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[data-twv]");
+  if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const src = a.getAttribute("data-twv"), poster = a.getAttribute("data-poster") || "";
+  if (!/^\/x\//.test(src)) return;
+  e.preventDefault();
+  const v = document.createElement("video"), img = a.querySelector("img");
+  v.className = "tw-vp"; v.controls = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto";
+  if (/^\/x\//.test(poster)) v.poster = poster;
+  if (img && img.getAttribute("width")) { v.width = +img.getAttribute("width"); v.height = +img.getAttribute("height"); }
+  v.setAttribute("aria-label", a.getAttribute("aria-label").replace(/^تشغيل /, ""));
+  v.src = src; a.replaceWith(v);
+  const p = v.play(); if (p && p.catch) p.catch(() => {});
+  const tw = v.closest("[data-tw]"); if (tw) trackOnce("twplay", tw.getAttribute("data-tw"));
+});
 document.addEventListener("click", e => {
   const a = e.target.closest("a[href]");
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -192,10 +208,33 @@ function wireSearch() {
   const st = { q: cleanQuery(params.get("q")), sec: oneOf(params.get("sec"), SECIDS), sort: oneOf(params.get("sort"), ["new", "old"], "new"), shown: PAGE };
   const out = $("#out"), count = $("#count"), q = $("#q");
   const nfmt = new Intl.NumberFormat("ar-EG", { useGrouping: false });
+  /* the Sheikh's tweets with the same words (worker/xmedia.js /api/tws): after the lessons, or before them when no lesson matches */
+  const sec = $("#s-tw"); let twReq = 0, twAbort = null, twN = 0;
+  const tweets = debounce(async (words, lessons) => {
+    const id = ++twReq; if (twAbort) twAbort.abort();
+    const terms = twTerms(words); twN = 0;
+    if (!sec || !terms.length) { if (sec) { sec.hidden = true; sec.innerHTML = ""; } return; }
+    sec.hidden = false; sec.innerHTML = `<p class="count">جارٍ البحث في التغريدات…</p>`;
+    if (lessons) out.after(sec); else count.after(sec);
+    try {
+      twAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const r = await fetch("/api/tws?q=" + encodeURIComponent(words), twAbort ? { signal: twAbort.signal } : {});
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json(); if (id !== twReq) return;
+      const c = cleanTweets({ topics: d.topics, tweets: d.tweets }, /^(?!)/);
+      if (!state.tweetTopics || !state.tweetTopics.length) state.tweetTopics = c.topics;
+      twN = Number.isInteger(d.n) && d.n > 0 ? d.n : 0;
+      if (!twN || !c.tweets.length) { sec.hidden = true; sec.innerHTML = ""; return; }
+      sec.innerHTML = searchTweets(c.tweets, twN, words, terms);
+      trackSearch(words, lessons + twN, "ssearch");   // nothing found = no lesson and no tweet
+    } catch (e) { if (id === twReq) { sec.hidden = true; sec.innerHTML = ""; } }
+  }, 250);
+  if (sec) sec.addEventListener("click", e => { const a = e.target.closest("a[href^='/tweet/']"); if (a) track("stw", a.getAttribute("href").split("/")[2]); });
   const paint = () => {
     const r = searchResults(st);
     if (st.q) trackSearch(st.q, r.count, "ssearch");   // the words settled on, counted once (js/stats.js)
     count.textContent = r.count ? counted(r.count, "result") : "";
+    tweets(st.q, r.count);
     out.innerHTML = r.html + (r.more ? `<button type="button" class="more" id="more">عرض المزيد</button>` : "");
     const m = $("#more"); if (m) m.onclick = () => { st.shown += PAGE; paint(); m.blur(); };
     const sp = new URLSearchParams(); if (st.q) sp.set("q", st.q); if (st.sec) sp.set("sec", st.sec); if (st.sort !== "new") sp.set("sort", st.sort);

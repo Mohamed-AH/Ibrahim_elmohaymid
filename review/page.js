@@ -534,7 +534,7 @@ const DESK = String.raw`
     $("#splay").replaceChildren(...llist(j.play, j.lessons)); $("#sdone").replaceChildren(...llist(j.done, j.lessons)); $("#sdl").replaceChildren(...llist(j.dl, j.lessons)); $("#svplay").replaceChildren(...llist(j.vplay, j.lessons));
     $("#stwpage").replaceChildren(...hbars(j.page.filter(([k]) => tw(k)), pageName));
     $("#sshare").replaceChildren(...hbars(j.share, k => SHARE[k] || k));
-    $("#sopen").replaceChildren(...tlist(j.open, j.text)); $("#sshared").replaceChildren(...tlist(j.shared, j.text)); $("#scopy").replaceChildren(...tlist(j.copy, j.text));
+    $("#sopen").replaceChildren(...tlist(j.open, j.text)); $("#stwplay").replaceChildren(...tlist(j.twplay || [], j.text)); $("#sstw").replaceChildren(...tlist(j.stw || [], j.text)); $("#sshared").replaceChildren(...tlist(j.shared, j.text)); $("#scopy").replaceChildren(...tlist(j.copy, j.text));
     $("#ssearch").replaceChildren(...hbars(j.search, k => k)); $("#ssearch0").replaceChildren(...hbars(j.search0, k => k));
     $("#sssearch").replaceChildren(...hbars(j.ssearch, k => k)); $("#sssearch0").replaceChildren(...hbars(j.ssearch0, k => k));
   }
@@ -638,9 +638,11 @@ ${admin ? `<section id="v-all" class="hidden">
     <h2 class="h2">أكثر التغريدات فتحًا</h2><div class="panel" id="sopen"></div>
     <h2 class="h2">أكثر التغريدات مشاركة</h2><div class="panel" id="sshared"></div>
     <h2 class="h2">أكثر التغريدات نسخًا</h2><div class="panel" id="scopy"></div>
+    <h2 class="h2">أكثر المقاطع المرئية تشغيلًا</h2><div class="panel" id="stwplay"></div>
   </div>
   <div data-spane="find" class="hidden">
-    <div class="sgrid"><div class="panel"><h2>البحث في الدروس</h2><p class="note">من صفحة البحث ومربع البحث في الرئيسية.</p><div id="sssearch"></div></div><div class="panel"><h2>بحث في الدروس لم يجد شيئًا</h2><div id="sssearch0"></div></div></div>
+    <div class="sgrid"><div class="panel"><h2>البحث في المكتبة</h2><p class="note">من صفحة البحث ومربع البحث في الرئيسية (الدروس والتغريدات).</p><div id="sssearch"></div></div><div class="panel"><h2>بحث في المكتبة لم يجد درسًا ولا تغريدة</h2><div id="sssearch0"></div></div></div>
+    <h2 class="h2">تغريدات فُتحت من البحث في المكتبة</h2><div class="panel" id="sstw"></div>
     <div class="sgrid"><div class="panel"><h2>البحث في التغريدات</h2><div id="ssearch"></div></div><div class="panel"><h2>بحث في التغريدات لم يجد شيئًا</h2><div id="ssearch0"></div></div></div>
   </div>
   <p class="note">عدّادات بلا أسماء ولا عناوين ولا ملفات تعريف: عدد لكل يوم فقط. الزيارات والدول والأجهزة كاملةً في Cloudflare Web Analytics.</p>
