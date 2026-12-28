@@ -91,5 +91,46 @@ const out2 = execFileSync("node", [path.join(ROOT, "scripts/build.mjs")], { env:
 const list2 = read("tweets/index.html");
 t("«الكل إلا المستبعد»: all offered but the hidden", /2 tweets published \(all but the hidden\)/.test(out2) && list2.includes("لم تُعتمد بعد") && !fs.existsSync(path.join(DIST, "tweet/1100000000000000003/index.html"))
   && !fs.existsSync(path.join(DIST, "tweet/1200000000000000001/index.html")), out2);
+
+/* the media from the archive of his X media (tools/web_tweet_media.py -> tweets/xmedia.json, served at /x/ by worker/xmedia.js) */
+{
+  const d2 = fs.mkdtempSync(path.join(os.tmpdir(), "tweets-x-")); fs.mkdirSync(path.join(d2, "collected"));
+  const P = u => "https://pbs.twimg.com/media/" + u;
+  fs.writeFileSync(path.join(d2, "collected", "2024.json"), JSON.stringify([
+    tw("1300000000000000001", "2024-01-01T08:00:00Z", "تغريدة فيها صورة من الأرشيف، نص طويل بما يكفي ليكون لها صفحة في الفهرس ونتائج البحث كذلك", { media: [{ type: "photo", url: P("P1.jpg") }] }),
+    tw("1300000000000000002", "2024-01-02T08:00:00Z", "تغريدة فيها مقطع", { media: [{ type: "video", url: "https://pbs.twimg.com/ext_tw_video_thumb/7/pu/img/a.jpg", video: "https://video.twimg.com/ext_tw_video/7/pu/vid/640x360/mid.mp4", dur: 75 }] }),
+    tw("1300000000000000003", "2024-01-03T08:00:00Z", "تغريدة مستبعدة فيها صورة", { media: [{ type: "photo", url: P("P2.jpg") }] }),
+    tw("1300000000000000004", "2024-01-04T08:00:00Z", "تغريدة صورتها ليست في الأرشيف", { media: [{ type: "photo", url: P("P3.jpg") }] })]));
+  fs.writeFileSync(path.join(d2, "settings.json"), JSON.stringify({ mode: "hide" }));
+  fs.writeFileSync(path.join(d2, "hidden.json"), JSON.stringify(["1300000000000000003"]));
+  fs.writeFileSync(path.join(d2, "scores.json"), JSON.stringify(Object.fromEntries(["1", "2", "3", "4"].map(n => ["130000000000000000" + n, ["featured", 5, 0, 2024]]))));
+  fs.writeFileSync(path.join(d2, "topics.json"), JSON.stringify({ topics: [], tags: {} }));
+  fs.writeFileSync(path.join(d2, "xmedia.json"), JSON.stringify({ m: {
+    [P("P1.jpg")]: { s: "web/1300000000000000001/P1-640.jpg", l: "web/1300000000000000001/P1-1200.jpg", w: 2000, h: 1000 },
+    "https://pbs.twimg.com/ext_tw_video_thumb/7/pu/img/a.jpg": { s: "web/1300000000000000002/7-thumb-640.jpg", l: "web/1300000000000000002/7-thumb-1200.jpg", w: 1280, h: 720,
+      v: "media/1300000000000000002/7.mp4", vb: 20400000, lt: "web/1300000000000000002/7-light.mp4", lb: 8200000, d: 75 },
+    [P("P2.jpg")]: { s: "web/1300000000000000003/P2-640.jpg", l: "web/1300000000000000003/P2-1200.jpg", w: 10, h: 10 },
+    [P("P3.jpg")]: { s: "web/1/x\"><script>.jpg", l: "../../secret.jpg", w: 1, h: 1 } } }));
+  const out3 = execFileSync("node", [path.join(ROOT, "scripts/build.mjs")], { env: { ...process.env, TWEETS_DIR: d2, MEDIA_JSON: path.join(dir, "media.json") }, encoding: "utf8" });
+  t("archive media: build reports the files it serves", /3 tweets published.*1 pictures or videos still link to X.*6 files served from the archive/.test(out3), out3);
+  const l3 = read("tweets/index.html"), p1 = read("tweet/1300000000000000001/index.html"), p2 = read("tweet/1300000000000000002/index.html");
+  t("card: the 640 px picture with its shape", l3.includes('src="/x/web/1300000000000000001/P1-640.jpg" width="2000" height="1000"'), l3.match(/<img[^>]*P1[^>]*>/));
+  t("card: video is its still picture + play, nothing loads", /<a class="tw-v" href="\/x\/web\/1300000000000000002\/7-light\.mp4" data-twv="\/x\/web\/1300000000000000002\/7-light\.mp4" data-poster="\/x\/web\/1300000000000000002\/7-thumb-1200\.jpg"/.test(l3) && l3.includes("7-thumb-640.jpg") && !/<video[^>]*7-light/.test(l3));
+  t("tweet page: the 1200 px picture, og:image on the site", p1.includes('src="/x/web/1300000000000000001/P1-1200.jpg"') && p1.includes('property="og:image" content="https://mohaymid.com/x/web/1300000000000000001/P1-1200.jpg"'), p1.match(/og:image" content="[^"]*"/));
+  t("tweet page: player plays the light copy, link to the better one with sizes", /<video controls preload="none" playsinline poster="\/x\/web\/1300000000000000002\/7-thumb-1200\.jpg" src="\/x\/web\/1300000000000000002\/7-light\.mp4" width="1280" height="720"/.test(p2)
+    && p2.includes('href="/x/media/1300000000000000002/7.mp4"') && p2.includes("جودة أعلى") && p2.includes("ميغابايت") && /<figcaption>[\s\S]*?<\/svg> [^<]*·[^<]*ميغابايت/.test(p2), p2.match(/<figcaption>[\s\S]*?<\/figcaption>/));
+  t("tweet page: VideoObject with the archived file, poster as og:image", p2.includes('"@type":"VideoObject"') && p2.includes('"contentUrl":"https://mohaymid.com/x/media/1300000000000000002/7.mp4"') && p2.includes('content="https://mohaymid.com/x/web/1300000000000000002/7-thumb-1200.jpg"'));
+  const allow = JSON.parse(read("data/xallow.json"));
+  t("xallow: the published tweets' files only", allow.length === 6 && allow.includes("web/1300000000000000002/7-light.mp4") && allow.includes("media/1300000000000000002/7.mp4") && !allow.some(x => x.includes("1300000000000000003")) && !allow.some(x => /secret|script/.test(x)), allow);
+  t("bad paths in xmedia.json are not used: links to X", read("tweet/1300000000000000004/index.html").includes("الصورة على إكس") && !read("tweet/1300000000000000004/index.html").includes("secret"));
+  const lines = read("data/tws.txt").trim().split("\n");
+  t("tws.txt: topics line, then the published tweets only", lines[0].startsWith("#{") && lines.length === 4 && !lines.some(l => l.startsWith("1300000000000000003")) && lines.every((l, i) => !i || l.split("\t").length === 3));
+  const { cleanTweets } = await import("../site/js/core.js");
+  const twf = fs.readdirSync(path.join(DIST, "data")).find(f => /^tw\.[0-9a-f]{10}\.json$/.test(f)), c = cleanTweets(JSON.parse(read("data/" + twf)), /^(?!)/);
+  const v = c.tweets.find(x => x.id === "1300000000000000002").media[0];
+  t("the browser's data keeps the /x/ copies", v.src.endsWith("7-light.mp4") && v.hi.endsWith("/7.mp4") && v.sm.endsWith("7-thumb-640.jpg") && v.w === 1280 && v.mb === 8200000, v);
+  t("cleanTweets refuses other paths", cleanTweets({ tweets: [{ id: "1300000000000000009", at: "2024-01-01T00:00:00Z", text: "x", media: [{ type: "photo", src: "/x/../a.jpg" }, { type: "photo", src: "/y/media/1/a.jpg" }] }] }, /^(?!)/).tweets[0].media.every(m => m.x));
+  execFileSync("node", [path.join(ROOT, "scripts/build.mjs")], { encoding: "utf8" });   // leave dist/ as the real build
+}
 console.log(`tweets: ${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

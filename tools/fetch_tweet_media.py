@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-r"""Copy the pictures and videos of the Sheikh's approved X posts into our R2 bucket (the audio's bucket). Run on YOUR machine,
+r"""SUPERSEDED (2026-12-28): the site now shows the media from the private archive (tools/web_tweet_media.py, docs/tweet-archive.md).
+Kept for reference only.
+
+Copy the pictures and videos of the Sheikh's approved X posts into our R2 bucket (the audio's bucket). Run on YOUR machine,
 with the same .env as tools/fetch_audio.py (R2_*, MEDIA_BASE; docs/audio-hosting.md). No Telegram login is needed.
 
     git pull                                   # first: the tweets/approved.json that «تحديث الموقع» on the review page committed

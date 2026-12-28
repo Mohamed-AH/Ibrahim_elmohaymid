@@ -3,7 +3,8 @@
    count per Riyadh day for each kind and key. The owner reads them in the review page's «الإحصاءات» tab.
      visit new|back · from <where the visit came from> · page <kind of page, section, series> · play / done / dl / vplay <lesson id>
      (started, heard to the end, downloaded, video played) · live open · open / copy / shared <tweet id> · share <channel> ·
-     search / search0 <tweets search words, and those that found nothing> · ssearch / ssearch0 <the same for the library search>
+     search / search0 <tweets search words, and those that found nothing> · ssearch / ssearch0 <the same for the library search,
+     which shows tweets too> · stw <tweet id opened from the library search> · twplay <tweet id whose video was started>
    Links shared from the tweets pages carry ?s=<channel>, so a visit from a share is counted as such; the parameter is then taken
    off the address. */
 const URL_ = document.querySelector('meta[name="stats"]')?.content || "";

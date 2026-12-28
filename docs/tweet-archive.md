@@ -54,6 +54,32 @@ half-downloaded files are in `~/x-archive` (`--work` to change).
 address can open it, though nothing on the site links to `archive/`. To keep the archive fully private, create a second bucket
 with no public access, give the R2 token access to it, and add `ARCHIVE_BUCKET=<its name>` to `.env` before the first run.
 
+## Showing them on the site (2026-12-28)
+
+The site shows each tweet's pictures and videos from this private bucket. The bucket stays private: the site's Worker reads it
+(binding `XMEDIA` in `wrangler.jsonc`) and answers `/x/<path>` only for the files of tweets that are on the site. The build writes
+that list (`data/xallow.json`), so when the Sheikh hides a tweet, its pictures and videos stop being served at the next build, with
+nothing to run on your computer. Videos answer Range requests, so phones start and seek without downloading the whole file.
+
+Once the backup above has finished, make the light copies and the list the build needs, once (Git Bash, same `.env`):
+
+```
+python -m pip install boto3 pillow truststore
+python tools/web_tweet_media.py --dry-run
+python tools/web_tweet_media.py
+git add tweets/xmedia.json && git commit -m "Tweets: pictures and videos from the archive" && git push
+```
+
+It reads `manifest.json` from the bucket and writes, under `archive/x/web/`: every picture and video still picture at 640 px
+(cards) and 1200 px (tweet pages, link previews), and for each video heavier than 1.1 Mbit/s (the 720p and 1080p ones, about 350)
+the lighter file X offers for it, so it plays on slow connections (about 3.4 GB in all; the originals are not touched). The tweet
+page links the archived copy as «جودة أعلى». It covers every tweet in `tweets/collected/`, so showing a tweet later needs no new
+run. Stop it any time and run it again: what is done is not made again. Until `tweets/xmedia.json` is pushed, tweets keep linking
+to X for their media.
+
+Cost: about $0.05 a month more storage. Reading from R2 costs nothing; each picture or video request is one Worker request
+(the free plan allows 100,000 a day; pictures are cached by browsers and at Cloudflare's edge).
+
 ## If X closes later
 
 `manifest.json` maps every X media link to our copy, so the site's copies (`tools/fetch_tweet_media.py`) can be made from R2

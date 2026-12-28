@@ -291,7 +291,8 @@ function searchPage(params) {
       <div class="bar">${searchBox("ابحث في كل الدروس والمحاضرات…", st.q)}
         <select id="sort" aria-label="الترتيب"><option value="new">الأحدث أولًا</option><option value="old"${st.sort === "old" ? " selected" : ""}>الأقدم أولًا</option></select></div>
       <div class="pill-row" id="secs" role="group" aria-label="تصفية حسب القسم"><button type="button" class="pill${st.sec ? "" : " on"}" aria-pressed="${!st.sec}" data-s="">الكل</button>${vis.map(s => `<button type="button" class="pill${st.sec === s.id ? " on" : ""}" aria-pressed="${st.sec === s.id}" data-s="${s.id}">${s.title}</button>`).join("")}</div>
-      <p class="count" id="count" role="status"></p><div id="out"><noscript><p class="empty">البحث يحتاج إلى تفعيل جافاسكربت في المتصفح.</p></noscript></div>`,
+      <p class="count" id="count" role="status"></p><div id="out"><noscript><p class="empty">البحث يحتاج إلى تفعيل جافاسكربت في المتصفح.</p></noscript></div>
+      <section class="s-tw" id="s-tw" hidden aria-live="polite"></section>`,
     title: withSite("البحث في المكتبة"), description: `ابحث في دروس ومحاضرات وكلمات ${NAME_FULL}.`,
   });
 }
@@ -390,17 +391,34 @@ const tweetText = (text, terms) => String(text).split("\n").map(l => l.trim()).f
   const core = part.replace(/[.,،؛:!?)»]+$/, ""), tail = part.slice(core.length), u = safeUrl(core);
   return u === "#" ? esc(part) : `<a href="${esc(u)}" target="_blank" rel="nofollow noopener noreferrer" dir="ltr">${esc(clip(core.replace(/^https:\/\/(www\.)?/, ""), 40))}</a>${esc(tail)}`;
 }).join("")}</p>`).join("");
-const tweetMedia = t => {
+/* a tweet's pictures and videos. On cards: the 640 px copies; a video is its still picture with a play button and its length, and
+   nothing of the video loads until it is tapped (app.js swaps in the player; without the script the link opens the file). On the
+   tweet's own page (own): the 1200 px pictures and the player, with the file's size and, when the light copy plays, a link to the
+   archived one. Our copies come from /x/ (worker/xmedia.js); what isn't copied links to X. */
+const MBF = new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 1 });
+const mbs = b => b ? `${MBF.format(Math.max(0.1, b / 1e6))} ميغابايت` : "";
+const dims = m => m.w && m.h ? ` width="${m.w}" height="${m.h}"` : "";
+const tweetMedia = (t, own = false) => {
   const ours = t.media.filter(m => !m.x), onX = t.media.filter(m => m.x);
-  return (ours.length ? `<div class="tw-m n${ours.length}">${ours.map(m => m.type === "video"
-    ? `<video controls preload="none" playsinline poster="${esc(m.poster)}" src="${esc(m.src)}"${m.dur ? ` aria-label="مقطع مرئي، ${dur(m.dur)}"` : ""}></video>`
-    : `<a href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="صورة من التغريدة" loading="lazy" decoding="async"></a>`).join("")}</div>` : "")
+  const one = m => {
+    if (m.type !== "video") return `<a href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(own || !m.sm ? m.src : m.sm)}"${dims(m)} alt="صورة من التغريدة" loading="lazy" decoding="async"></a>`;
+    const label = `مقطع مرئي${m.dur ? "، " + dur(m.dur) : ""}`;
+    if (!own && m.sm) return `<a class="tw-v" href="${esc(m.src)}" data-twv="${esc(m.src)}" data-poster="${esc(m.poster)}" aria-label="تشغيل ${label}"><img src="${esc(m.sm)}"${dims(m)} alt="" loading="lazy" decoding="async"><span class="tw-play" aria-hidden="true">${ic("play", 26)}</span>${m.dur ? `<span class="tw-d">${dur(m.dur)}</span>` : ""}</a>`;
+    const info = [m.dur ? dur(m.dur) : "", mbs(m.mb)].filter(Boolean).join(" · ");
+    return `<figure class="tw-vf"><video controls preload="none" playsinline poster="${esc(m.poster)}" src="${esc(m.src)}"${dims(m)} aria-label="${label}"></video>${own && (info || m.hi) ? `<figcaption>${ic("video", 14)} ${info}${m.hi ? ` · <a href="${esc(m.hi)}" target="_blank" rel="noopener">جودة أعلى${m.hb ? ` (${mbs(m.hb)})` : ""}</a>` : ""}</figcaption>` : ""}</figure>`;
+  };
+  return (ours.length ? `<div class="tw-m n${ours.length}">${ours.map(one).join("")}</div>` : "")
     + (onX.length ? `<p class="tw-q"><a href="${X_POST(t.id)}" target="_blank" rel="noopener">${ic(onX.some(m => m.type === "video") ? "play" : "image", 14)} ${onX.some(m => m.type === "video") ? "شاهد المقطع على إكس" : "الصورة على إكس"}</a></p>` : "");
 };
+/* the library search page's «من تغريدات الشيخ» (app.js wireSearch; worker/xmedia.js /api/tws finds them): the best few, and a link to
+   all of them in the tweets search, with the same words */
+export const searchTweets = (list, n, q, terms) => `<div class="sec"><h2>${ic("message-square-text", 20)} من تغريدات الشيخ</h2><span class="count">${counted(n, "tweet")}</span></div>
+  <div class="tws">${list.map((t, i) => tweetCard(t, i, { terms })).join("")}</div>
+  ${n > list.length ? `<p class="tw-more"><a class="btn" href="${href.tweets()}?q=${encodeURIComponent(q)}">${ic("search", 16)} كل التغريدات التي فيها هذه الكلمات (${fmtNum(n)})</a></p>` : ""}`;
 /* copy and share (js/tweets.js; hidden until the script runs) */
 const twActs = t => `<span class="tw-acts"><button type="button" class="sh" data-twcopy="${esc(t.id)}" aria-label="نسخ التغريدة" title="نسخ التغريدة">${ic("copy", 17)}</button><button type="button" class="sh" data-twshare="${esc(t.id)}" aria-label="مشاركة التغريدة" title="مشاركة">${ic("share-2", 17)}</button></span>`;
 /* one tweet. o.own: on its own page (the date isn't a link); o.terms: search words to mark */
-export const tweetCard = (t, i = 0, o = {}) => `<article class="tw${t.feat ? " pick" : ""}" id="t-${esc(t.id)}" data-tw="${esc(t.id)}" style="--i:${Math.min(i, 12)}">${t.feat ? `<span class="tw-badge">${ic("award", 13)} مختارة</span>` : ""}${tweetText(t.text, o.terms)}${tweetMedia(t)}
+export const tweetCard = (t, i = 0, o = {}) => `<article class="tw${t.feat ? " pick" : ""}" id="t-${esc(t.id)}" data-tw="${esc(t.id)}" style="--i:${Math.min(i, 12)}">${t.feat ? `<span class="tw-badge">${ic("award", 13)} مختارة</span>` : ""}${tweetText(t.text, o.terms)}${tweetMedia(t, o.own)}
   ${t.quote ? `<p class="tw-q"><a href="${esc(t.quote)}" target="_blank" rel="noopener">${ic("external-link", 14)} التغريدة المقتبسة على إكس</a></p>` : ""}
   <div class="tw-f">${o.own ? `<span>${ic("calendar", 14)} ${fmtDate(t.date)}</span>` : `<a href="${href.tweet(t.id)}">${ic("calendar", 14)} ${fmtDate(t.date)}</a>`}${t.topics.filter(hasTopic).map(k => `<a class="tw-t" href="${href.tweetTopic(k)}">${esc(topicTitle(k))}</a>`).join("")}<a href="${X_POST(t.id)}" target="_blank" rel="noopener" aria-label="التغريدة على إكس">${brand("x-twitter", 14)} على إكس</a>${twActs(t)}</div></article>`;
 /* a small link to a tweet (beside «فائدة اليوم», newer / older) */
@@ -557,11 +575,12 @@ function tweetPage(id) {
   const t = tweetById[id]; if (!t) return null;
   const k = t.topics.find(hasTopic), p = state.tweets.indexOf(t), newer = state.tweets[p - 1], older = state.tweets[p + 1], rel = twRelated(t);
   const c = crumbs([{ t: "التغريدات", h: href.tweets() }, ...(k ? [{ t: topicTitle(k), h: href.tweetTopic(k) }] : [{ t: hyLabel(t.hy), h: href.tweetYear(t.hy) }]), { t: fmtDate(t.date) }]), url = SITE + href.tweet(t.id);
+  const abs = u => u && u.startsWith("/") ? SITE + u : u, vid = t.media.find(m => m.type === "video" && !m.x);
   const pic = t.media.find(m => m.type === "photo" && !m.x), summary = clip(t.text.replace(/https:\/\/\S+/g, ""), 160) || "تغريدة للشيخ";
   const sk = (t.subj || []).filter(subjOf), ser = [...new Set(sk.flatMap(k => subjOf(k).series))].map(id => seriesById[id]).filter(Boolean).slice(0, 2);   // its subjects, and their lessons
   const keep = t.feat || t.text.replace(/\s+/g, " ").trim().length >= 80;   // short replies that weren't chosen: a page for their links, out of the index
   return mkPage({
-    nav: "tweets", path: href.tweet(t.id), ogType: "article", noindex: !keep, lastmod: t.date, images: t.media.filter(m => m.type === "photo" && !m.x).map(m => m.src).slice(0, 4), ...(pic ? { image: pic.src } : state.twOg && state.twOg[k] ? { image: SITE + state.twOg[k] } : {}),
+    nav: "tweets", path: href.tweet(t.id), ogType: "article", noindex: !keep, lastmod: t.date, images: t.media.filter(m => !m.x).map(m => abs(m.type === "video" ? m.poster : m.src)).slice(0, 4), ...(pic ? { image: abs(pic.src) } : vid ? { image: abs(vid.poster) } : state.twOg && state.twOg[k] ? { image: SITE + state.twOg[k] } : {}),
     band: pageBand(c, TW_ICON, k ? `تغريدة للشيخ في ${esc(topicTitle(k))}` : "تغريدة للشيخ", `${NAME_FULL}، ${fmtDate(t.date)}`),
     html: `<div id="tw-body" data-kind="tweet" data-src="${esc(state.twSrc || "")}"><div class="tws one">${tweetCard(t, 0, { own: true })}</div>
       <p class="tw-src"><a href="${X_POST(t.id)}" target="_blank" rel="noopener">${brand("x-twitter", 15)} عرض التغريدة على منصة إكس ${ic("external-link", 14)}</a></p>
@@ -573,6 +592,8 @@ function tweetPage(id) {
     title: withSite(clip(summary, 70)), description: summary,
     jsonld: [c.ld, { "@context": "https://schema.org", "@type": "SocialMediaPosting", headline: clip(summary, 110), articleBody: t.text, url, mainEntityOfPage: url, datePublished: t.at, inLanguage: "ar", sameAs: X_POST(t.id),
       author: { "@type": "Person", "@id": PERSON_ID, name: FULL_NAME, url: SITE + "/about/" },
+      ...(pic ? { image: abs(pic.src) } : {}),
+      ...(vid ? { video: { "@type": "VideoObject", name: clip(summary, 100), description: summary, thumbnailUrl: abs(vid.poster), contentUrl: abs(vid.hi || vid.src), uploadDate: t.at, ...(vid.dur ? { duration: isoDur(vid.dur) } : {}) } } : {}),
       ...(t.subj && t.subj.length ? { about: t.subj.map(k => subjOf(k)).filter(Boolean).map(x => x.t) } : {}) }],
   });
 }
