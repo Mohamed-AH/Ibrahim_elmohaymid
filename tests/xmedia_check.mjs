@@ -9,7 +9,7 @@ import { _reset, rank } from "../worker/xmedia.js";
 let bad = 0; const t = (n, c, info = "") => { if (!c) bad++; console.log(c ? "ok  " : "FAIL", n, c ? "" : info); };
 const VIDEO = new Uint8Array(1000).map((_, i) => i % 251), PIC = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]);
 const objs = { "archive/x/media/200/7.mp4": VIDEO, "archive/x/web/100/BIG-640.jpg": PIC, "archive/x/media/900/hidden.jpg": PIC };
-const parseRange = h => { const v = h && h.get && h.get("range"); const m = v && /^bytes=(\d*)-(\d*)$/.exec(v); if (!m) return null;
+const parseRange = h => { if (h && !h.get) return h; const v = h && h.get && h.get("range"); const m = v && /^bytes=(\d*)-(\d*)$/.exec(v); if (!m) return null;
   if (m[1] === "") return { suffix: +m[2] }; return m[2] === "" ? { offset: +m[1] } : { offset: +m[1], length: +m[2] - +m[1] + 1 }; };
 const XMEDIA = {
   get: async (k, o = {}) => { const b = objs[k]; if (!b) return null; const r = parseRange(o.range);

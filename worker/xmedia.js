@@ -49,19 +49,29 @@ export async function xmedia(req, env, ctx) {
     h.set("content-length", String(o.size)); if (o.httpEtag) h.set("etag", o.httpEtag);
     return new Response(null, { headers: h });
   }
-  let obj;
-  try { obj = await env.XMEDIA.get(key, { range: req.headers, onlyIf: req.headers }); }
-  catch (e) { if (range) return new Response(null, { status: 416 }); throw e; }   // a range the file cannot answer
+  /* A video is asked for in pieces (Range). The piece is worked out here from the file's size and asked of R2 as plain numbers,
+     so the answer's Content-Range and Content-Length always match the bytes sent (2026-12-29: handing R2 the request's headers
+     left browsers unable to play the videos on the live site, though a whole download was fine). */
+  if (range) {
+    const info = await env.XMEDIA.head(key);
+    if (!info) return plain(404, "not found");
+    const size = info.size, m2 = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    let start = 0, end = size - 1;
+    if (m2 && m2[1] !== "") { start = +m2[1]; if (m2[2] !== "") end = Math.min(+m2[2], size - 1); }
+    else if (m2 && m2[2] !== "") start = Math.max(0, size - +m2[2]);
+    if (!m2 || start >= size || end < start) return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}`, "cache-control": "no-store" } });
+    const obj = await env.XMEDIA.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!obj || !obj.body) return plain(404, "not found");
+    if (obj.httpEtag) h.set("etag", obj.httpEtag);
+    h.set("content-range", `bytes ${start}-${end}/${size}`); h.set("content-length", String(end - start + 1));
+    return new Response(obj.body, { status: 206, headers: h });
+  }
+  const obj = await env.XMEDIA.get(key, { onlyIf: req.headers });
   if (!obj) return plain(404, "not found");
   if (obj.httpEtag) h.set("etag", obj.httpEtag);
-  if (!("body" in obj) || !obj.body) return new Response(null, { status: range ? 412 : 304, headers: h });   // If-None-Match / If-Match
-  let status = 200;
-  if (range && obj.range) {
-    const r = obj.range, start = "suffix" in r && r.suffix != null ? Math.max(0, obj.size - r.suffix) : (r.offset || 0);
-    const len = r.length != null ? r.length : obj.size - start;
-    if (start >= obj.size) return new Response(null, { status: 416, headers: { "content-range": `bytes */${obj.size}` } });
-    h.set("content-range", `bytes ${start}-${start + len - 1}/${obj.size}`); h.set("content-length", String(len)); status = 206;
-  } else h.set("content-length", String(obj.size));
+  if (!("body" in obj) || !obj.body) return new Response(null, { status: 304, headers: h });   // If-None-Match: the browser's copy is current
+  const status = 200;
+  h.set("content-length", String(obj.size));
   const res = new Response(obj.body, { status, headers: h });
   if (cache && status === 200) { const put = cache.put(ck, res.clone()); if (ctx && ctx.waitUntil) ctx.waitUntil(put); else put.catch(() => {}); }
   return res;
