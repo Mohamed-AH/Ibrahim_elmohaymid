@@ -1,8 +1,12 @@
 /* The Sheikh's review bot (Telegram webhook -> POST /tg on the review Worker). It shows his tweets one at a time (a year's
    featured ones first, then the rest, newest first; review/data.js), with two big buttons: «✅ احتفظ» (it goes on his site at
    the next «نشر») and «✖️ استبعد» (it stays off the site; nothing is deleted, on X or anywhere).
-   Light on a slow connection: one small message per post, pictures as Telegram's own compressed copy of X's small size, and a
+   Light on a slow connection: one small message per post, pictures as Telegram's own compressed copy of the small size, and a
    video only when he taps «▶️ شاهد المقطع». It remembers where he stopped and which year he chose.
+   Media come from our copies in the private archive (binding XMEDIA, tweets/xmedia.json; review/data.js): Telegram cannot open
+   a page behind the review login, so the Worker uploads the file itself (the light copy of a heavy video; at most 50 MB, Telegram's
+   limit) and keeps Telegram's file id in D1 (meta "tgf:<path>"), so a second showing sends no file again. With no copy, or when the
+   upload fails, X's own address, as before.
 
    Settings: REVIEW_BOT_TOKEN (secret; a bot of its own, not the announcements bot), REVIEWERS (comma-separated Telegram user ids);
    the owner can also add and remove reviewers on the review page («المراجعون», stored in D1).
@@ -34,6 +38,46 @@ function telegram(env, fetcher) {
     return j.result;
   };
 }
+
+/* a Telegram call that carries files: multipart, built by hand so a video streams from R2 to Telegram (FixedLengthStream, in Workers)
+   instead of sitting in memory; files [{ field, key, name, type }] are R2 keys. Elsewhere (tests) the parts are joined in memory. */
+export const TG_MAX = 50 * 1024 * 1024;
+function upload(env, fetcher) {
+  const api = env.TELEGRAM_API || "https://api.telegram.org";
+  return async (method, params, files) => {
+    const objs = await Promise.all(files.map(f => env.XMEDIA.get(f.key)));
+    if (objs.some(o => !o || !o.body)) throw new Error(`${method}: file missing`);
+    if (objs.some(o => o.size > TG_MAX)) throw new Error(`${method}: file too large`);
+    const b = "rv" + crypto.randomUUID().replace(/-/g, ""), enc = new TextEncoder(), crlf = "\r\n";
+    let head = "";
+    for (const [k, v] of Object.entries(params)) head += `--${b}${crlf}Content-Disposition: form-data; name="${k}"${crlf}${crlf}${typeof v === "string" ? v : JSON.stringify(v)}${crlf}`;
+    const pre = files.map((f, i) => enc.encode((i ? crlf : head) + `--${b}${crlf}Content-Disposition: form-data; name="${f.field}"; filename="${f.name}"${crlf}Content-Type: ${f.type}${crlf}${crlf}`));
+    const post = enc.encode(`${crlf}--${b}--${crlf}`), total = pre.reduce((n, x) => n + x.length, 0) + objs.reduce((n, o) => n + o.size, 0) + post.length;
+    const headers = { "content-type": `multipart/form-data; boundary=${b}`, "content-length": String(total) };
+    const url = `${api}/bot${env.REVIEW_BOT_TOKEN}/${method}`;
+    let r;
+    if (typeof FixedLengthStream === "function") {
+      const ts = new FixedLengthStream(total);
+      const pump = (async () => {
+        for (let i = 0; i < files.length; i++) { const w = ts.writable.getWriter(); await w.write(pre[i]); w.releaseLock(); await objs[i].body.pipeTo(ts.writable, { preventClose: true }); }
+        const w = ts.writable.getWriter(); await w.write(post); await w.close();
+      })();
+      [r] = await Promise.all([fetcher(url, { method: "POST", headers, body: ts.readable }), pump]);
+    } else {
+      const parts = [];
+      for (let i = 0; i < files.length; i++) parts.push(pre[i], new Uint8Array(await objs[i].arrayBuffer()));
+      parts.push(post);
+      const body = new Uint8Array(total); let at = 0; for (const x of parts) { body.set(x, at); at += x.length; }
+      r = await fetcher(url, { method: "POST", headers, body });
+    }
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error(`${method}: ${j.description || r.status}`);
+    return j.result;
+  };
+}
+/* Telegram's id of what it has stored: the largest size of a picture, or the video */
+const fileId = (res, kind) => { const x = res && res[kind]; return kind === "photo" ? (Array.isArray(x) && x.length ? x[x.length - 1].file_id : "") : (x && x.file_id) || ""; };
+const keyOf = p => "archive/x/" + p.slice(3);   // "/x/web/…" -> the R2 key (worker/xmedia.js X_PREFIX)
 
 const kb = rows => ({ inline_keyboard: rows });
 export const WELCOME = "السلام عليكم ورحمة الله وبركاته فضيلة الشيخ.\n\n"
@@ -72,7 +116,21 @@ const foundText = p => `${(p.text || "(بدون نص)").slice(0, 700)}\n\n📅 $
 const doneKeyboard = (p, status) => kb([[{ text: status === "approved" ? "✅ احتفظتم بها (اضغط للتراجع)" : status === "skipped" ? "✖️ استبعدتموها (اضغط للتراجع)" : "⏭ أُجّلت (اضغط لعرضها)", callback_data: (status === "pending" ? "o:" : "r:") + ref(p) }]]);
 
 export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
-  const tg = telegram(env, fetcher), db = store(env.DB), data = repo(env, fetcher);
+  const tg = telegram(env, fetcher), db = store(env.DB), data = repo(env, fetcher), up = env.XMEDIA ? upload(env, fetcher) : null;
+  /* one picture or video from our archive: by Telegram's stored id when it has the file already, else uploaded; null when there is
+     no copy or both failed, so the caller falls back to X's address */
+  async function sendOurs(method, field, kind, path, params) {
+    if (!up || !path) return null;
+    const k = "tgf:" + path, known = await db.getMeta(k).catch(() => "");
+    if (known) try { return await tg(method, { ...params, [field]: known }); } catch { /* Telegram forgot it: upload again */ }
+    try {
+      const res = await up(method, params, [{ field, key: keyOf(path), name: path.split("/").pop(), type: kind === "video" ? "video/mp4" : "image/jpeg" }]);
+      const id = fileId(res, kind); if (id) await db.setMeta(k, id).catch(() => {});
+      return res;
+    } catch (e) { console.log("review bot upload: " + e.message); return null; }
+  }
+  /* the video file to send: the light copy, or the archived one when the light one is missing or over Telegram's limit */
+  const vidPath = v => (v.src && v.sb && v.sb <= TG_MAX ? v.src : v.hi && v.hb && v.hb <= TG_MAX ? v.hi : "");
   const fixed = new Set(String(env.REVIEWERS || "").split(/[,\s]+/).filter(Boolean));   // the secret, plus those added on the owner's page
   const isReviewer = async id => fixed.has(String(id)) || db.isPerson(id);
   const say = (chat_id, text, extra = {}) => tg("sendMessage", { chat_id, text, link_preview_options: { is_disabled: true }, ...extra });
@@ -83,7 +141,8 @@ export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
   async function showPost(chat, who, p) {
     await db.setMe(who, { cursor: ref(p) });
     const text = cardText(p, await left(p.year), await topicName()), reply_markup = cardKeyboard(p);
-    const pic = p.media[0] && smallPic(p.media[0].url);
+    const m0 = p.media[0], pic = m0 && smallPic(m0.url);
+    if (m0 && m0.sm) { const r = await sendOurs("sendPhoto", "photo", "photo", m0.sm, { chat_id: chat, caption: text, reply_markup }); if (r) return r; }
     if (pic) try { return await tg("sendPhoto", { chat_id: chat, photo: pic, caption: text, reply_markup }); } catch { /* the picture is gone: text only */ }
     return say(chat, pic ? text.replace("\n\n📅", "\n\n(تعذّر عرض الصورة)\n📅") : text, { reply_markup });
   }
@@ -152,12 +211,20 @@ export async function handleUpdate(u, env, { fetcher = fetch } = {}) {
         const v = p.media.find(m => m.type === "video");
         if (!v) return answer();
         await answer("جارٍ إرسال المقطع…");
-        try { return await tg("sendVideo", { chat_id: chat, video: v.low || v.video, supports_streaming: true, reply_markup: kb([[{ text: "✅ احتفظ", callback_data: "k:" + ref(p) }, { text: "✖️ استبعد", callback_data: "h:" + ref(p) }]]) }); }
+        const params = { chat_id: chat, supports_streaming: true, ...(v.dur ? { duration: v.dur } : {}), reply_markup: kb([[{ text: "✅ احتفظ", callback_data: "k:" + ref(p) }, { text: "✖️ استبعد", callback_data: "h:" + ref(p) }]]) };
+        const r = await sendOurs("sendVideo", "video", "video", vidPath(v), params);
+        if (r) return r;
+        try { return await tg("sendVideo", { ...params, video: v.low || v.video }); }
         catch { return say(chat, "تعذّر إرسال المقطع. يمكن مشاهدته في التغريدة نفسها:\nhttps://x.com/i/status/" + p.id); }
       }
       if (op === "g") {
         await answer();
-        const pics = p.media.filter(m => m.type === "photo").map(m => ({ type: "photo", media: smallPic(m.url) }));
+        const photos = p.media.filter(m => m.type === "photo").slice(0, 10);
+        if (up && photos.every(m => m.sm)) try {   // our copies, uploaded together as one album
+          return await up("sendMediaGroup", { chat_id: chat, media: photos.map((m, i) => ({ type: "photo", media: "attach://p" + i })) },
+            photos.map((m, i) => ({ field: "p" + i, key: keyOf(m.sm), name: m.sm.split("/").pop(), type: "image/jpeg" })));
+        } catch (e) { console.log("review bot upload: " + e.message); }
+        const pics = photos.map(m => ({ type: "photo", media: smallPic(m.url) }));
         try { return await tg("sendMediaGroup", { chat_id: chat, media: pics }); } catch { return say(chat, "تعذّر عرض الصور."); }
       }
       return answer();

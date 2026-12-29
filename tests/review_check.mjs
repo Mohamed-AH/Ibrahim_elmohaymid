@@ -8,7 +8,7 @@ import { d1 } from "./d1_shim.mjs";
 import { store, nextPending, ensureSchema } from "../review/db.js";
 import { repo, smallPic, hijriSpan } from "../review/data.js";
 import { handleUpdate, webhookSecret, cardText } from "../review/bot.js";
-import { handle, choiceFiles } from "../review/worker.js";
+import { handle, choiceFiles, _resetX } from "../review/worker.js";
 import { verifyAccess } from "../review/auth.js";
 import { SCRIPT_SOURCE, DESK_SOURCE, FIND_SOURCE } from "../review/page.js";
 import { parseRef, idYear, findTweets } from "../review/find.js";
@@ -31,10 +31,18 @@ const FILES = {
 };
 const BASE = "https://raw.test/";
 const sent = [], gh = { puts: [], tree: "T0", head: "C0" };
+let TG_FAIL = null;
 let ACCESS_JWK;
 const fetcher = async (url, o = {}) => {
   if (url.startsWith(BASE)) { const f = FILES[url.slice(BASE.length)]; return f ? new Response(JSON.stringify(f)) : new Response("", { status: 404 }); }
-  if (url.startsWith("https://api.telegram.org/")) { const m = url.split("/").pop(), p = JSON.parse(o.body); sent.push({ m, p }); return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length } })); }
+  if (url.startsWith("https://api.telegram.org/")) {
+    const m = url.split("/").pop(), multi = /^multipart\/form-data/.test((o.headers || {})["content-type"] || "");
+    const p = multi ? { raw: Buffer.from(o.body).toString("latin1"), length: +(o.headers["content-length"]) } : JSON.parse(o.body);
+    if (multi) p.ok = p.raw.length === p.length && p.raw.endsWith("--\r\n");
+    sent.push({ m, p, multi });
+    if (TG_FAIL && TG_FAIL(m, p)) return new Response(JSON.stringify({ ok: false, description: "Bad Request: wrong file" }));
+    return new Response(JSON.stringify({ ok: true, result: { message_id: sent.length, photo: [{ file_id: "small" }, { file_id: "PH" + sent.length }], video: { file_id: "VD" + sent.length } } }));
+  }
   if (url.startsWith("https://api.github.com/repos/Mohamed-AH/ibrahim_elmohaymid/")) {
     const p = url.split("/repos/Mohamed-AH/ibrahim_elmohaymid/")[1], b = o.body ? JSON.parse(o.body) : null;
     const cm = p.match(/^contents\/(tweets\/[a-z]+\.json)\?ref=main$/);   // «أخفِها الآن» reads these two from main
@@ -174,7 +182,7 @@ w = await as("/api/state", ck.replace(/.$/, c => c === "A" ? "B" : "A")); t("a c
 w = await H(new Request("https://r/api/state", { headers: { cookie: ck } }), { ...penv, REVIEW_PASSWORD: "new-pass" }); t("changing the password signs the Sheikh out", w.status === 401);
 const pg = await as("/", ck), body = await pg.text(), nonce = /script-src 'nonce-([\w]+)'/.exec(pg.headers.get("content-security-policy"))[1];
 t("page: CSP nonce on its script, no owner's desk for the Sheikh", body.includes(`<script nonce="${nonce}">`) && !body.includes('data-tab="all"') && !body.includes("loadYear") && !/ style="/.test(body));
-t("the Sheikh's page is small", Buffer.byteLength(body) < 26000, Buffer.byteLength(body));   // 25 KB until the «🔎 إخفاء تغريدة» box (2026-12-24); its own script loads only when opened
+t("the Sheikh's page is small", Buffer.byteLength(body) < 26500, Buffer.byteLength(body));   // 26 KB until our own media (2026-12-29); 25 KB until the «🔎 إخفاء تغريدة» box (2026-12-24); its own script loads only when opened
 for (const [n, src] of [["simple", SCRIPT_SOURCE], ["desk", DESK_SOURCE]]) { let e = null; try { new Function(src); } catch (x) { e = x; } t(n + " script parses", !e, e && e.message); }
 t("page: the fonts come from this Worker only", /font-src 'self'/.test(pg.headers.get("content-security-policy")) && body.includes('href="/fonts/naskh.woff2"') && !/fonts\.googleapis|https:\/\/[^"']*\.woff2/.test(body));
 w = await H(new Request("https://r/fonts/kufi.woff2"));
@@ -291,11 +299,76 @@ w = await as("/api/publish", ack); t("publish info", (await w.json()).last.count
   await db.decide("20260000002", 2026, "approved", "reset");
 }
 
+/* ---------- his media from our private archive (tweets/xmedia.json, binding XMEDIA): the page and the bot ---------- */
+{
+  const XM = { "https://pbs.twimg.com/media/A.jpg": { s: "web/20260000001/A-640.jpg", l: "media/20260000001/A.jpg", w: 1200, h: 800 },
+    "https://pbs.twimg.com/t.jpg": { s: "web/20260000002/V-thumb-640.jpg", l: "media/20260000002/V-thumb.jpg", w: 720, h: 1280, v: "media/20260000002/V.mp4", vb: 90e6, d: 75, lt: "web/20260000002/V-light.mp4", lb: 3000 },
+    "https://evil.example/x.jpg": { s: "../../manifest.json", l: "media/1/x.jpg" } };
+  FILES["tweets/xmedia.json"] = { m: XM }; _resetX();
+  const BYTES = { "archive/x/web/20260000001/A-640.jpg": "PIC-A-small", "archive/x/media/20260000001/A.jpg": "PIC-A-large", "archive/x/web/20260000002/V-thumb-640.jpg": "POSTER",
+    "archive/x/web/20260000002/V-light.mp4": "0123456789".repeat(300), "archive/x/manifest.json": "{}" };
+  const reads = [];
+  const obj = (k, b, range) => { const all = Buffer.from(b), part = range ? all.subarray(range.offset, range.offset + range.length) : all;
+    return { size: all.length, httpEtag: '"e"', body: new Response(part).body, arrayBuffer: async () => part.buffer.slice(part.byteOffset, part.byteOffset + part.length) }; };
+  const XMEDIA = { head: async k => (k in BYTES ? { size: Buffer.byteLength(BYTES[k]), httpEtag: '"e"' } : null),
+    get: async (k, o = {}) => { reads.push(k); return k in BYTES ? obj(k, BYTES[k], o.range) : null; } };
+  const d26 = await repo({ TWEETS_BASE: BASE }, fetcher).year(2026), a = d26.find(x => x.id === "20260000001").media[0], v = d26.find(x => x.id === "20260000002").media[0];
+  t("data: our small and large copies of a picture", a.sm === "/x/web/20260000001/A-640.jpg" && a.lg === "/x/media/20260000001/A.jpg" && a.url === "https://pbs.twimg.com/media/A.jpg", JSON.stringify(a));
+  t("data: a video plays our light copy, the archived file kept as hi", v.src === "/x/web/20260000002/V-light.mp4" && v.sb === 3000 && v.hi === "/x/media/20260000002/V.mp4" && v.sm === "/x/web/20260000002/V-thumb-640.jpg", JSON.stringify(v));
+  t("data: without xmedia.json, X's addresses as before", !("sm" in y26.find(x => x.id === "20260000001").media[0]));
+
+  const xenv = { ...penv, XMEDIA };
+  const X = (p, cookie = ck, h = {}) => H(new Request("https://r" + p, { headers: { ...(cookie ? { cookie } : {}), ...h } }), xenv);
+  w = await X("/x/web/20260000001/A-640.jpg", "");
+  t("/x/ before login: nothing", w.status === 303 || w.status === 401 || w.status === 403, w.status);
+  w = await X("/x/web/20260000001/A-640.jpg");
+  t("/x/ after login: the picture, private to the browser", w.status === 200 && w.headers.get("content-type") === "image/jpeg" && /^private/.test(w.headers.get("cache-control")) && (await w.text()) === "PIC-A-small", w.status);
+  w = await X("/x/web/20260000002/V-light.mp4", ck, { range: "bytes=10-19" });
+  t("/x/ video: Range answered 206 with the right piece", w.status === 206 && w.headers.get("content-range") === "bytes 10-19/3000" && (await w.text()) === "0123456789");
+  w = await X("/x/media/20260000009/Z.jpg"); t("/x/ a file not in xmedia.json: 404, the bucket is not read", w.status === 404 && !reads.includes("archive/x/media/20260000009/Z.jpg"));
+  w = await X("/x/../manifest.json"); t("/x/ only archive paths", w.status === 404 && !reads.includes("archive/x/manifest.json"));
+  w = await X("/x/web/20260000001/A-640.jpg", ck); const csp = (await X("/", ck)).headers.get("content-security-policy");
+  t("page CSP: pictures and videos from this Worker", /img-src 'self'/.test(csp) && /media-src 'self'/.test(csp));
+  w = await H(new Request("https://r/x/web/20260000001/A-640.jpg", { headers: { cookie: ck } }), penv);
+  t("/x/ without the bucket bound: says so", w.status === 503);
+  t("page script: our copies first, X's on error", SCRIPT_SOURCE.includes("m.sm ||") && SCRIPT_SOURCE.includes("m.src ||") && DESK_SOURCE.includes("RV.media("));
+
+  /* the bot: Telegram cannot open the review page, so the Worker uploads the file, then reuses Telegram's id */
+  const benv = { ...env, XMEDIA }, bgo = x => handleUpdate(x, benv, { fetcher });
+  for (const k of ["20260000001", "20260000002", "20260000003"]) await db.decide(k, 2026, "pending", "reset");
+  await db.setMe("tg:" + SHEIKH, { year: 2026, cursor: "" });
+  await db.decide("20260000003", 2026, "approved", "tg:" + SHEIKH);
+  sent.length = 0; await bgo(msg(SHEIKH, "التالي"));
+  let up = sent.find(s => s.m === "sendPhoto");
+  t("bot: the card's picture is our copy, uploaded", up && up.multi && up.p.ok && up.p.raw.includes("POSTER") && up.p.raw.includes('name="caption"') && up.p.raw.includes('name="reply_markup"'), JSON.stringify(sent.map(s => [s.m, s.multi])));
+  t("bot: Telegram's id kept for next time", (await db.getMeta("tgf:/x/web/20260000002/V-thumb-640.jpg")) === "PH" + (sent.indexOf(up) + 1));
+  sent.length = 0; await bgo(press(SHEIKH, "o:2026:20260000002"));
+  up = sent.find(s => s.m === "sendPhoto");
+  t("bot: shown again: by Telegram's id, no upload", up && !up.multi && /^PH\d+$/.test(up.p.photo), JSON.stringify(up));
+  sent.length = 0; await bgo(press(SHEIKH, "v:2026:20260000002"));
+  up = sent.find(s => s.m === "sendVideo");
+  t("bot: the video is our light copy, uploaded and streamable", up && up.multi && up.p.ok && up.p.raw.includes("0123456789".repeat(300)) && /name="supports_streaming"\r\n\r\ntrue/.test(up.p.raw), JSON.stringify(sent.map(s => s.m)));
+  t("bot: the video's id kept too", /^VD\d+$/.test(await db.getMeta("tgf:/x/web/20260000002/V-light.mp4")));
+  TG_FAIL = (m, p) => m === "sendPhoto" && "raw" in p; sent.length = 0; await db.setMeta("tgf:/x/web/20260000001/A-640.jpg", "");
+  await bgo(press(SHEIKH, "o:2026:20260000001"));
+  t("bot: when Telegram refuses our copy, X's picture as before", sent.filter(s => s.m === "sendPhoto").some(s => s.multi) && sent.filter(s => s.m === "sendPhoto").some(s => !s.multi && s.p.photo === "https://pbs.twimg.com/media/A.jpg?name=small"), JSON.stringify(sent.map(s => [s.m, s.multi])));
+  TG_FAIL = null;
+  const big = { ...XM["https://pbs.twimg.com/t.jpg"], lt: undefined, lb: undefined }; FILES["tweets/xmedia.json"] = { m: { ...XM, "https://pbs.twimg.com/t.jpg": big } };
+  sent.length = 0; await bgo(press(SHEIKH, "v:2026:20260000002"));
+  t("bot: a video over Telegram's 50 MB with no light copy: X's address, nothing read from the bucket", sent.some(s => s.m === "sendVideo" && !s.multi && s.p.video === "https://video.twimg.com/v320.mp4") && !reads.includes("archive/x/media/20260000002/V.mp4"));
+  delete FILES["tweets/xmedia.json"]; _resetX();
+  for (const k of ["20260000001", "20260000002"]) await db.decide(k, 2026, "pending", "reset");
+  await db.decide("20260000003", 2026, "approved", "reset");
+}
+
 /* ---------- the real tweets/ folder ---------- */
 const real = repo({ TWEETS_BASE: "file:///" }, async u => new Response(fs.readFileSync(path.join(ROOT, u.slice(8)))));
 const ys = await real.years(), all = (await Promise.all(ys.map(y => real.year(y.year)))).flat();
 t("the repo's tweets load: every year, ids unique, media only from X", ys.length >= 10 && all.length === ys.reduce((n, y) => n + y.count, 0) && new Set(all.map(x => x.id)).size === all.length
   && all.every(x => x.media.every(m => /^https:\/\/(pbs|video)\.twimg\.com\//.test(m.url))), `${ys.length} years, ${all.length}`);
+const allm = all.flatMap(x => x.media), mine = allm.filter(m => m.sm);
+t("the real xmedia.json: our copy for every picture and video under review, every video under Telegram's 50 MB", mine.length === allm.length
+  && allm.filter(m => m.type === "video").every(m => m.src && m.sb > 0 && m.sb <= 50 * 1024 * 1024), `${mine.length} of ${allm.length}`);
 t("every real card fits a Telegram caption", all.every(x => cardText(x, 9999).length <= 1024));
 
 console.log(`review: ${ok} passed, ${bad} failed (${all.length} real tweets to review in ${ys.length} years)`);

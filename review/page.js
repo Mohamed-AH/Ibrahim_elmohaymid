@@ -122,6 +122,8 @@ const SCRIPT = String.raw`
   var ARY = function (n) { return new Intl.NumberFormat("ar-EG", { useGrouping: false }).format(n); };
   var day = function (iso) { try { return new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-arab", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)); } catch (e) { return iso.slice(0, 10); } };
   var small = function (u) { return /^https:\/\/pbs\.twimg\.com\//.test(u) && u.indexOf("?") < 0 ? u + "?name=small" : u; };
+  var pic = function (m) { return m.sm || small(m.url); };
+  var mmss = function (s) { return ARY(Math.floor(s / 60)) + ":" + ARY(100 + s % 60).slice(1); };
   var store = { get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
                 set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   function el(tag, attrs, kids) {
@@ -134,7 +136,7 @@ const SCRIPT = String.raw`
     return fetch(path, { method: method, credentials: "same-origin", headers: body ? { "content-type": "application/json", "x-review": "1" } : { "x-review": "1" }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { if (r.status === 401 || r.status === 403) { var e = new Error("auth"); e.auth = true; throw e; } if (!r.ok) throw new Error("http " + r.status); return r.json(); });
   }
-  window.RV = { api: api, day: day, small: small, el: el };
+  window.RV = { api: api, day: day, small: small, el: el, media: mediaView };
   var toastT;
   function toast(t) { var e = $("#toast"); e.textContent = t; e.className = "toast on"; clearTimeout(toastT); toastT = setTimeout(function () { e.className = "toast"; }, 1400); }
   window.RV.toast = toast;
@@ -190,7 +192,7 @@ const SCRIPT = String.raw`
       if (j.list.length) after = j.list[j.list.length - 1].id;
       if (!fresh.length) endReached = true;
       fresh.forEach(function (p) { seen[p.id] = 1; queue.push(p); });
-      if (queue[0] && queue[0].media[0]) { var im = new Image(); im.src = small(queue[0].media[0].url); }   // the next picture, ahead of time
+      if (queue[0] && queue[0].media[0]) { var im = new Image(); im.src = pic(queue[0].media[0]); }   // the next picture, ahead of time
     }, function (e) { loading = null; throw e; });
     return loading;
   }
@@ -200,12 +202,19 @@ const SCRIPT = String.raw`
     if (!p.media.length) return null;
     var box = el("div", { "class": "media" });
     p.media.forEach(function (m) {
-      var img = el("img", { src: small(m.url), alt: m.type === "video" ? "صورة المقطع" : "صورة في التغريدة", loading: "lazy", decoding: "async" });
-      img.addEventListener("error", function () { img.replaceWith(el("span", { "class": "note", text: "الصورة لم تعد متاحة" })); });
-      var b = el("button", { type: "button", "aria-label": m.type === "video" ? "تشغيل المقطع" : "تكبير الصورة" }, [img, m.type === "video" ? el("span", { "class": "play", text: "▶ اضغطوا لتشغيل المقطع" }) : null]);
+      var img = el("img", { src: pic(m), alt: m.type === "video" ? "صورة المقطع" : "صورة في التغريدة", loading: "lazy", decoding: "async" });
+      img.addEventListener("error", function () {
+        if (m.sm && m.url && img.src.indexOf("twimg") < 0) img.src = small(m.url); else img.replaceWith(el("span", { "class": "note", text: "الصورة لم تعد متاحة" }));
+      });
+      var b = el("button", { type: "button", "aria-label": m.type === "video" ? "تشغيل المقطع" : "تكبير الصورة" },
+        [img, m.type === "video" ? el("span", { "class": "play", text: "▶ اضغطوا لتشغيل المقطع" + (m.dur ? " (" + mmss(m.dur) + ")" : "") }) : null]);
       b.addEventListener("click", function () {
-        if (m.type === "video") { var v = el("video", { controls: "", playsinline: "", preload: "auto", src: m.low || m.video, poster: small(m.url) }); b.replaceWith(v); var pp = v.play(); if (pp && pp.catch) pp.catch(function () {}); }
-        else { img.src = m.url + (m.url.indexOf("?") < 0 ? "?name=large" : ""); b.className = "full"; }
+        if (m.type === "video") {
+          var v = el("video", { controls: "", playsinline: "", preload: "auto", src: m.src || m.low || m.video, poster: pic(m) });
+          v.addEventListener("error", function () { var x = m.low || m.video; if (m.src && x && v.getAttribute("src") !== x) { v.src = x; v.play(); } });
+          b.replaceWith(v); var pp = v.play(); if (pp && pp.catch) pp.catch(function () {});
+        }
+        else { img.src = m.lg || (m.url + (m.url.indexOf("?") < 0 ? "?name=large" : "")); b.className = "full"; }
       });
       box.appendChild(b);
     });
@@ -432,7 +441,7 @@ const DESK = String.raw`
       add.addEventListener("change", () => { if (add.value) save(t, { topics: tps.concat(add.value) }); });
       tp.appendChild(add);
     }
-    return el("div", { class: "item " + s }, [meta, el("p", { dir: "auto", text: textOf(t) || "(بدون نص)" }),
+    return el("div", { class: "item " + s }, [meta, el("p", { dir: "auto", text: textOf(t) || "(بدون نص)" }), window.RV.media(t),
       edited ? el("details", {}, [el("summary", { text: "النص الأصلي" }), el("p", { dir: "auto", text: t.text })]) : null, tp,
       el("div", { class: "set" }, s === "pending" ? [
         el("button", { type: "button", class: "on", text: "احتفظ", onclick: () => save(t, { status: "approved" }) }),

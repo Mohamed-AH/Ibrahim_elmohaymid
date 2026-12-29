@@ -12,7 +12,7 @@
 import { twTerms } from "../site/js/core.js";
 
 export const X_PREFIX = "archive/x/";
-const PATH = /^\/x\/((?:media|web)\/\d{1,25}\/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp|gif|mp4))$/;
+export const X_FILE = /^\/x\/((?:media|web)\/\d{1,25}\/[A-Za-z0-9_-]{1,80}\.(jpg|jpeg|png|webp|gif|mp4))$/;
 const TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", mp4: "video/mp4" };
 const TTL = 5 * 60e3;   // how long one Worker keeps the list of allowed files / the search data before reading them again
 
@@ -32,17 +32,24 @@ const plain = (status, text = "") => new Response(text, { status, headers: { "co
 
 export async function xmedia(req, env, ctx) {
   if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
-  const url = new URL(req.url), m = PATH.exec(url.pathname);
+  const url = new URL(req.url), m = X_FILE.exec(url.pathname);
   if (!m) return plain(404, "not found");
   if (!env.XMEDIA) return plain(503, "media bucket not bound");
   if (!(await allowed(env)).has(m[1])) return plain(404, "not found");
-  const key = (env.X_PREFIX || X_PREFIX) + m[1], video = m[2] === "mp4";
+  return serveX(req, env, ctx, m[1], m[2], { cc: "public, max-age=604800", edge: true });
+}
+
+/* One file of the archive (archive/x/<rel>) as an answer: HEAD, Range (206) for video, If-None-Match (304), and for pictures,
+   when edge is set, Cloudflare's cache at the edge. The review Worker (review/worker.js) uses it too, behind its login, with a
+   private cache-control and no edge cache. */
+export async function serveX(req, env, ctx, rel, ext, { cc = "public, max-age=604800", edge = false } = {}) {
+  const key = (env.X_PREFIX || X_PREFIX) + rel, video = ext === "mp4", url = new URL(req.url);
   const range = req.headers.get("range");
-  const cache = !video && !range && req.method === "GET" && typeof caches !== "undefined" ? caches.default : null;
+  const cache = edge && !video && !range && req.method === "GET" && typeof caches !== "undefined" ? caches.default : null;
   const ck = cache && new Request(url.origin + url.pathname);
   if (cache) { const hit = await cache.match(ck); if (hit) return hit; }
 
-  const h = new Headers({ "content-type": TYPES[m[2]], "cache-control": "public, max-age=604800", "accept-ranges": "bytes", "x-content-type-options": "nosniff" });
+  const h = new Headers({ "content-type": TYPES[ext], "cache-control": cc, "accept-ranges": "bytes", "x-content-type-options": "nosniff" });
   if (req.method === "HEAD") {
     const o = await env.XMEDIA.head(key);
     if (!o) return plain(404, "not found");
