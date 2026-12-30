@@ -28,8 +28,15 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
   «التقدم» (kept / left out / left overall and per year, each reviewer's counts and last activity, the last two weeks, the latest
   choices); «المراجعون» (add or remove the bot's reviewers by Telegram id and name, stored in D1; anyone who writes to the bot
   without being a reviewer is listed there to add with one press; the `REVIEWERS` secret still works); and «النشر» → «تحديث الموقع».
+- **Pictures and videos (2026-12-29)**: the page and the bot show our copies from the private archive bucket `almuhaymid-x-archive`
+  (binding `XMEDIA` in `review/wrangler.jsonc`, the same bucket as the site's), listed in `tweets/xmedia.json`
+  (`tools/web_tweet_media.py`). The page loads them from `/x/<path>` on this Worker, after login, hidden tweets' too (the site's own `/x/`
+  serves published tweets only): the 640 px picture first, the large one on tap, the light copy of a video on tap, with Range.
+  The bot cannot give Telegram an address behind the login, so the Worker uploads the file to Telegram itself (streamed, at most
+  50 MB; every light copy is smaller) and keeps Telegram's file id in D1, so the same picture or video is not uploaded twice.
+  With no copy, or if ours fails, both fall back to X's own address as before.
 - **Site**: `/tweets/` (by topic, by year, featured, newest), `/tweets/<topic>/`, `/tweets/<Hijri year>/`, `/tweet/<id>/`. Pictures and
-  videos show from our R2 copies once `tools/fetch_tweet_media.py` has made them; until then the tweet links to them on X.
+  videos show from the archive (`worker/xmedia.js`, `tweets/xmedia.json`).
   Nothing changes on the site until the first «تحديث الموقع».
 
 ## Setup (once)
@@ -61,8 +68,8 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
    «تحديث الموقع» then commits `tweets/settings.json` (the way), `tweets/approved.json`, `tweets/hidden.json`, `tweets/edits.json`
    and `tweets/topic_edits.json` to `main` in one commit; the site rebuilds by itself. Pressing it again with nothing new makes
    no commit. Changing the way takes effect at the next «تحديث الموقع». Kept and left-out choices stay the same either way.
-2. When you like: `git pull && python tools/fetch_tweet_media.py` (same `.env` as `tools/fetch_audio.py`), then commit
-   `site/data/media.json`, so the approved tweets' pictures and videos show on the site instead of linking to X.
+2. Pictures and videos: nothing to do; the site serves them from the archive (`tweets/xmedia.json`). For new posts, run
+   `tools/archive_tweet_media.py` and `tools/web_tweet_media.py` again and commit `tweets/xmedia.json`.
 
 ## Hide one tweet fast («🔎 إخفاء تغريدة من الموقع»)
 

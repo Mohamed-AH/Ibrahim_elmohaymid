@@ -15,10 +15,13 @@
      GET|POST /api/people, DELETE /api/people/:tg   (owner) the bot's reviewers (plus the REVIEWERS secret) and who asked
      GET  /api/stats?days=7|30|90|365   (owner) the site's anonymous counts («الإحصاءات»; worker/stats.js on the site collects them)
      GET  /fonts/naskh.woff2, /fonts/kufi.woff2   the page's two fonts (the site's own, site/fonts/ on main), cached a year
+     GET  /x/<path>      (after login) a picture or video of his X posts from the PRIVATE archive bucket (binding XMEDIA), any
+                         file listed in tweets/xmedia.json, hidden tweets' too (the site's own /x/ serves the published ones only)
 
    Settings (npx wrangler secret put … -c review/wrangler.jsonc): see review/README.md. */
 import { store, STATUSES, ensureSchema, nextPending } from "./db.js";
-import { repo, REPO, hijriSpan } from "./data.js";
+import { repo, REPO, hijriSpan, xPath } from "./data.js";
+import { serveX, X_FILE } from "../worker/xmedia.js";
 import { SECTIONS } from "../site/js/core.js";
 import { whoIs, mode, roleFor, sessionCookie, clearCookie } from "./auth.js";
 import { webhook, register } from "./bot.js";
@@ -31,7 +34,7 @@ const SEC = { "x-content-type-options": "nosniff", "referrer-policy": "no-referr
   "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()", "x-robots-tag": "noindex, nofollow" };
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { ...SEC, "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
 function html(body, nonce, status = 200, extra = {}) {
-  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src https://pbs.twimg.com https://media.mohaymid.com data:; media-src https://video.twimg.com https://media.mohaymid.com; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self' https://pbs.twimg.com https://media.mohaymid.com data:; media-src 'self' https://video.twimg.com https://media.mohaymid.com; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
   return new Response(body, { status, headers: { ...SEC, "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": csp, ...extra } });
 }
 const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/[+/=]/g, "");
@@ -70,6 +73,24 @@ async function font(name, env, fetcher) {
   const r = await fetcher(base + file, { cf: { cacheTtl: 2592000, cacheEverything: true } }).catch(() => null);
   if (!r || !r.ok) return new Response("font unavailable", { status: 502, headers: { ...SEC, "cache-control": "no-store" } });
   return new Response(r.body, { headers: { ...SEC, "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } });
+}
+
+/* /x/<path> for the review page: only files that tweets/xmedia.json lists (read from main, kept five minutes), so the bucket's
+   other keys (the manifest, exported post files) are never served. Private to the browser: the page is behind the login. */
+let xallow = null, xallowAt = 0;
+export const _resetX = () => { xallow = null; };
+async function xfile(req, env, data, path) {
+  const m = X_FILE.exec(path);
+  if (!m) return new Response("not found", { status: 404, headers: SEC });
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response(null, { status: 405, headers: { ...SEC, allow: "GET, HEAD" } });
+  if (!env.XMEDIA) return new Response("media bucket not bound (review/wrangler.jsonc)", { status: 503, headers: SEC });
+  if (!xallow || Date.now() - xallowAt > 5 * 60e3) {
+    const set = new Set();
+    for (const x of Object.values(await data.xmedia())) for (const k of ["s", "l", "v", "lt"]) { const p = xPath(x && x[k]); if (p) set.add(p.slice(3)); }
+    xallow = set; xallowAt = Date.now();
+  }
+  if (!xallow.has(m[1])) return new Response("not found", { status: 404, headers: SEC });
+  return serveX(req, env, null, m[1], m[2], { cc: "private, max-age=604800" });
 }
 
 /* «الإحصاءات» (owner): the site's anonymous counts (worker/stats.js writes them to this database) for the last N days: totals,
@@ -130,6 +151,7 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
     return m === "password" ? new Response(null, { status: 303, headers: { ...SEC, location: "/login" } }) : new Response("forbidden", { status: 403, headers: SEC });
   }
   if (path === "/") { const nonce = newNonce(); return html(reviewPage({ nonce, admin: me.admin, signOut: true }), nonce); }
+  if (path.startsWith("/x/")) return xfile(req, env, data, path);
   if (path === "/find.js") return new Response(FIND_SOURCE, { headers: { ...SEC, "content-type": "text/javascript; charset=utf-8", "cache-control": "private, max-age=3600" } });   // «🔎 إخفاء تغريدة», loaded when opened
   if (!path.startsWith("/api/")) return new Response("not found", { status: 404, headers: SEC });
   if (req.method !== "GET" && req.headers.get("x-review") !== "1") return json({ error: "bad request" }, 400);   // only the page's own script (no cross-site forms)

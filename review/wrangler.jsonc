@@ -11,7 +11,10 @@
   "routes": [{ "pattern": "review.mohaymid.com", "custom_domain": true }],
   "observability": { "enabled": true },
   // `npx wrangler d1 create almuhaymid-review` prints the id to put here; the Worker makes its own tables (choices only: the tweets are read from tweets/ on main)
-  "d1_databases": [{ "binding": "DB", "database_name": "almuhaymid-review", "database_id": "2539a154-d72a-4f25-a4f4-57fa16b2acf7" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "almuhaymid-review", "database_id": "2539a154-d72a-4f25-a4f4-57fa16b2acf7" }],
+  // XMEDIA: the PRIVATE archive of his X media (the same bucket as the site's XMEDIA, ../wrangler.jsonc). The page shows it at /x/
+  // after login; the bot uploads the files to Telegram itself, since Telegram cannot reach a page behind the login.
+  "r2_buckets": [{ "binding": "XMEDIA", "bucket_name": "almuhaymid-x-archive" }]
   // Settings are secrets, so none of them (the Sheikh's Telegram id, e-mail addresses) is in this public repo, and a deploy keeps them:
   //   npx wrangler secret put <NAME> -c review/wrangler.jsonc
   // REVIEW_BOT_TOKEN, REVIEWERS, GH_TOKEN, and either ACCESS_TEAM + ACCESS_AUD + ADMIN_EMAILS (Cloudflare Access)
