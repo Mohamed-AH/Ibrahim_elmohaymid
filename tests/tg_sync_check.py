@@ -8,7 +8,7 @@
 5. tools/tg_gate.py: what goes live by itself, what waits for the review site, and what each decision does.
 6. A real day with a new index (2026-11-20): every old lesson stays as it was until a person accepts.
 """
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, shutil, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -190,6 +190,19 @@ def replay(day):
 before, _ = replay("2026-11-19"); after, les = replay("2026-11-20")
 o, it = tg_gate.gate(before, after, les, tg_gate.load(tg_gate.OVERRIDES), {}, [], [])
 check("the index of 20 November: every old lesson stays until accepted", o["lessons"] == before["lessons"] and len(it) == 29 and {x["why"] for x in it} == {"changed"}, len(it))
+
+# the audio step stops in time and keeps what it hosted
+import fetch_audio as FA  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp); FA_old = (FA.LIBRARY, FA.load_manifest, FA.save, FA.convert, FA.upload, FA.shutil.which)
+    (tmp / "lib.json").write_text(json.dumps({"lessons": [{"id": f"m{i}", "title": "t", "kind": "audio", "src": "", "tg": f"https://t.me/mohaymid/{990000 + i}", "date": "2026-12-01"} for i in range(3)]}))
+    saved = {}; FA.LIBRARY = tmp / "lib.json"; FA.load_manifest = dict; FA.save = saved.update; FA.shutil.which = lambda x: x
+    FA.convert = lambda s, d: (Path(d).write_bytes(b"x"), (60, 48))[1]; FA.upload = lambda *x: None
+    class Slow:
+        def fetch(self, ch, i, p): Path(p).write_bytes(b"raw"); time.sleep(.05); return 3
+    rc = FA.main(["--max-minutes", "0.0005"], source=Slow(), s3=object())
+    check("the audio step stops on time, one lesson hosted and saved", rc == 0 and len(saved) == 1, (rc, len(saved)))
+    FA.LIBRARY, FA.load_manifest, FA.save, FA.convert, FA.upload, FA.shutil.which = FA_old
 
 # video posts (owner 2026-12-04): a long video is a lesson, a clip or a copy of an audio is not
 import telegram_lessons as TL  # noqa: E402

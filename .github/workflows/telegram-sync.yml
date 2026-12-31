@@ -14,6 +14,11 @@ on:
     branches: [main]
     paths: [data/telegram_overrides.json, data/telegram_settings.json]
   workflow_dispatch:             # "Run workflow" button for a manual run
+    inputs:
+      minutes:
+        description: "Minutes for downloading and converting audio (270 for a big catch-up)"
+        type: number
+        default: 60
 
 permissions:
   contents: write
@@ -40,11 +45,13 @@ jobs:
     needs: ready
     if: needs.ready.outputs.ok == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 340          # the audio step stops by itself (AUDIO_MINUTES), so what it hosted is always published
     env:
       TG_API_ID: ${{ secrets.TG_API_ID }}
       TG_API_HASH: ${{ secrets.TG_API_HASH }}
       TG_SESSION: ${{ secrets.TG_SESSION }}
+      # an hour of audio takes about 2 minutes to convert; a decision from the review site is published without a long wait
+      AUDIO_MINUTES: ${{ github.event_name == 'push' && '15' || inputs.minutes || '60' }}
       TG_FLOOD_MAX: "120"                                  # a longer Telegram FloodWait stops the run instead of waiting
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -89,7 +96,7 @@ jobs:
         run: |
           if python tools/fetch_audio.py --dry-run 2>&1 | grep -q '^0 lessons'; then echo "No audio to fetch."; exit 0; fi
           sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null   # the runner's package list is stale without update (exit 100)
-          python tools/fetch_audio.py --max-gb 4 || echo "::warning::Some audio could not be fetched; it is retried on the next run."
+          python tools/fetch_audio.py --max-gb 8 --max-minutes "$AUDIO_MINUTES" || echo "::warning::Some audio could not be fetched; it is retried on the next run."
 
       - name: What may go live, what waits for a person
         run: python tools/tg_gate.py "$RUNNER_TEMP/library.before.json" "$RUNNER_TEMP/sync.json"
