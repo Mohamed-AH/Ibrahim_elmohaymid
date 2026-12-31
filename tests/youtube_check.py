@@ -41,6 +41,9 @@ VIDEOS = [
     V("nnnnnnnnnn2", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT1H1M", at="2026-05-09T04:00:00Z", live="2026-05-08T15:34:00Z"),
     V("nnnnnnnnnn3", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT4M", at="2026-05-01T17:00:00Z", live="2026-05-01T15:30:00Z"),
     V("nnnnnnnnnn4", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT1H1M", at="2026-05-16T04:00:00Z", live="2026-05-15T15:34:00Z"),
+    # the description names the book: another lesson of that day and length is not its recording
+    V("dddddddddd1", "القناة الرسمية للشيخ إبراهيم المحيميد", "مختصر صحيح البخاري\nالشيخ الدكتور/إبراهيم المحيميد", dur="PT1H1M", at="2026-06-13T04:00:00Z", live="2026-06-12T15:34:00Z"),
+    V("dddddddddd2", "القناة الرسمية للشيخ إبراهيم المحيميد", "مختصر صحيح البخاري", dur="PT1H1M", at="2026-06-20T04:00:00Z", live="2026-06-19T15:34:00Z"),
     V("tttttttttt1", "• محاضرة بعنوان فوائد من قصة الهدهد" + BY + " ورعاه - جزء 01", dur="PT33M43S", at="2026-11-19T10:00:00Z"),
 ]
 LIBRARY = {"series": [{"id": "bukhari", "title": "مختصر صحيح البخاري", "sec": "hadith"}, {"id": "lectures", "title": "محاضرات", "sec": "lectures"}],
@@ -50,6 +53,9 @@ LIBRARY = {"series": [{"id": "bukhari", "title": "مختصر صحيح البخا
     {"id": "c-121", "title": "فائدة قصيرة", "series": "lectures", "kind": "audio", "tg": "https://t.me/c/121", "date": "2026-11-13", "duration": 600},
     {"id": "c-130", "title": "مجلس التعليق على: أحاديث مختصر صحيح البخاري", "series": "bukhari", "kind": "audio",
      "tg": "https://t.me/c/130", "date": "2026-10-10", "duration": 0},      # its length is known only from media.json
+    {"id": "c-150", "title": "المجلس الخامس من تفسير سورة الفاتحة", "series": "tafsir", "kind": "audio", "tg": "https://t.me/c/150", "date": "2026-06-12", "duration": 3650},
+    {"id": "c-151", "title": "المجلس السادس من تفسير سورة الفاتحة", "series": "tafsir", "kind": "audio", "tg": "https://t.me/c/151", "date": "2026-06-19", "duration": 3650},
+    {"id": "c-152", "title": "مجلس التعليق على: أحاديث مختصر صحيح البخاري", "series": "bukhari", "kind": "audio", "tg": "https://t.me/c/152", "date": "2026-06-20", "duration": 3300},
     {"id": "c-140", "title": "فوائد من قصة الهدهد ١", "series": "lectures", "kind": "audio", "tg": "https://t.me/c/140", "date": "2026-11-19", "duration": 2010},
 ]}
 MEDIA = {"https://t.me/c/130": {"url": "https://media.example/a.m4a", "duration": 2900}}
@@ -127,6 +133,9 @@ def main():
     for v, how in (("nnnnnnnnnn1", "a «now live» post"), ("nnnnnnnnnn2", "a post linking it")):
         n = L.get(v, {})
         t("stream with no recording named by " + how, n.get("title") == "التعليق على مختصر صحيح البخاري" and n.get("series") == "v-bukhari" and "audio" not in n, n)
+    d1, d2 = L.get("dddddddddd1", {}), L.get("dddddddddd2", {})
+    t("described stream: not another lesson's title", d1.get("title") == "التعليق على مختصر صحيح البخاري" and d1.get("series") == "v-bukhari" and "audio" not in d1, d1)
+    t("described stream: the recording of its book, though another is closer in length", d2.get("audio") == "c-152", d2)
     t("a broken-off stream stays out", "nnnnnnnnnn3" not in L)
     t("another talk, or an old link repeated later, names nothing", "nnnnnnnnnn4" not in L, L.get("nnnnnnnnnn4"))
     t("titled upload linked to the same session's audio", L.get("tttttttttt1", {}).get("audio") == "c-140", L.get("tttttttttt1"))
