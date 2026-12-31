@@ -195,9 +195,10 @@ def match_audio(day, secs, pool, used, loose):
     return min(cands, key=lambda a: (abs(secs - a["secs"]), abs((a["day"] - day).days)), default=None)
 
 
-# A stream with no recording is named by the official channel's own announcement of it, and only for the books listed here
-# (what the regex finds in the post, title, audio series). The regex reads norm()-ed text.
+# What an untitled stream taught, as the video's own description or the official channel's announcement of it says, for the books
+# listed here (what the regex finds, title, audio series). The regex reads norm()-ed text.
 ANNOUNCED = [(re.compile(r"مختصر\s+(?:صحيح\s+)?البخاري"), "التعليق على مختصر صحيح البخاري", "bukhari")]
+DESCRIBED = [(re.compile(r"(?:مختصر|صحيح)\s+البخاري"), *ANNOUNCED[0][1:])]   # a description is only about its video: «صحيح البخاري» is enough
 LIVE_NOW = re.compile(r"يبث\s+ال[اٱ]ن|ال[اٱ]ن\s+بث\s+مباشر|يبدا\s+درس")   # «يبث الآن», «الآن بث مباشر», «يبدأ درس شيخنا … بعد قليل»
 MIN_ANNOUNCED = 15 * 60   # shorter untitled streams are broken-off attempts: the session went on in another stream
 
@@ -218,11 +219,21 @@ def channel_posts():
     return out
 
 
-def announced(vid, start, secs, posts):
+def described(text):
+    """(title, audio series) of the book an untitled stream's description names («مختصر صحيح البخاري الشيخ الدكتور/…»), or None."""
+    return next(((title, sid) for rx, title, sid in DESCRIBED if rx.search(norm(text))), None)
+
+
+def of_book(a, book):
+    """True for a recording of that book (its series, a repeat of it, or its title): the only ones such a stream may be matched to."""
+    return re.sub(r"-\d+$", "", a["series"]) == book[1] or any(sid == book[1] and rx.search(norm(a["title"])) for rx, _, sid in ANNOUNCED)
+
+
+def announced(vid, start, posts):
     """(title, audio series) of an untitled stream from the channel's posts, or None: a «now live» post within 30 minutes of its
     start, or a post of the two days before it that links this very video. A link in a later post proves nothing (the weekly
     announcement often repeats an old link)."""
-    if not start or secs < MIN_ANNOUNCED: return None
+    if not start: return None
     at = datetime.strptime(start[:19], "%Y-%m-%dT%H:%M:%S")
     for when, text in posts:
         gap = when - at
@@ -258,13 +269,15 @@ def main():
         start = (r["live_start"] if "live_start" in r.keys() else "") or r["published_at"]
         day = riyadh_date(start)
         bare = not (r["title_ar"] or "").strip() and not manual and untitled(r["title_original"])
-        audio = match_audio(date.fromisoformat(day), secs, pool, used, bare) if day else None
+        # The day may have several recordings of about the same length: when the description or the channel says which book the
+        # stream taught, only a recording of that book can be the same session (2026-12-31: nine streams had another lesson's title)
+        book = (described(r["description_original"]) or announced(r["youtube_id"], r["live_start"] if "live_start" in r.keys() else "", posts)) if bare else None
+        audio = match_audio(date.fromisoformat(day), secs, [a for a in pool if of_book(a, book)] if book else pool, used, bare) if day else None
         if bare:   # a stream titled only with the channel's name: the Telegram recording of that session names it
-            post = None if audio else announced(r["youtube_id"], r["live_start"] if "live_start" in r.keys() else "", secs, posts)
-            if not audio and not post:
+            if not audio and (not book or secs < MIN_ANNOUNCED):
                 held.append({"kind": "held", "id": r["youtube_id"], "title": r["title_original"], "date": day, "duration": secs}); continue
-            title = audio["title"] if audio else post[0]
-            by_post += bool(post)
+            title = audio["title"] if audio else book[0]
+            by_post += not audio
         if audio: used.add(audio["id"])
         t = tg_clean(title)
         sid = None
@@ -281,7 +294,7 @@ def main():
         # Precedence: manual > title pattern > audio lesson > playlist > general lectures. A playlist only fills gaps; when it
         # disagrees with a title pattern nothing changes and the case is reported (set CATALOGUE_REPORT to a file to receive the list).
         # An untitled stream goes where its recording is (the audio series may come from the channel's index, not a pattern).
-        from_audio = audio["series"] if audio else post[1] if bare else None
+        from_audio = audio["series"] if audio else book[1] if bare else None
         if from_audio and not sid:
             sid = "v-" + from_audio
             a = audio_series.get(from_audio) or {}
@@ -337,7 +350,7 @@ def main():
     if os.environ.get("CATALOGUE_REPORT"):
         Path(os.environ["CATALOGUE_REPORT"]).write_text(json.dumps(conflicts + held, ensure_ascii=False), encoding="utf-8")
     linked = sum(1 for l in lessons if l.get("audio"))
-    print(f"  {linked} videos linked to their audio lesson; {by_post} streams named by the channel's announcement; {len(held)} untitled streams held back (no recording, no announcement)")
+    print(f"  {linked} videos linked to their audio lesson; {by_post} streams named by their description or the channel's announcement; {len(held)} untitled streams held back (nothing says what was taught, or under 15 min)")
     for h in held: print(f"    HELD {h['id']} {h['date']} {h['duration'] // 60} min  {h['title'][:60]}")
     if conflicts: print(f"  {len(conflicts)} videos where the title and the playlist name different series (nothing changed; see the sync report)")
     for s in series: print(f"  {s['count']:4}  {s['title']}")
