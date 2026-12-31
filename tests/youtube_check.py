@@ -36,6 +36,11 @@ VIDEOS = [
     V("ssssssssss1", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT1H5M", at="2026-11-14T04:31:40Z", live="2026-11-13T17:00:00Z"),
     V("ssssssssss2", 'بدأت قناة "القناة الرسمية للشيخ إبراهيم المحيميد" بثًا مباشرًا', dur="PT58M", at="2026-12-12T06:56:46Z", live="2026-12-11T17:00:00Z"),
     V("ssssssssss3", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT50M", at="2026-10-10T05:02:15Z", live="2026-10-09T16:50:00Z"),
+    # no recording: the official channel's own posts name the session (or not)
+    V("nnnnnnnnnn1", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT1H6M", at="2026-05-02T04:00:00Z", live="2026-05-01T15:34:00Z"),
+    V("nnnnnnnnnn2", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT1H1M", at="2026-05-09T04:00:00Z", live="2026-05-08T15:34:00Z"),
+    V("nnnnnnnnnn3", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT4M", at="2026-05-01T17:00:00Z", live="2026-05-01T15:30:00Z"),
+    V("nnnnnnnnnn4", "القناة الرسمية للشيخ إبراهيم المحيميد", dur="PT1H1M", at="2026-05-16T04:00:00Z", live="2026-05-15T15:34:00Z"),
     V("tttttttttt1", "• محاضرة بعنوان فوائد من قصة الهدهد" + BY + " ورعاه - جزء 01", dur="PT33M43S", at="2026-11-19T10:00:00Z"),
 ]
 LIBRARY = {"series": [{"id": "bukhari", "title": "مختصر صحيح البخاري", "sec": "hadith"}, {"id": "lectures", "title": "محاضرات", "sec": "lectures"}],
@@ -48,6 +53,15 @@ LIBRARY = {"series": [{"id": "bukhari", "title": "مختصر صحيح البخا
     {"id": "c-140", "title": "فوائد من قصة الهدهد ١", "series": "lectures", "kind": "audio", "tg": "https://t.me/c/140", "date": "2026-11-19", "duration": 2010},
 ]}
 MEDIA = {"https://t.me/c/130": {"url": "https://media.example/a.m4a", "duration": 2900}}
+def P(iso, text):
+    from datetime import datetime, timezone
+    return {"type": "message", "date_unixtime": str(int(datetime.fromisoformat(iso + "+00:00").timestamp())), "text": text}
+
+
+POSTS = [P("2026-05-01T15:36:00", "🔊 يُـبَّـث الآن - مجلس من مجالس التعليق على: 📜 أحاديث مختصر صحيح البخاري"),
+         P("2026-05-07T12:00:00", ["درس شيخنا (مختصر صحيح البخاري) ", {"type": "link", "text": "https://www.youtube.com/live/nnnnnnnnnn2?si=x"}]),
+         P("2026-05-15T15:36:00", "يبث الآن محاضرة بعنوان: فضل العلم"),
+         P("2026-05-21T12:00:00", "(مختصر صحيح البخاري) https://www.youtube.com/live/nnnnnnnnnn4")]   # an old link repeated
 asked = []
 
 
@@ -74,8 +88,10 @@ def main():
     tmp = Path(tempfile.mkdtemp())
     env = {**os.environ, "YOUTUBE_API_KEY": "test", "YOUTUBE_API_BASE": f"http://127.0.0.1:{srv.server_port}", "VIDEOS_DB": str(tmp / "v.db"),
            "PLAYLISTS_JSON": str(tmp / "pl.json"), "CATALOGUE_OUT": str(tmp / "catalogue.json"), "YOUTUBE_CHANNEL_HANDLE": "",
-           "LIBRARY_JSON": str(tmp / "library.json"), "MEDIA_JSON": str(tmp / "media.json"), "CATALOGUE_REPORT": str(tmp / "report.json")}
+           "LIBRARY_JSON": str(tmp / "library.json"), "MEDIA_JSON": str(tmp / "media.json"), "CHANNEL_POSTS": str(tmp / "posts.jsonl"),
+           "CATALOGUE_REPORT": str(tmp / "report.json")}
     (tmp / "library.json").write_text(json.dumps(LIBRARY, ensure_ascii=False), encoding="utf-8")
+    (tmp / "posts.jsonl").write_text("\n".join(json.dumps(p, ensure_ascii=False) for p in POSTS), encoding="utf-8")
     (tmp / "media.json").write_text(json.dumps(MEDIA), encoding="utf-8")
     for cmd in (["ingest.py"], ["build_catalogue.py"]):
         r = subprocess.run([sys.executable, *cmd], cwd=ROOT, env=env, capture_output=True, text=True)
@@ -108,6 +124,11 @@ def main():
     s3 = L.get("ssssssssss3", {})
     t("recording's length from media.json", s3.get("audio") == "c-130", s3)
     t("untitled stream with no recording: held and reported", "ssssssssss2" not in L and any(r.get("kind") == "held" and r["id"] == "ssssssssss2" for r in rep), rep)
+    for v, how in (("nnnnnnnnnn1", "a «now live» post"), ("nnnnnnnnnn2", "a post linking it")):
+        n = L.get(v, {})
+        t("stream with no recording named by " + how, n.get("title") == "التعليق على مختصر صحيح البخاري" and n.get("series") == "v-bukhari" and "audio" not in n, n)
+    t("a broken-off stream stays out", "nnnnnnnnnn3" not in L)
+    t("another talk, or an old link repeated later, names nothing", "nnnnnnnnnn4" not in L, L.get("nnnnnnnnnn4"))
     t("titled upload linked to the same session's audio", L.get("tttttttttt1", {}).get("audio") == "c-140", L.get("tttttttttt1"))
     t("lecture title as on the audio side", L.get("tttttttttt1", {}).get("title") == "محاضرة: فوائد من قصة الهدهد - الجزء 1", L.get("tttttttttt1"))
     t("an audio lesson is linked once only", len([l for l in cat["lessons"] if l.get("audio")]) == len({l["audio"] for l in cat["lessons"] if l.get("audio")}))

@@ -16,7 +16,7 @@ a title with manage.py. Any video that is the same session as an audio lesson re
 to each other.
 """
 import hashlib, json, os, re, sqlite3, sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -27,6 +27,7 @@ OUT = Path(os.environ.get("CATALOGUE_OUT") or BASE / "site" / "catalogue.json")
 PLAYLISTS = Path(os.environ.get("PLAYLISTS_JSON") or BASE / "data" / "playlists.json")   # written by ingest.py
 LIBRARY = Path(os.environ.get("LIBRARY_JSON") or BASE / "site" / "data" / "library.json")   # the Telegram audio lessons
 MEDIA = Path(os.environ.get("MEDIA_JSON") or BASE / "site" / "data" / "media.json")         # their lengths, where hosted
+POSTS = Path(os.environ.get("CHANNEL_POSTS") or BASE / "data" / "telegram" / "mohaymid.jsonl")   # the official channel's announcements
 CONFIG = json.loads((BASE / "config.json").read_text(encoding="utf-8"))
 CHANNEL = "https://www.youtube.com/channel/" + CONFIG["channel_id"]
 MIN_SECONDS = 60   # Shorts and promos («حضور كبير لدورة الشيخ …», 45 s) are not lessons
@@ -194,6 +195,42 @@ def match_audio(day, secs, pool, used, loose):
     return min(cands, key=lambda a: (abs(secs - a["secs"]), abs((a["day"] - day).days)), default=None)
 
 
+# A stream with no recording is named by the official channel's own announcement of it, and only for the books listed here
+# (what the regex finds in the post, title, audio series). The regex reads norm()-ed text.
+ANNOUNCED = [(re.compile(r"مختصر\s+(?:صحيح\s+)?البخاري"), "التعليق على مختصر صحيح البخاري", "bukhari")]
+LIVE_NOW = re.compile(r"يبث\s+ال[اٱ]ن|ال[اٱ]ن\s+بث\s+مباشر|يبدا\s+درس")   # «يبث الآن», «الآن بث مباشر», «يبدأ درس شيخنا … بعد قليل»
+MIN_ANNOUNCED = 15 * 60   # shorter untitled streams are broken-off attempts: the session went on in another stream
+
+
+def channel_posts():
+    """(UTC time, text) of the official channel's posts that name one of the ANNOUNCED books."""
+    out = []
+    try:
+        lines = POSTS.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        m = json.loads(line)
+        t = m.get("text") or ""
+        if isinstance(t, list): t = "".join(x if isinstance(x, str) else f"{x.get('text', '')} {x.get('href') or ''}" for x in t)
+        if m.get("date_unixtime") and any(rx.search(norm(t)) for rx, _, _ in ANNOUNCED):
+            out.append((datetime.fromtimestamp(int(m["date_unixtime"]), timezone.utc).replace(tzinfo=None), t))
+    return out
+
+
+def announced(vid, start, secs, posts):
+    """(title, audio series) of an untitled stream from the channel's posts, or None: a «now live» post within 30 minutes of its
+    start, or a post of the two days before it that links this very video. A link in a later post proves nothing (the weekly
+    announcement often repeats an old link)."""
+    if not start or secs < MIN_ANNOUNCED: return None
+    at = datetime.strptime(start[:19], "%Y-%m-%dT%H:%M:%S")
+    for when, text in posts:
+        gap = when - at
+        if (abs(gap) <= timedelta(minutes=30) and LIVE_NOW.search(norm(text))) or (vid in text and timedelta(days=-2) <= gap <= timedelta(0)):
+            return next((title, sid) for rx, title, sid in ANNOUNCED if rx.search(norm(text)))
+    return None
+
+
 def main():
     db = sqlite3.connect(os.environ.get("VIDEOS_DB") or BASE / "videos.db")
     db.row_factory = sqlite3.Row
@@ -205,7 +242,7 @@ def main():
     lessons = []
     by_playlist, conflicts, reviewed = playlist_series(), [], reviewed_conflicts()
     pool, audio_series = audio_lessons()
-    used, held = set(), []
+    used, held, posts, by_post = set(), [], channel_posts(), 0
     for r in rows:
         secs = duration(r["duration_iso"])
         if secs == 0:   # live now / premiere not started: it appears on the next run, once it has a length
@@ -223,9 +260,11 @@ def main():
         bare = not (r["title_ar"] or "").strip() and not manual and untitled(r["title_original"])
         audio = match_audio(date.fromisoformat(day), secs, pool, used, bare) if day else None
         if bare:   # a stream titled only with the channel's name: the Telegram recording of that session names it
-            if not audio:
+            post = None if audio else announced(r["youtube_id"], r["live_start"] if "live_start" in r.keys() else "", secs, posts)
+            if not audio and not post:
                 held.append({"kind": "held", "id": r["youtube_id"], "title": r["title_original"], "date": day, "duration": secs}); continue
-            title = audio["title"]
+            title = audio["title"] if audio else post[0]
+            by_post += bool(post)
         if audio: used.add(audio["id"])
         t = tg_clean(title)
         sid = None
@@ -242,10 +281,11 @@ def main():
         # Precedence: manual > title pattern > audio lesson > playlist > general lectures. A playlist only fills gaps; when it
         # disagrees with a title pattern nothing changes and the case is reported (set CATALOGUE_REPORT to a file to receive the list).
         # An untitled stream goes where its recording is (the audio series may come from the channel's index, not a pattern).
-        if audio and not sid:
-            sid = "v-" + audio["series"]
-            a = audio_series.get(audio["series"]) or {}
-            series_info.setdefault(sid, {"id": sid, "title": a.get("title") or audio["series"], "subject": SUBJECT.get(a.get("sec"), "عام"), "description": ""})
+        from_audio = audio["series"] if audio else post[1] if bare else None
+        if from_audio and not sid:
+            sid = "v-" + from_audio
+            a = audio_series.get(from_audio) or {}
+            series_info.setdefault(sid, {"id": sid, "title": a.get("title") or from_audio, "subject": SUBJECT.get(a.get("sec"), "عام"), "description": ""})
         pl = by_playlist.get(r["youtube_id"])
         if pl and not sid: sid = pl
         elif pl and sid != pl and not manual and r["youtube_id"] not in reviewed: conflicts.append({"id": r["youtube_id"], "title": title, "title_series": sid, "playlist_series": pl})
@@ -297,7 +337,7 @@ def main():
     if os.environ.get("CATALOGUE_REPORT"):
         Path(os.environ["CATALOGUE_REPORT"]).write_text(json.dumps(conflicts + held, ensure_ascii=False), encoding="utf-8")
     linked = sum(1 for l in lessons if l.get("audio"))
-    print(f"  {linked} videos linked to their audio lesson; {len(held)} untitled streams held back (no Telegram recording of that session)")
+    print(f"  {linked} videos linked to their audio lesson; {by_post} streams named by the channel's announcement; {len(held)} untitled streams held back (no recording, no announcement)")
     for h in held: print(f"    HELD {h['id']} {h['date']} {h['duration'] // 60} min  {h['title'][:60]}")
     if conflicts: print(f"  {len(conflicts)} videos where the title and the playlist name different series (nothing changed; see the sync report)")
     for s in series: print(f"  {s['count']:4}  {s['title']}")
