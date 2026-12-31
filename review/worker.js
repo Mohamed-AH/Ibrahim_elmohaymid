@@ -14,6 +14,7 @@
      GET  /api/progress  (owner) kept / left out / left, per year and per reviewer, the last 14 days, the latest choices
      GET|POST /api/people, DELETE /api/people/:tg   (owner) the bot's reviewers (plus the REVIEWERS secret) and who asked
      GET  /api/stats?days=7|30|90|365   (owner) the site's anonymous counts («الإحصاءات»; worker/stats.js on the site collects them)
+     GET|POST /api/lessons, POST /api/lessons-mode   (owner) «الدروس الجديدة»: the Telegram lessons that wait, and the decisions (review/lessons.js)
      GET  /fonts/naskh.woff2, /fonts/kufi.woff2   the page's two fonts (the site's own, site/fonts/ on main), cached a year
      GET  /x/<path>      (after login) a picture or video of his X posts from the PRIVATE archive bucket (binding XMEDIA), any
                          file listed in tweets/xmedia.json, hidden tweets' too (the site's own /x/ serves the published ones only)
@@ -27,6 +28,8 @@ import { whoIs, mode, roleFor, sessionCookie, clearCookie } from "./auth.js";
 import { webhook, register } from "./bot.js";
 import { findTweets, hideNow } from "./find.js";
 import { commitChoices } from "./github.js";
+import { lessonsState, decideLessons, setLessonsMode, LMODES } from "./lessons.js";
+import { LESSONS_SOURCE } from "./lessons_page.js";
 export { commitChoices };
 import { reviewPage, loginPage, FONTS, FIND_SOURCE } from "./page.js";
 
@@ -153,6 +156,7 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
   if (path === "/") { const nonce = newNonce(); return html(reviewPage({ nonce, admin: me.admin, signOut: true }), nonce); }
   if (path.startsWith("/x/")) return xfile(req, env, data, path);
   if (path === "/find.js") return new Response(FIND_SOURCE, { headers: { ...SEC, "content-type": "text/javascript; charset=utf-8", "cache-control": "private, max-age=3600" } });   // «🔎 إخفاء تغريدة», loaded when opened
+  if (path === "/lessons.js" && me.admin) return new Response(LESSONS_SOURCE, { headers: { ...SEC, "content-type": "text/javascript; charset=utf-8", "cache-control": "private, max-age=300" } });   // «الدروس الجديدة»
   if (!path.startsWith("/api/")) return new Response("not found", { status: 404, headers: SEC });
   if (req.method !== "GET" && req.headers.get("x-review") !== "1") return json({ error: "bad request" }, 400);   // only the page's own script (no cross-site forms)
   const p = url.searchParams, y = year(p.get("year"));
@@ -190,6 +194,14 @@ export async function handle(req, env, { fetcher = fetch } = {}) {
       return json({ ok: true, ...(await hideNow(env, db, t, me.who, commitChoices, fetcher)) });
     }
     if (!me.admin) return json({ error: "owner only" }, 403);
+    if (path === "/api/lessons" || path === "/api/lessons-mode") {   // «الدروس الجديدة»
+      if (!env.GH_TOKEN) return json({ error: "GH_TOKEN is not set" }, 503);
+      if (path === "/api/lessons" && req.method === "GET") return json(await lessonsState(env, fetcher));
+      if (req.method !== "POST") return json({ error: "bad request" }, 400);
+      const b = await req.json().catch(() => null) || {};
+      if (path === "/api/lessons-mode") return LMODES.includes(b.mode) ? json(await setLessonsMode(env, b.mode, commitChoices, fetcher)) : json({ error: "bad request" }, 400);
+      try { return json(await decideLessons(env, b.list, commitChoices, fetcher)); } catch (e) { if (e.bad) return json({ error: e.message }, 400); throw e; }
+    }
     if (path === "/api/tweets" && req.method === "GET") return y ? json(await data.year(y)) : json({ error: "year" }, 400);
     if (path === "/api/reviews" && req.method === "GET") return y ? json(await db.reviews(y)) : json({ error: "year" }, 400);
     const siteMode = async () => { const m = await db.getMeta("mode"); return MODES.includes(m) ? m : "approve"; };

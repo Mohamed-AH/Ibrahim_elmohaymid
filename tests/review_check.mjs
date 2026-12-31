@@ -45,7 +45,7 @@ const fetcher = async (url, o = {}) => {
   }
   if (url.startsWith("https://api.github.com/repos/Mohamed-AH/ibrahim_elmohaymid/")) {
     const p = url.split("/repos/Mohamed-AH/ibrahim_elmohaymid/")[1], b = o.body ? JSON.parse(o.body) : null;
-    const cm = p.match(/^contents\/(tweets\/[a-z]+\.json)\?ref=main$/);   // «أخفِها الآن» reads these two from main
+    const cm = p.match(/^contents\/((?:tweets|data|site\/data)\/[a-z_]+\.json)\?ref=main$/);   // «أخفِها الآن» reads these two from main
     if (cm) { gh.reads = (gh.reads || 0) + 1; return gh.main && cm[1] in gh.main ? new Response(gh.main[cm[1]]) : new Response("", { status: 404 }); }
     if (p === "git/ref/heads/main") return new Response(JSON.stringify({ object: { sha: gh.head } }));
     if (p === "git/commits/" + gh.head) return new Response(JSON.stringify({ tree: { sha: gh.tree } }));
@@ -197,6 +197,38 @@ w = await as("/api/tweets?year=2026", ack); t("the owner's desk: a whole year", 
 w = await put(ack, "20260000002", { year: 2026, status: "approved", text: "  نص أوضح  ", topics: ["fiqh", "nope", "fiqh"] });
 const r2 = (await db.reviews(2026))["20260000002"];
 t("the owner rewords and re-topics (unknown topics dropped)", w.status === 200 && r2.text === "نص أوضح" && JSON.stringify(r2.topics) === '["fiqh"]');
+/* ---------- «الدروس الجديدة»: the Telegram lessons that wait (tools/tg_gate.py) ---------- */
+{ const { LESSONS_SOURCE } = await import("../review/lessons_page.js"), { applyDecisions } = await import("../review/lessons.js");
+  let e = null; try { new Function(LESSONS_SOURCE); } catch (x) { e = x; } t("lessons script parses", !e, e && e.message);
+  t("the workflow starts on what the review page commits", ["data/telegram_overrides.json", "data/telegram_settings.json"].every(f => fs.readFileSync(path.join(ROOT, ".github/workflows/telegram-sync.yml"), "utf8").includes(f)));
+  const items = [{ id: "m1", why: "many", title: "درس", series: "s1" }, { id: "m2", why: "untitled", title: "", series: "" }, { id: "m3", why: "changed", key: "abc", title: "قديم", series: "s1", now: { title: "جديد" } },
+    { id: "m4", why: "replaced", key: "gone", to: "m5", title: "قديم", series: "s1" }, { id: "m6", why: "replaced", key: "gone", to: "m7", to_live: 1, title: "قديم", series: "s1" }, { id: "m8", why: "gone", key: "gone", title: "قديم", series: "s1" }];
+  const series = [{ id: "s1", title: "س" }, { id: "af-s1", title: "س في أفريقيا" }], D1 = (list, ov = {}) => applyDecisions(items, ov, series, list, "2026-12-31").overrides, bad = (...a) => { try { D1(...a); return false; } catch (x) { return !!x.bad; } };
+  let o = D1([{ id: "m1", act: "yes", title: "درس", series: "s1" }], { z: { publish: false } });
+  t("accept as it is: only publish; other overrides kept", o.m1.publish === true && !("title" in o.m1) && !("series" in o.m1) && o.z.publish === false);
+  o = D1([{ id: "m2", act: "yes", title: " عنوان\u202e  جديد ", series: "s1" }]); t("title and series given by hand", o.m2.title === "عنوان جديد" && o.m2.series === "s1" && o.m2.africa === false);
+  o = D1([{ id: "m2", act: "yes", title: "عنوان", series: "af-s1" }]); t("an Africa series picked by hand", o.m2.series === "af-s1" && !("africa" in o.m2));
+  t("refused: no title, no series, unknown series, unknown lesson, unknown act", bad([{ id: "m2", act: "yes", series: "s1" }]) && bad([{ id: "m2", act: "yes", title: "عنوان" }]) && bad([{ id: "m2", act: "yes", title: "عنوان", series: "zz" }]) && bad([{ id: "__proto__", act: "yes" }]) && bad([{ id: "m1", act: "x" }]));
+  o = D1([{ id: "m3", act: "no" }], { m3: { series: "s1" } }); t("a change refused, by its key", o.m3.change.abc === "no" && o.m3.series === "s1" && !("publish" in o.m3));
+  o = D1([{ id: "m4", act: "yes" }]); t("replaced: the old link leads to the new lesson", o.m4.publish === false && o.m4.same_as === "m5" && o.m5.publish === true);
+  o = D1([{ id: "m4", act: "no" }]); t("not replaced: the copy is hidden", o.m4.change.gone === "no" && o.m5.publish === false && o.m5.same_as === "m4");
+  o = D1([{ id: "m6", act: "no" }]); t("not replaced: a lesson already on the site is not hidden", o.m6.change.gone === "no" && !o.m7);
+  gh.main = { "data/telegram_review.json": JSON.stringify({ updated: "2026-12-31T00:00:00Z", items }), "data/telegram_overrides.json": JSON.stringify({ m1: { publish: true } }), "site/data/library.json": JSON.stringify({ series, lessons: [] }) };
+  const genv = { ...penv, GH_TOKEN: "t" }, L = (p, ck2, o2 = {}) => H(new Request("https://r" + p, { ...o2, headers: { cookie: ck2, "x-review": "1", "content-type": "application/json" } }), genv);
+  w = await L("/api/lessons", ck); t("lessons: owner only", w.status === 403);
+  w = await L("/lessons.js", ck); t("the lessons script: owner only", w.status === 404);
+  w = await L("/lessons.js", ack); t("the lessons script is served", w.status === 200 && (await w.text()).includes("/api/lessons"));
+  w = await L("/api/lessons", ack); let j = await w.json(); t("the list, with what is already sent", w.status === 200 && j.mode === "auto" && j.items.length === 6 && j.items[0].sent === "yes" && j.items[1].sent === "" && j.series.length === 2, JSON.stringify(j).slice(0, 300));
+  const before = gh.puts.length;
+  w = await L("/api/lessons", ack, { method: "POST", body: JSON.stringify({ list: [{ id: "m2", act: "yes" }] }) }); t("a lesson without a title is refused, nothing committed", w.status === 400 && gh.puts.length === before);
+  w = await L("/api/lessons", ack, { method: "POST", body: "null" }); t("an empty batch is refused", w.status === 400);
+  w = await L("/api/lessons", ack, { method: "POST", body: JSON.stringify({ list: [{ id: "m2", act: "no" }, { id: "m3", act: "yes" }] }) }); j = await w.json();
+  const put = gh.puts[gh.puts.length - 1].tree, f = JSON.parse(put[0].content);
+  t("one commit, the overrides only", w.status === 200 && j.yes === 1 && j.no === 1 && gh.puts.length === before + 1 && put.length === 1 && put[0].path === "data/telegram_overrides.json" && f.m1.publish === true && f.m2.publish === false && f.m3.change.abc === "ok");
+  w = await L("/api/lessons-mode", ack, { method: "POST", body: JSON.stringify({ mode: "review" }) }); t("the switch", w.status === 200 && gh.puts[gh.puts.length - 1].tree[0].path === "data/telegram_settings.json" && gh.puts[gh.puts.length - 1].tree[0].content.includes("review"));
+  w = await L("/api/lessons-mode", ack, { method: "POST", body: JSON.stringify({ mode: "x" }) }); t("unknown mode refused", w.status === 400);
+  delete gh.main; gh.puts.length = 0; gh.head = "C0"; gh.tree = "T0";
+}
 /* ---------- the owner's «التقدم» and «المراجعون» ---------- */
 w = await as("/api/progress", ck); t("progress: owner only", w.status === 403);
 { /* «الإحصاءات»: the site's /e (worker/stats.js) writes counts to this database; the owner reads them */

@@ -36,6 +36,9 @@ def reasons():
 
 def unused(media, library):
     used = set()
+    rv = ROOT / "data" / "telegram_review.json"      # lessons waiting on the review site keep their audio
+    for x in (json.loads(rv.read_text(encoding="utf-8"))["items"] if rv.exists() else []):
+        if x.get("tg") in media: used.add(media[x["tg"]]["key"])
     for l in library["lessons"]:
         for k in (l.get("tg"), f"https://www.youtube.com/watch?v={l['yt']}" if l.get("yt") else None, l.get("src")):
             if k in media: used.add(media[k]["key"])

@@ -1,90 +1,49 @@
 #!/usr/bin/env python3
-"""Safety check and summary of the daily Telegram job (.github/workflows/telegram-sync.yml).
+"""Summary of the daily Telegram job (.github/workflows/telegram-sync.yml), after tools/tg_gate.py:
 
-    python tools/tg_report.py check   BEFORE_LIBRARY.json [--max-new 30]
-        after the import: stop (exit 1, reason in --reason-file) if an existing lesson changed or disappeared, or if more than
-        --max-new lessons are new. Old lessons only change when a person changes data/ or the importer, and that goes
-        through a commit someone reviews, never through the daily job.
-    python tools/tg_report.py summary BEFORE_LIBRARY.json SYNC.json [--out FILE]
-        after the audio step: what went live, what waits for its audio, and which new posts were held for review
-        (no title, maybe another speaker: tools/import_telegram.py leaves those out until data/telegram_overrides.json says).
+    python tools/tg_report.py BEFORE_LIBRARY.json SYNC.json [--out FILE]
+what went live, what waits for its audio (tried again on the next run), and how many wait on the review site.
 """
-import argparse, json, sys
+import argparse, collections, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-LIBRARY = ROOT / "site" / "data" / "library.json"
-MEDIA = ROOT / "site" / "data" / "media.json"
-LESSONS = ROOT / "data" / "telegram" / "lessons.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tg_gate import LIBRARY, MEDIA, REVIEW, load  # noqa: E402
+
 SITE = "https://mohaymid.com"
+DESK = "https://review.mohaymid.com"
+WHY = {"all": "new", "first": "new (first catch-up)", "many": "new, many at once", "untitled": "no title", "speaker": "maybe another speaker",
+       "changed": "changes to old lessons", "replaced": "old lessons replaced", "gone": "old lessons that would disappear"}
 
 
-def load(p, default=None):
-    p = Path(p)
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
-
-
-def by_id(lib):
-    return {l["id"]: l for l in lib["lessons"]}
-
-
-def check(before, after, max_new):
-    b, a = by_id(before), by_id(after)
-    changed = [k for k in b if k in a and a[k] != b[k]]
-    gone = [k for k in b if k not in a]
-    new = [k for k in a if k not in b]
-    problems = []
-    if changed: problems.append(f"{len(changed)} existing lessons would change (e.g. {', '.join(changed[:5])})")
-    if gone: problems.append(f"{len(gone)} existing lessons would disappear (e.g. {', '.join(gone[:5])})")
-    if len(new) > max_new: problems.append(f"{len(new)} new lessons in one run (more than {max_new})")
-    return new, problems
-
-
-def held_posts(sync, lessons, lib_ids):
-    """New audio posts that became a lesson the importer left out (flags), with the reason."""
-    new_posts = {f"https://t.me/{ch}/{i}" for ch, ids in (sync.get("added") or {}).items() for i in ids}
-    out = []
-    for l in lessons or []:
-        if l["id"] in lib_ids or not any(p in new_posts for p in l.get("posts", [])): continue
-        out.append((l["id"], l.get("title") or "(no title)", ", ".join(l.get("flags") or []) or "left out", l["posts"][0]))
-    return out
-
-
-def summary(before, after, media, sync, lessons):
-    b, a = by_id(before), by_id(after)
-    new = [a[k] for k in a if k not in b]
+def summary(before, after, media, sync, items):
+    b = {l["id"] for l in before["lessons"]}
+    had = {l["id"] for l in before["lessons"] if l.get("tg") in (before.get("_media") or media)}
+    new = [l for l in after["lessons"] if l["id"] not in b or (before.get("_media") is not None and l["id"] not in had)]
     live = [l for l in new if l.get("tg") in media]
-    wait = [l for l in new if l.get("tg") not in media]
-    held = held_posts(sync, lessons, set(a))
-    n_posts = sum(len(v) for v in (sync.get("added") or {}).values())
-    lines = [f"Telegram sync: {n_posts} new posts, {len(live)} lessons live, {len(wait)} waiting for audio, {len(held)} held"]
-    if sync.get("stopped"): lines.append(f"Stopped early: {sync['stopped']} (the next run continues)")
-    for l in live: lines.append(f"+ {l['title']}  {SITE}/lesson/{l['id']}/")
-    for l in wait: lines.append(f"… audio not hosted yet: {l['title']}  {l['tg']}")
-    for i, t, why, post in held: lines.append(f"? held ({why}): {t}  {post}")
+    wait = [l for l in after["lessons"] if l["id"] not in b and l.get("tg") not in media]
+    n = sum(len(v) for v in (sync.get("added") or {}).values())
+    lines = [f"mohaymid.com, Telegram sync: {n} new posts, {len(live)} lessons live, {len(wait)} waiting for audio, {len(items)} waiting for you"]
+    if sync.get("stopped"): lines.append(f"Reading stopped early: {sync['stopped']} (the next run continues)")
+    lines += [f"+ {l['title']}  {SITE}/lesson/{l['id']}/" for l in live[:20]]
+    if len(live) > 20: lines.append(f"+ and {len(live) - 20} more")
+    lines += [f"… audio not hosted yet: {l['title']}  {l['tg']}" for l in wait[:10]]
+    if items:
+        c = collections.Counter(x["why"] for x in items)
+        lines.append("To review: " + ", ".join(f"{k} {WHY.get(w, w)}" for w, k in c.most_common()) + f"  {DESK}/#lessons")
     return "\n".join(lines)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("mode", choices=["check", "summary"])
     ap.add_argument("before")
-    ap.add_argument("sync", nargs="?")
-    ap.add_argument("--max-new", type=int, default=30)
-    ap.add_argument("--reason-file")
+    ap.add_argument("sync")
+    ap.add_argument("--media-before", help="media.json before the run: old lessons whose audio arrived now count as live too")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
-    before, after = load(a.before), load(LIBRARY)
-    if a.mode == "check":
-        new, problems = check(before, after, a.max_new)
-        if problems:
-            msg = "Telegram sync stopped, nothing published: " + "; ".join(problems)
-            print(msg, file=sys.stderr)
-            if a.reason_file: Path(a.reason_file).write_text(msg, encoding="utf-8")
-            return 1
-        print(f"check ok: {len(new)} new lessons", file=sys.stderr)
-        return 0
-    text = summary(before, after, load(MEDIA, {}), load(a.sync, {}) if a.sync else {}, load(LESSONS, []))
+    before = load(a.before)
+    if a.media_before: before["_media"] = load(a.media_before, {})
+    text = summary(before, load(LIBRARY), load(MEDIA, {}), load(a.sync, {}), (load(REVIEW) or {"items": []})["items"])
     print(text)
     if a.out: Path(a.out).write_text(text + "\n", encoding="utf-8")
     return 0
