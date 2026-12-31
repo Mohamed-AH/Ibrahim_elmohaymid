@@ -71,6 +71,14 @@ Apify export ─tools/tweets_merge.py─▶ tweets/collected/<year>.json ─┬�
 2. Pictures and videos: nothing to do; the site serves them from the archive (`tweets/xmedia.json`). For new posts, run
    `tools/archive_tweet_media.py` and `tools/web_tweet_media.py` again and commit `tweets/xmedia.json`.
 
+## New lessons from Telegram («الدروس الجديدة», owner)
+
+The Telegram sync (docs/telegram-sync.md) publishes ordinary new lessons by itself and leaves the rest here: listen, correct the
+title or the series, «انشر» or «استبعد»; for a lesson already on the site, accept a change or keep it as it is. «أرسل الاختيارات»
+makes one commit to `data/telegram_overrides.json`, which starts the sync job, and the site follows in a few minutes. The switch
+«تُنشر وحدها / بموافقتي» makes every new lesson wait here. It uses the same `GH_TOKEN` as «تحديث الموقع».
+Code: `review/lessons.js`, `review/lessons_page.js`.
+
 ## Hide one tweet fast («🔎 إخفاء تغريدة من الموقع»)
 
 For a tweet already on the site that should come off now. On the review page, open «🔎 إخفاء تغريدة من الموقع» at the top, paste the

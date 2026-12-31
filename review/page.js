@@ -111,6 +111,9 @@ button.go{font:700 1.2rem var(--k);min-height:3.4rem;border:0;border-radius:.9re
 .tt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;padding:.6rem 0;border-bottom:1px solid var(--line);font-size:.98rem;line-height:1.8}.tt:last-child{border:0}
 .tt a{color:inherit;text-decoration:none}.tt a:hover{color:var(--ind)}.tt .v{font:700 1rem var(--k);color:var(--ind);white-space:nowrap}
 .sseg{margin:1.2rem 0 0;flex-wrap:wrap}.tt small{font-size:.85rem}
+#v-lessons .item{padding:1rem}#v-lessons .item textarea{min-height:0;margin-top:.6rem}@media (max-width:760px){header{position:static}}#v-lessons .item select{width:100%;margin-top:.5rem}#v-lessons .item select:disabled,#v-lessons .item textarea:disabled{opacity:.7}
+.lsrow{align-items:center;flex-wrap:wrap}.lsrow .sm{flex:none;padding:0 1rem}#v-lessons .row{margin-top:.8rem;display:flex;gap:.6rem}#v-lessons .big{font-size:1.15rem;min-height:3.2rem}#v-lessons summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+#lsbar{position:sticky;bottom:0;padding:.6rem 0 calc(.6rem + env(safe-area-inset-bottom));background:var(--bg)}#lsbar .go{margin:0}
 .days.many{gap:2px}.days.many i{max-width:none}.days.many span{display:none}
 `;
 
@@ -553,7 +556,7 @@ const DESK = String.raw`
   }));
   $("#sdays").addEventListener("change", () => statsLoad().catch(() => toast("تعذّر التحميل")));
 
-  const tabs = { review: $("#v-review"), all: $("#v-all"), prog: $("#v-prog"), ppl: $("#v-ppl"), stats: $("#v-stats"), pub: $("#v-pub") };
+  const tabs = { review: $("#v-review"), all: $("#v-all"), prog: $("#v-prog"), ppl: $("#v-ppl"), stats: $("#v-stats"), pub: $("#v-pub"), lessons: $("#v-lessons") };
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
     const t = b.dataset.tab;
     for (const k in tabs) tabs[k].classList.toggle("hidden", k !== t);
@@ -595,7 +598,7 @@ const brand = `<div class="brand">${MARK}<div><b>مراجعة التغريدات
 
 export function reviewPage({ nonce, admin, signOut }) {
   return `${head(nonce, "مراجعة التغريدات", admin ? CSS + DESK_CSS : CSS)}<body data-admin="${admin ? 1 : 0}">
-<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="prog" aria-pressed="false">التقدم</button><button type="button" data-tab="ppl" aria-pressed="false">المراجعون</button><button type="button" data-tab="stats" aria-pressed="false">الإحصاءات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
+<header><div class="hin">${brand}${admin ? `<nav class="seg" aria-label="الأقسام"><button type="button" data-tab="review" aria-pressed="true">المراجعة</button><button type="button" data-tab="all" aria-pressed="false">كل التغريدات</button><button type="button" data-tab="prog" aria-pressed="false">التقدم</button><button type="button" data-tab="lessons" aria-pressed="false">الدروس الجديدة<span id="lsn"></span></button><button type="button" data-tab="ppl" aria-pressed="false">المراجعون</button><button type="button" data-tab="stats" aria-pressed="false">الإحصاءات</button><button type="button" data-tab="pub" aria-pressed="false">النشر</button></nav>` : ""}${signOut ? `<form method="post" action="/logout"><button type="submit" class="out">خروج</button></form>` : ""}</div></header>
 <main>
 <section id="v-review">
   <details class="panel find" id="find"><summary>🔎 إخفاء تغريدة من الموقع</summary><div id="fbox"></div></details>
@@ -618,6 +621,12 @@ ${admin ? `<section id="v-all" class="hidden">
   <h2 class="h2">آخر أسبوعين</h2><div class="panel"><div class="days" id="pdays"></div></div>
   <h2 class="h2">حسب السنة</h2><div class="panel" id="pyears"></div>
   <h2 class="h2">آخر الاختيارات</h2><div id="precent"></div>
+</section>
+<section id="v-lessons" class="hidden">
+  <div class="panel"><h2>نشر الدروس الجديدة من تيليجرام</h2><div class="seg" role="group" aria-label="نشر الدروس الجديدة"><button type="button" data-lmode="auto" aria-pressed="false">تُنشر وحدها</button><button type="button" data-lmode="review" aria-pressed="false">بموافقتي</button></div>
+  <p class="note" id="lsmode"></p><p class="note" id="lsupd"></p></div>
+  <div id="lsbox" aria-live="polite"><p class="note">جارٍ التحميل…</p></div>
+  <div id="lsbar" class="hidden"><button type="button" class="go wide" id="lssend">أرسل الاختيارات</button></div>
 </section>
 <section id="v-ppl" class="hidden">
   <div class="panel"><h2>مراجعو بوت تيليجرام</h2><p class="note">من في هذه القائمة يراجع في البوت. يجد كلُّ من يكتب إلى البوت رقمَه فيه، ويظهر هنا تحت «طلبات».</p><div id="plist"></div>
@@ -669,7 +678,7 @@ ${admin ? `<section id="v-all" class="hidden">
   <div class="row"><button type="button" class="sm" id="undo" disabled>↩ تراجع</button><button type="button" class="sm" id="later" disabled>لاحقًا ←</button></div>
 </div></div>
 <div class="toast" id="toast" role="status"></div>
-<script nonce="${nonce}">${SCRIPT}</script>${admin ? `<script nonce="${nonce}">${DESK}</script>` : ""}</body></html>`;
+<script nonce="${nonce}">${SCRIPT}</script>${admin ? `<script nonce="${nonce}">${DESK}</script><script nonce="${nonce}" src="/lessons.js"></script>` : ""}</body></html>`;
 }
 
 export function loginPage({ nonce, error }) {

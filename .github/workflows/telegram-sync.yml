@@ -1,13 +1,18 @@
 name: Telegram sync
 
-# Every morning: read the new posts of the Sheikh's Telegram channels (a reading-only account, TG_SESSION), import them,
-# host their audio in R2, test the site, publish, and send a short summary through the announcements bot.
-# A lesson only appears once its audio is hosted; untitled posts and possible other speakers are held for review.
-# Stops without publishing (and says why in Telegram) if an existing lesson would change, if more than 30 lessons are new
-# at once, if a test fails, or if Telegram asks it to slow down for long. Setup: docs/telegram-sync.md.
+# Three times a day: read the new posts of the Sheikh's Telegram channels (a reading-only account, TG_SESSION), import them, host
+# their audio in R2, test the site and publish. What needs a person (no title, maybe another speaker, a new index that would move
+# old lessons, more than 30 new lessons at once) waits on the review site, «الدروس الجديدة» (tools/tg_gate.py); the rest goes live.
+# A decision made there is a commit to data/telegram_overrides.json, which starts this job again (without reading Telegram).
+# A lesson only appears once its audio is hosted. Setup: docs/telegram-sync.md.
 on:
-  schedule:
-    - cron: "50 9 * * *"         # backup only: the Worker's timer starts it daily at 06:35 Riyadh (GitHub drops many scheduled runs)
+  schedule:                      # GitHub starts these late and drops some: three tries a day (06:35, 14:20, 22:10 Riyadh)
+    - cron: "35 3 * * *"
+    - cron: "20 11 * * *"
+    - cron: "10 19 * * *"
+  push:                          # decisions from the review site
+    branches: [main]
+    paths: [data/telegram_overrides.json, data/telegram_settings.json]
   workflow_dispatch:             # "Run workflow" button for a manual run
 
 permissions:
@@ -18,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Until the one-time setup is done the daily start only notes "not set up yet" and ends green (no failure e-mail each day).
+  # Until the one-time setup is done the scheduled start only notes "not set up yet" and ends green (no failure e-mail each day).
   ready:
     runs-on: ubuntu-latest
     outputs:
@@ -45,7 +50,7 @@ jobs:
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       R2_BUCKET: ${{ vars.R2_BUCKET || 'almuhaymid-media' }}
-      MEDIA_BASE: ${{ vars.MEDIA_BASE || '' }}
+      MEDIA_BASE: ${{ vars.MEDIA_BASE || 'https://media.mohaymid.com' }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       SYNC_NOTIFY: ${{ vars.SYNC_NOTIFY }}                 # Telegram chat ids (comma-separated) that get the summary
     steps:
@@ -67,31 +72,33 @@ jobs:
           pip install --quiet -r tools/requirements-mirror.txt cryptg
 
       - name: Read new posts
-        id: read
         run: |
-          cp site/data/library.json "$RUNNER_TEMP/library.before.json"
+          cp site/data/library.json "$RUNNER_TEMP/library.before.json"; cp site/data/media.json "$RUNNER_TEMP/media.before.json"
+          echo '{"added": {}}' > "$RUNNER_TEMP/sync.json"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then echo "A decision from the review site: not reading Telegram."; exit 0; fi
           set +e; python tools/tg_sync.py --out "$RUNNER_TEMP/sync.json"; rc=$?; set -e
           if [ $rc -ne 0 ] && [ $rc -ne 3 ]; then echo "Telegram sync could not read the channels (see the run log)" > "$REASON"; exit $rc; fi
-          if git diff --quiet -- data/telegram; then echo "new=0" >> "$GITHUB_OUTPUT"; else echo "new=1" >> "$GITHUB_OUTPUT"; fi
 
-      - name: Import and check
-        if: steps.read.outputs.new == '1'
+      - name: Import
         run: |
           python tools/telegram_lessons.py > /dev/null
           python tools/import_telegram.py
-          python tools/tg_report.py check "$RUNNER_TEMP/library.before.json" --max-new 30 --reason-file "$REASON"
 
+      # before the gate, so a lesson that waits can be heard on the review site and is live as soon as it is approved
       - name: Host the audio
-        id: audio
         run: |
           if python tools/fetch_audio.py --dry-run 2>&1 | grep -q '^0 lessons'; then echo "No audio to fetch."; exit 0; fi
           sudo apt-get update -qq > /dev/null && sudo apt-get install -y -qq ffmpeg > /dev/null   # the runner's package list is stale without update (exit 100)
           python tools/fetch_audio.py --max-gb 4 || echo "::warning::Some audio could not be fetched; it is retried on the next run."
 
+      - name: What may go live, what waits for a person
+        run: python tools/tg_gate.py "$RUNNER_TEMP/library.before.json" "$RUNNER_TEMP/sync.json"
+
       - name: Anything to publish?
         id: diff
         run: |
-          if git diff --quiet -- data/telegram site/data/library.json site/data/media.json; then echo "changed=0" >> "$GITHUB_OUTPUT"; echo "Nothing new today."; else echo "changed=1" >> "$GITHUB_OUTPUT"; fi
+          [ ! -f data/telegram_review.json ] || git add -N data/telegram_review.json
+          if git diff --quiet -- data/telegram data/telegram_review.json site/data/library.json site/data/media.json; then echo "changed=0" >> "$GITHUB_OUTPUT"; echo "Nothing new."; else echo "changed=1" >> "$GITHUB_OUTPUT"; fi
 
       - name: Build and test the site
         if: steps.diff.outputs.changed == '1'
@@ -112,6 +119,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/telegram/*.jsonl site/data/library.json site/data/media.json
+          [ ! -f data/telegram_review.json ] || git add data/telegram_review.json
           git commit -q -m "Telegram sync $(date -u +%F)"
           for i in 1 2 3; do
             git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
@@ -122,7 +130,7 @@ jobs:
       - name: Summary
         if: steps.diff.outputs.changed == '1'
         run: |
-          python tools/tg_report.py summary "$RUNNER_TEMP/library.before.json" "$RUNNER_TEMP/sync.json" --out "$RUNNER_TEMP/summary.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          python tools/tg_report.py "$RUNNER_TEMP/library.before.json" "$RUNNER_TEMP/sync.json" --media-before "$RUNNER_TEMP/media.before.json" --out "$RUNNER_TEMP/summary.txt" | tee -a "$GITHUB_STEP_SUMMARY"
           node tools/notify.mjs "$RUNNER_TEMP/summary.txt"
 
       - name: Tell the owner it stopped

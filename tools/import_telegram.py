@@ -19,6 +19,12 @@ spelling = json.load(open(sp_path, encoding='utf-8')) if os.path.exists(sp_path)
 meta = {sid: (title, sec) for sid, title, sec, _ in SERIES}
 meta['misc'] = ('فوائد وتوجيهات', 'lectures')   # short talks and clips with no book or series
 MERGE = {}
+# A series a reviewer picked (the review site's «الدروس الجديدة») may be one only the published library knows: an Africa series
+# (af-…) or a later teaching of a book (<id>-2). Take its title from there.
+_lib = os.path.join(ROOT, 'site', 'data', 'library.json')
+_old = {s['id']: (s['title'], s['sec']) for s in json.load(open(_lib, encoding='utf-8')).get('series', [])} if os.path.exists(_lib) else {}
+for _o in overrides.values():
+    if _o.get('series') in _old: meta.setdefault(_o['series'], _old[_o['series']])
 
 # Spelling and punctuation the uploaders left in titles (audit 2026-12-17): hamza on common words, «أبي داود», brackets around
 # a whole title, spaces inside «» and before punctuation, a final full stop, hashtags. Words are only re-spelt, never changed.

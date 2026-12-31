@@ -12,11 +12,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SESSION_FILE = ROOT / ".telegram"          # Telethon adds ".session"
-# The first exports (2026-10-04) were made on a PC set to UTC+5:30 and lesson dates come from that clock, so new posts
-# are written on the same clock and old lesson dates never move (see CLAUDE.md, catch-up).
-EXPORT_TZ = timezone(timedelta(hours=5, minutes=30))
+# The exports of these channels (2026-12-04) were made on a clock set to Riyadh time, and lesson dates come from it: new posts are
+# written on the same clock (not UTC+5:30 as in the al-Jabri site), or a lesson posted after 21:30 would get the next day's date.
+EXPORT_TZ = timezone(timedelta(hours=3))
 NOT_INCLUDED = "(File not included. Change data exporting settings to download.)"
-CHANNEL_IDS = {"jabiri": "1003885025", "jabrih": "1241666669", "aljabri013": "1106476361"}   # as Telegram Desktop writes them
+CHANNEL_IDS = {"mohaymid": "1654315540", "alnfjeizpzofcj": "1959206378", "Ibrahim_elmohaymid_cours": "3742339124"}   # as Telegram Desktop writes them
 
 
 def load_env():
@@ -130,4 +130,6 @@ def to_export(msg, channel_title="", channel_id="", fwd_name=None):
         dur = (aud or vid).duration if (aud or vid) is not None else None
         if dur: x["duration_seconds"] = int(dur)
     x["text"] = export_text(msg.message, msg.entities)
+    x["text_entities"] = [{"type": "plain", "text": p} if isinstance(p, str) else p      # tools/channel_indexes.py reads the
+                          for p in ([x["text"]] if isinstance(x["text"], str) else x["text"]) if p != ""]   # indexes' links here
     return x
