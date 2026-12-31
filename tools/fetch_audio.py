@@ -205,6 +205,7 @@ def git_publish(n):
 def main(argv=None, source=None, s3=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--max-gb", type=float, default=0, help="stop once this much has been downloaded (0 = no limit)")
+    ap.add_argument("--max-minutes", type=float, default=0, help="start no new lesson after this long (0 = no limit); the daily job must end in time to publish what it hosted")
     ap.add_argument("--limit", type=int, default=0, help="stop after N lessons")
     ap.add_argument("--series", nargs="*", help="only these series ids (e.g. riyad bukhari)")
     ap.add_argument("--export", nargs="*", help="Telegram Desktop export folder(s) to take files from instead of downloading")
@@ -238,11 +239,12 @@ def main(argv=None, source=None, s3=None):
     source = source or (FileSource(a.file) if a.file else ExportSource(a.export) if a.export else TelegramSource(a.pause))
     bucket, base = os.environ.get("R2_BUCKET", ""), os.environ.get("MEDIA_BASE", "").rstrip("/")
 
-    done, got, failed, since_commit = 0, 0, [], 0
+    done, got, failed, since_commit, t0 = 0, 0, [], 0, time.monotonic()
     work = Path(tempfile.mkdtemp(prefix="fetch_audio_"))
     try:
         for i, l in enumerate(todo, 1):
             if a.limit and done >= a.limit: break
+            if a.max_minutes and time.monotonic() - t0 >= a.max_minutes * 60: print(f"reached --max-minutes {a.max_minutes:g}: {len(todo) - i + 1} lessons left for the next run", file=sys.stderr); break
             if a.max_gb and got >= a.max_gb * 1e9: print(f"reached --max-gb {a.max_gb}", file=sys.stderr); break
             channel, msg_id = POST.match(l["tg"]).groups()
             raw, out = work / "in", work / "out.m4a"

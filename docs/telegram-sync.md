@@ -6,8 +6,8 @@ Three times a day (06:35, 14:20 and 22:10 Riyadh; GitHub often starts these late
    them to `data/telegram/<channel>.jsonl`. Older posts are never rewritten, except the «فهرس» posts: the team keeps editing them,
    and they decide a lesson's series and number, so an edited one is taken over;
 2. imports them (`tools/telegram_lessons.py`, `tools/import_telegram.py`: the same rules, overrides and spelling fixes as by hand);
-3. downloads, converts and uploads the new audio to R2 (`tools/fetch_audio.py`, at most 4 GB a run; what fails is tried again on
-   the next run). A lesson is on the site only once its audio is hosted;
+3. downloads, converts and uploads the new audio to R2 (`tools/fetch_audio.py`, for an hour a run, newest first; what is left or
+   fails is done on the next run; *Run workflow* takes a longer time, 270 minutes for a big catch-up). A lesson is on the site only once its audio is hosted;
 4. decides what may go live and what waits for a person (`tools/tg_gate.py`);
 5. builds the site, runs `tests/e2e.mjs` and `tests/xss_check.mjs`, and pushes to `main` (which deploys);
 6. sends a summary through a Telegram bot to the chats in `SYNC_NOTIFY` (optional).
